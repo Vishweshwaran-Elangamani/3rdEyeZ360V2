@@ -5,6 +5,7 @@ const {
   dialog,
   screen,
   ipcMain,
+  session,
 } = require("electron");
 const path = require("path");
 const { spawnPythonApi } = require("./services/python-spawner");
@@ -72,6 +73,44 @@ function showMainWindowMaximized() {
   }, 150);
 }
 
+const ASSESSMENT_WEB_SAFE_PROTOCOLS = new Set(["http:", "https:", "data:", "blob:", "about:"]);
+function isBlockedAssessmentProtocol(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return false;
+  try { return !ASSESSMENT_WEB_SAFE_PROTOCOLS.has(new URL(raw).protocol.toLowerCase()); }
+  catch { return /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^(https?|data|blob|about):/i.test(raw); }
+}
+function configureAssessmentBrowserSession() {
+  const assessmentSession = session.fromPartition("persist:assessment-browser");
+  assessmentSession.setPermissionCheckHandler((_webContents, permission) => {
+    if (permission === "openExternal") {
+      console.log("[ASSESSMENT SESSION] blocked openExternal permission");
+      return false;
+    }
+    return true;
+  });
+  assessmentSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    if (permission === "openExternal") {
+      console.log("[ASSESSMENT SESSION] blocked openExternal request");
+      callback(false);
+      return;
+    }
+    // Teams web still needs camera and microphone permission.
+    callback(true);
+  });
+  try {
+    assessmentSession.webRequest.onBeforeRequest((details, callback) => {
+      if (isBlockedAssessmentProtocol(details.url)) {
+        console.log("[ASSESSMENT SESSION] blocked external application protocol", details.url);
+        callback({ cancel: true });
+        return;
+      }
+      callback({ cancel: false });
+    });
+  } catch (error) {
+    console.log("[ASSESSMENT SESSION] protocol request guard unavailable", error.message);
+  }
+}
 function createWindow() {
   const { workArea } = screen.getPrimaryDisplay();
 
@@ -243,6 +282,7 @@ ipcMain.on("set-title-bar-theme", (_event, themeName) => {
 
 app.whenReady().then(() => {
   try {
+    configureAssessmentBrowserSession();
     pythonProcess = spawnPythonApi();
     createWindow();
 
@@ -274,5 +314,3 @@ app.on("window-all-closed", () => {
 module.exports = {
   getMainWindow: () => mainWindow,
 };
-
-

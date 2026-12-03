@@ -9,6 +9,8 @@ let windowHandlers = null;
 
 let lastBrowserInputAt = 0;
 let lastInputAt = 0;
+let teamsRevealTimer = null;
+let teamsPageGuardActive = false;
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
@@ -351,6 +353,63 @@ async function injectInputTrackingScript(contents) {
   }
 }
 
+const BLOCKED_EXTERNAL_PROTOCOLS = new Set(["msteams:", "ms-teams:", "ms-teams-redirect:"]);
+function isTeamsHost(value) {
+  const hostname = extractHostname(value);
+  return Boolean(hostname && (hostname === "teams.microsoft.com" || hostname.endsWith(".teams.microsoft.com")));
+}
+function isBlockedExternalApplicationUrl(value) {
+  try { return BLOCKED_EXTERNAL_PROTOCOLS.has(new URL(String(value || "")).protocol.toLowerCase()); }
+  catch { const raw=String(value||"").trim().toLowerCase(); return [...BLOCKED_EXTERNAL_PROTOCOLS].some((protocol)=>raw.startsWith(protocol)); }
+}
+function notifyDesktopApplicationBlocked(mainWindow, url = "") {
+  console.log("Blocked desktop application launch during assessment:", url);
+  sendBrowserState(mainWindow, { status: "external-app-blocked", url, error: "Desktop applications are disabled during the assessment. Continue using Microsoft Teams in this secured browser." });
+}
+async function enforceTeamsBrowserOnly(contents) {
+  if (!contents || contents.isDestroyed() || !isTeamsHost(contents.getURL())) return;
+  const script = `(() => {
+    if (window.__thirdEyeTeamsBrowserOnlyInstalled) return;
+    window.__thirdEyeTeamsBrowserOnlyInstalled = true;
+    const blockedText=/join\\s+(on|in)\\s+the\\s+teams\\s+app|open\\s+(the\\s+)?teams|download\\s+(it|teams)/i;
+    const browserText=/continue\\s+on\\s+this\\s+browser|join\\s+on\\s+the\\s+web|continue\\s+in\\s+this\\s+browser/i;
+    const isBlocked=(element)=>{if(!element)return false;const text=String(element.innerText||element.textContent||element.getAttribute?.("aria-label")||"").trim();const href=String(element.closest?.("a")?.href||element.href||"").toLowerCase();return blockedText.test(text)||href.startsWith("msteams:")||href.startsWith("ms-teams:");};
+    const secure=()=>document.querySelectorAll("a,button,[role='button']").forEach((element)=>{const text=String(element.innerText||element.textContent||element.getAttribute?.("aria-label")||"").trim();if(isBlocked(element)){element.setAttribute("aria-hidden","true");element.setAttribute("tabindex","-1");element.style.setProperty("display","none","important");}else if(browserText.test(text)){element.style.setProperty("outline","3px solid #6f6be8","important");element.style.setProperty("outline-offset","2px","important");}});
+    const block=(event)=>{const element=event.target?.closest?.("a,button,[role='button']");if(isBlocked(element)){event.preventDefault();event.stopImmediatePropagation();}};
+    document.addEventListener("click",block,true);document.addEventListener("auxclick",block,true);
+    new MutationObserver(secure).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["href","aria-label"]});secure();
+  })();`;
+  try { await contents.executeJavaScript(script, true); console.log("[TEAMS] browser-only controls applied"); }
+  catch (error) { console.log("[TEAMS] browser-only controls failed:", error.message); }
+}
+function clearTeamsRevealTimer() {
+  if (teamsRevealTimer) clearTimeout(teamsRevealTimer);
+  teamsRevealTimer = null;
+}
+function hideTeamsViewBeforePaint(view) {
+  if (view !== browserView) return;
+  teamsPageGuardActive = true;
+  clearTeamsRevealTimer();
+  try { view.setVisible(false); } catch (_) {}
+  // Fail-safe: never leave the browser blank if Teams changes its markup.
+  teamsRevealTimer = setTimeout(() => revealTeamsView(view), 1600);
+}
+function revealTeamsView(view) {
+  if (view !== browserView) return;
+  clearTeamsRevealTimer();
+  teamsPageGuardActive = false;
+  try { view.setVisible(true); } catch (_) {}
+  browserVisible = true;
+  if (attachedWindow) applyBounds(attachedWindow);
+}
+async function filterAndRevealTeamsPage(contents, view) {
+  for (const delay of [0, 60, 140, 280, 500]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (view !== browserView || contents.isDestroyed()) return;
+    await enforceTeamsBrowserOnly(contents);
+  }
+  revealTeamsView(view);
+}
 function wireViewEvents(mainWindow, view) {
   const contents = view.webContents;
 
@@ -367,23 +426,19 @@ function wireViewEvents(mainWindow, view) {
   });
 
   contents.setWindowOpenHandler(({ url }) => {
-    if (isAllowed(url)) {
-      void loadUrl(view, url, mainWindow);
-    } else {
-      console.log("Blocked assessment popup:", url);
-    }
-
+    if (isBlockedExternalApplicationUrl(url)) { notifyDesktopApplicationBlocked(mainWindow, url); return { action: "deny" }; }
+    if (isAllowed(url)) void loadUrl(view, url, mainWindow);
+    else console.log("Blocked assessment popup:", url);
     return { action: "deny" };
   });
 
   contents.on("will-navigate", (event, url) => {
-    if (!isAllowed(url) && !url.startsWith("data:text/html")) {
-      event.preventDefault();
-      console.log("Blocked assessment navigation:", url);
-    }
+    if (isBlockedExternalApplicationUrl(url)) { event.preventDefault(); notifyDesktopApplicationBlocked(mainWindow, url); return; }
+    if (!isAllowed(url) && !url.startsWith("data:text/html")) { event.preventDefault(); console.log("Blocked assessment navigation:", url); }
   });
 
   contents.on("will-redirect", (event, url) => {
+    if (isBlockedExternalApplicationUrl(url)) { event.preventDefault(); notifyDesktopApplicationBlocked(mainWindow, url); return; }
     if (!isAllowed(url)) {
       event.preventDefault();
       console.log("Blocked assessment redirect:", url);
@@ -395,6 +450,10 @@ function wireViewEvents(mainWindow, view) {
     }
   });
 
+  contents.on("did-start-navigation", (_event, url, _isInPlace, isMainFrame) => {
+    if (isMainFrame && isTeamsHost(url)) hideTeamsViewBeforePaint(view);
+    else if (isMainFrame && teamsPageGuardActive) revealTeamsView(view);
+  });
   contents.on("did-start-loading", () => {
     sendBrowserState(mainWindow, {
       status: "loading",
@@ -410,6 +469,11 @@ function wireViewEvents(mainWindow, view) {
       ensureAttached(mainWindow);
       applyBounds(mainWindow);
       void injectInputTrackingScript(contents);
+      if (isTeamsHost(url)) {
+        void filterAndRevealTeamsPage(contents, view);
+      } else {
+        revealTeamsView(view);
+      }
     }
 
     sendBrowserState(mainWindow, {
