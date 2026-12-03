@@ -1,0 +1,231 @@
+<mxfile host="65bd71144e">
+    <diagram id="2D9CZ6oHcPDUw1EwihQn" name="3rdEyeZ360 ER Diagram">
+        <mxGraphModel dx="1691" dy="982" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-1" parent="1" style="fillColor=#FFFFFF;strokeColor=none;" value="" vertex="1">
+                    <mxGeometry height="1370" width="3250" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-2" parent="1" style="text;html=0;fontFamily=Arial;fontSize=27;fontStyle=1;fontColor=#35106A;" value="3rdEyeZ360 — ER Diagram" vertex="1">
+                    <mxGeometry height="45" width="2600" x="40" y="25" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-4" parent="1" style="rounded=0;html=0;align=left;spacingLeft=10;fillColor=#F7F3FA;strokeColor=#D7CAE1;fontFamily=Arial;fontSize=12;" value="PK = MongoDB _id   UQ = unique index   FK = logical reference field   MongoDB does not enforce these connectors as foreign keys" vertex="1">
+                    <mxGeometry height="34" width="750" x="40" y="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-5" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="users" vertex="1">
+                    <mxGeometry height="247" width="430" x="40" y="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-6" parent="Q9RUjacOKDqZUgHaxuLN-5" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;UQ user_id: string&#xa;UQ email: string&#xa;UQ keycloak_id: string (sparse)&#xa;name: string&#xa;role: string&#xa;status: string&#xa;created_at: date&#xa;last_login: date | null" vertex="1">
+                    <mxGeometry height="203" width="430" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-7" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="exams" vertex="1">
+                    <mxGeometry height="360" width="520" x="530" y="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-8" parent="Q9RUjacOKDqZUgHaxuLN-7" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;UQ exam_id | examid: string&#xa;FK examiner_id | examinerid: string&#xa;name: string&#xa;description: string&#xa;exam_type | examtype: string&#xa;status | examstatus: string&#xa;date / start_time / end_time: string&#xa;duration_minutes: number&#xa;is_flexible: boolean&#xa;timeframes: array&lt;object&gt;&#xa;flexible_intervals: array&lt;object&gt;&#xa;allowed_applications: array&#xa;allowed_websites: array&lt;string&gt;&#xa;stop_mode: string&#xa;violation_threshold / threshold: number&#xa;session_number: number&#xa;session_deadline_at: date | null&#xa;started_at / ended_at / stopped_at: date&#xa;permanently_stopped: boolean&#xa;time_extension_minutes: number&#xa;created_at / updated_at: date" vertex="1">
+                    <mxGeometry height="296" width="520" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-31" edge="1" parent="Q9RUjacOKDqZUgHaxuLN-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" value="assessment_id">
+                    <mxGeometry relative="1" x="-0.0395" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="170" y="370"/>
+                        </Array>
+                        <mxPoint x="570" y="370" as="sourcePoint"/>
+                        <mxPoint x="170" y="829.9999999999998" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-9" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="assessments" vertex="1">
+                    <mxGeometry height="406" width="470" x="1210" y="224" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-10" parent="Q9RUjacOKDqZUgHaxuLN-9" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;UQ assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;FK examiner_id | examinerid: string&#xa;assessment_status | assessmentstatus: string&#xa;status / final_status: string | null&#xa;is_finalized: boolean&#xa;active_time / join_time / exit_time: date | null&#xa;active_session_id: null&#xa;entered_exam_session: number | null&#xa;has_entered_exam: boolean&#xa;last_heartbeat_at: date | null&#xa;credibility / integrity / risk_score: number&#xa;warning_count / violation_count: number&#xa;violation_threshold: number&#xa;threshold_reached: boolean&#xa;threshold review fields&#xa;re-entry state fields&#xa;request summary fields&#xa;interruption / finalization fields&#xa;last detection fields&#xa;report sharing fields&#xa;created_at / updated_at: date" vertex="1">
+                    <mxGeometry height="366" width="570" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-11" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="requests" vertex="1">
+                    <mxGeometry height="266" width="390" x="40" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-12" parent="Q9RUjacOKDqZUgHaxuLN-11" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;request_id | requestid: string&#xa;FK assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;type | requesttype: string&#xa;status / reason: string&#xa;FK reviewed_by | reviewedby: string&#xa;reviewed_at: date&#xa;review_reason: null&#xa;source_assessment_status: string&#xa;score / count / threshold snapshot&#xa;created_at: date" vertex="1">
+                    <mxGeometry height="287" width="390" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-13" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="warnings " vertex="1">
+                    <mxGeometry height="266" width="400" x="2310" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-14" parent="Q9RUjacOKDqZUgHaxuLN-13" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;warning_id | warningid: string&#xa;FK assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;session_id: string&#xa;detection_type / category / issue: string&#xa;detail / message: string&#xa;candidate_action: string&#xa;confidence / count: number&#xa;typing_sensitive: boolean&#xa;created_at: date" vertex="1">
+                    <mxGeometry height="266" width="400" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-15" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="violations" vertex="1">
+                    <mxGeometry height="266" width="440" x="2750" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-16" parent="Q9RUjacOKDqZUgHaxuLN-15" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;violation_id | violationid: string&#xa;FK assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;session_id: string&#xa;detection_type / category / issue: string&#xa;detail / message / severity: string&#xa;candidate_action: string&#xa;confidence / count: number&#xa;evidence_available: boolean&#xa;evidence_bucket / evidence_object: string&#xa;evidence_mime_type / status: string&#xa;screenshot_path: string&#xa;created_at: date" vertex="1">
+                    <mxGeometry height="329" width="440" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-17" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="detection_events " vertex="1">
+                    <mxGeometry height="266" width="400" x="1430" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-18" parent="Q9RUjacOKDqZUgHaxuLN-17" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;event_id | eventid: string&#xa;FK assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;session_id: string&#xa;detection_type / category / issue: string&#xa;detail / message / action: string&#xa;candidate_action / severity: string&#xa;confidence / count: number&#xa;typing_sensitive: boolean&#xa;created_at: date" vertex="1">
+                    <mxGeometry height="266" width="400" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-19" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="detection_counters " vertex="1">
+                    <mxGeometry height="266" width="400" x="1870" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-20" parent="Q9RUjacOKDqZUgHaxuLN-19" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;FK assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;session_id / detectionkey: string&#xa;detection_type / category / issue: string&#xa;detail / message / candidate_action: string&#xa;confidence / count: number&#xa;typing_sensitive: boolean&#xa;last_seen_at: date&#xa;created_at / updated_at: date" vertex="1">
+                    <mxGeometry height="245" width="400" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-21" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="shared_assessment_reports" vertex="1">
+                    <mxGeometry height="266" width="450" x="470" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-22" parent="Q9RUjacOKDqZUgHaxuLN-21" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;share_id | shareid: string&#xa;FK assessment_id | assessmentid: string&#xa;FK exam_id | examid: string&#xa;FK candidate_id | candidateid: string&#xa;FK shared_by | sharedby: string&#xa;shared_at: date&#xa;channel / status: string&#xa;view_count: number&#xa;last_viewed_at: date&#xa;snapshot: embedded object&#xa;snapshot.violations: array" vertex="1">
+                    <mxGeometry height="266" width="450" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-23" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="chat_messages " vertex="1">
+                    <mxGeometry height="266" width="420" x="970" y="940" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-24" parent="Q9RUjacOKDqZUgHaxuLN-23" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;UQ messageid: string&#xa;UQ eventid: string&#xa;clientmessageid / conversationid: string&#xa;conversationtype: string&#xa;FK assessmentid / examid: string&#xa;FK candidateid / examinerid / senderid: string&#xa;sendername / senderrole / room: string&#xa;message: string&#xa;attachments: array&#xa;replyto: null&#xa;eventtype / eventversion&#xa;isdeleted: boolean&#xa;createdat: date&#xa;edit/delete audit fields" vertex="1">
+                    <mxGeometry height="329" width="420" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-25" parent="1" style="swimlane;html=0;startSize=42;horizontal=1;rounded=0;fillColor=#EDE5F4;swimlaneFillColor=#FFFFFF;strokeColor=#7D5B96;strokeWidth=1.3;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#35106A;align=left;spacingLeft=10;collapsible=0;" value="audit_logs" vertex="1">
+                    <mxGeometry height="310" width="470" x="1770" y="180" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-26" parent="Q9RUjacOKDqZUgHaxuLN-25" style="text;html=0;whiteSpace=wrap;align=left;verticalAlign=top;spacingLeft=10;spacingTop=5;fontFamily=Consolas;fontSize=10;fontColor=#2F2635;" value="PK _id: ObjectId&#xa;log_id | logid: string&#xa;FK user_id | userid: string&#xa;FK exam_id | examid: string&#xa;FK assessment_id | assessmentid: string&#xa;FK candidate_id | candidateid: string&#xa;FK request_id | requestid: string&#xa;action / reason / detail: string&#xa;timestamp / created_at: date&#xa;session / extension fields&#xa;metadata: embedded object&#xa;metadata.share_id / channel / status" vertex="1">
+                    <mxGeometry height="266" width="500" y="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-46" edge="1" parent="Q9RUjacOKDqZUgHaxuLN-25" source="Q9RUjacOKDqZUgHaxuLN-25" style="edgeStyle=none;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="Q9RUjacOKDqZUgHaxuLN-26">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-27" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-7" value="user_id → examiner_id">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="255" y="460"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-28" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-9" value="user_id → candidate_id / examiner_id">
+                    <mxGeometry relative="1" x="-0.4828" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="230" y="580"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-29" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-9" value="exam_id → exam_id">
+                    <mxGeometry relative="1" x="0.4679" y="-10" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="1170" y="260"/>
+                            <mxPoint x="1170" y="427"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-30" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-11" value="assessment_id">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="235" y="600"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-32" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-23" value="assessmentid">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-33" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-17" value="assessment_id">
+                    <mxGeometry relative="1" x="-0.2903" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="1630" y="680"/>
+                            <mxPoint x="1630" y="680"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-34" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-19" value="assessment_id">
+                    <mxGeometry relative="1" x="0.2603" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="2070" y="600"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-35" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-13" value="assessment_id">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1395" y="160"/>
+                            <mxPoint x="2510" y="160"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-36" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-15" value="assessment_id">
+                    <mxGeometry relative="1" x="0.0476" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="2970" y="550"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-37" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" value="candidate_id / reviewed_by">
+                    <mxGeometry relative="1" x="0.3548" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="145" y="683.5"/>
+                            <mxPoint x="100" y="683.5"/>
+                        </Array>
+                        <mxPoint x="144.99999999999977" y="427" as="sourcePoint"/>
+                        <mxPoint x="100" y="940.0000000000002" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-38" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-21" value="candidate_id / shared_by">
+                    <mxGeometry relative="1" x="0.1256" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="190" y="683.5"/>
+                            <mxPoint x="640" y="683.5"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-39" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.25;exitDx=0;exitDy=0;" value="candidateid / examinerid / senderid">
+                    <mxGeometry relative="1" x="0.6963" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="490" y="274.8"/>
+                            <mxPoint x="490" y="170"/>
+                            <mxPoint x="1100" y="170"/>
+                            <mxPoint x="1100" y="940"/>
+                        </Array>
+                        <mxPoint x="490.0000000000002" y="290" as="sourcePoint"/>
+                        <mxPoint x="1110" y="940" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-40" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-25" value="user_id / candidate_id">
+                    <mxGeometry relative="1" x="0.0524" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="255" y="160"/>
+                            <mxPoint x="1990" y="160"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-41" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-25" value="exam_id">
+                    <mxGeometry relative="1" x="0.4277" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="830" y="830"/>
+                            <mxPoint x="1790" y="830"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-42" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-25" value="assessment_id">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-43" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-25" value="request_id">
+                    <mxGeometry relative="1" x="0.0507" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="235" y="1290"/>
+                            <mxPoint x="1860" y="1290"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Q9RUjacOKDqZUgHaxuLN-44" edge="1" parent="1" source="Q9RUjacOKDqZUgHaxuLN-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;jettySize=25;html=0;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#675171;strokeWidth=1.2;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" target="Q9RUjacOKDqZUgHaxuLN-25" value="metadata.share_id">
+                    <mxGeometry relative="1" x="0.0731" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="695" y="1250"/>
+                            <mxPoint x="1840" y="1250"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

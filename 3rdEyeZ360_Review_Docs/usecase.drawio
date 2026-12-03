@@ -1,0 +1,671 @@
+<mxfile host="65bd71144e">
+    <diagram id="a0VU7IUHM4k-DNUH5UYO" name="Page-1">
+        <mxGraphModel dx="1800" dy="2137" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="Ff6fvsuGit-bHWjA1ijW-178" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
+                    <mxGeometry height="2950" width="1120" x="40" y="-40" as="geometry"/>
+                </mxCell>
+                <UserObject label="" mermaidData="{&#xa;  &quot;data&quot;: &quot;---\nconfig:\n  layout: elk\n  flowchart:\n    curve: basis\n    nodeSpacing: 25\n    rankSpacing: 90\n---\nflowchart LR\n    EXAMINER[\&quot;Examiner\&quot;]\n\n    subgraph SYSTEM[\&quot;3rdEyeZ360 - Secure Assessment and Proctoring Platform\&quot;]\n        direction TB\n\n        subgraph ACCESS[\&quot;Authentication and Access\&quot;]\n            AUTH([\&quot;Log in, refresh session and log out\&quot;])\n        end\n\n        subgraph ADMINISTRATION[\&quot;Administration\&quot;]\n            USERS([\&quot;Manage Candidates and Examiners\&quot;])\n            BULK([\&quot;Validate and bulk-import users\&quot;])\n            ACCOUNTS([\&quot;Enable or disable accounts\&quot;])\n            AUDIT([\&quot;View statistics and audit logs\&quot;])\n        end\n\n        subgraph PROJECTS[\&quot;Project Management\&quot;]\n            PROJECT([\&quot;Create, rename and delete projects\&quot;])\n            MEMBERS([\&quot;Map and unmap Candidates and Examiners\&quot;])\n            MEMBERSHIP([\&quot;View mapped, unmapped and other-project memberships\&quot;])\n        end\n\n        subgraph ASSESSMENTS[\&quot;Assessment Setup and Assignment\&quot;]\n            CREATE([\&quot;Create project-based or Common Assessments\&quot;])\n            CONFIGURE([\&quot;Configure sessions, timeframes, stop modes and violation limits\&quot;])\n            ASSIGN([\&quot;Assign or remove eligible Candidates\&quot;])\n            EXAM_LIST([\&quot;Browse and filter assessments\&quot;])\n        end\n\n        subgraph CONTROL[\&quot;Session and Assessment Control\&quot;]\n            SESSION([\&quot;Start, end or permanently stop assessment sessions\&quot;])\n            TIMER([\&quot;Extend or reduce synchronized session time\&quot;])\n            STOP_MODE([\&quot;Change active-session stop mode\&quot;])\n            ACTION([\&quot;Pause, resume or terminate a Candidate assessment\&quot;])\n            REVIEW_REQUEST([\&quot;Review late-entry and re-entry requests\&quot;])\n        end\n\n        subgraph MONITORING[\&quot;Live Monitoring and Violation Review\&quot;]\n            GRID([\&quot;Monitor Online, Critical, Completed, Disqualified and Offline Candidates\&quot;])\n            CAMERA([\&quot;View live Candidate camera streams\&quot;])\n            EVENTS([\&quot;Review warnings, confirmed violations and evidence\&quot;])\n            DISMISS([\&quot;Dismiss a confirmed violation\&quot;])\n            ATTENDANCE([\&quot;View attendance, session history and Participation Time\&quot;])\n        end\n\n        subgraph REPORTING[\&quot;Reports and Secure Sharing\&quot;]\n            REPORT([\&quot;View cumulative assessment reports\&quot;])\n            EXPORT([\&quot;Export reports as CSV or Excel-compatible files\&quot;])\n            SHARE([\&quot;Securely share an individual Candidate report\&quot;])\n            SHARED_REPORT([\&quot;View own shared reports and authenticated evidence\&quot;])\n        end\n\n        subgraph COMMUNICATION[\&quot;Communication\&quot;]\n            CHAT([\&quot;Exchange general or private messages and attachments\&quot;])\n        end\n\n        subgraph CANDIDATE_FLOW[\&quot;Candidate Assessment Participation\&quot;]\n            MY_EXAMS([\&quot;View assigned project and Common Assessments\&quot;])\n            PRECHECK([\&quot;Read instructions and complete pre-checks\&quot;])\n            WAIT([\&quot;Wait for assessment availability\&quot;])\n            ATTEND([\&quot;Enter and participate in a secured assessment\&quot;])\n            REQUEST([\&quot;Submit late-entry or re-entry requests\&quot;])\n            WARNINGS([\&quot;Receive warnings, grace-period and lock notifications\&quot;])\n        end\n    end\n\n    ADMIN[\&quot;Admin\&quot;]\n    CANDIDATE[\&quot;Candidate\&quot;]\n    EXAMINER --- AUTH\n\n    EXAMINER --- CREATE\n    EXAMINER --- CONFIGURE\n    EXAMINER --- ASSIGN\n    EXAMINER --- EXAM_LIST\n\n    EXAMINER --- SESSION\n    EXAMINER --- TIMER\n    EXAMINER --- STOP_MODE\n    EXAMINER --- ACTION\n    EXAMINER --- REVIEW_REQUEST\n\n    EXAMINER --- GRID\n    EXAMINER --- CAMERA\n    EXAMINER --- EVENTS\n    EXAMINER --- DISMISS\n    EXAMINER --- ATTENDANCE\n\n    EXAMINER --- REPORT\n    EXAMINER --- EXPORT\n    EXAMINER --- SHARE\n    EXAMINER --- CHAT\n\n    %% Admin associations: system to right actor\n    AUTH --- ADMIN\n    USERS --- ADMIN\n    BULK --- ADMIN\n    ACCOUNTS --- ADMIN\n    AUDIT --- ADMIN\n    PROJECT --- ADMIN\n    MEMBERS --- ADMIN\n    MEMBERSHIP --- ADMIN\n\n    %% Candidate associations: system to right actor\n    AUTH --- CANDIDATE\n    MY_EXAMS --- CANDIDATE\n    PRECHECK --- CANDIDATE\n    WAIT --- CANDIDATE\n    ATTEND --- CANDIDATE\n    REQUEST --- CANDIDATE\n    WARNINGS --- CANDIDATE\n    CHAT --- CANDIDATE\n    SHARED_REPORT --- CANDIDATE\n\n    %% Invisible layout links reinforce the left-center-right arrangement\n    EXAMINER ~~~ SYSTEM\n    SYSTEM ~~~ ADMIN\n    SYSTEM ~~~ CANDIDATE\n\n    %% Actor styling\n    classDef actor fill:#17365d,stroke:#10243d,color:#ffffff,stroke-width:2px;\n\n    %% Use-case styling\n    classDef usecase fill:#f4f8ff,stroke:#5276a3,color:#172b4d,stroke-width:1px;\n\n    class EXAMINER,ADMIN,CANDIDATE actor;\n\n    class AUTH,USERS,BULK,ACCOUNTS,AUDIT usecase;\n    class PROJECT,MEMBERS,MEMBERSHIP usecase;\n    class CREATE,CONFIGURE,ASSIGN,EXAM_LIST usecase;\n    class SESSION,TIMER,STOP_MODE,ACTION,REVIEW_REQUEST usecase;\n    class GRID,CAMERA,EVENTS,DISMISS,ATTENDANCE usecase;\n    class REPORT,EXPORT,SHARE,SHARED_REPORT usecase;\n    class CHAT usecase;\n    class MY_EXAMS,PRECHECK,WAIT,ATTEND,REQUEST,WARNINGS usecase;\n\n    style SYSTEM fill:#ffffff,stroke:#17365d,stroke-width:2px&quot;,&#xa;  &quot;config&quot;: null&#xa;}" id="Ff6fvsuGit-bHWjA1ijW-88">
+                    <mxCell connectable="0" parent="1" style="group;transparentBounds=1;editIcon=1;lockedGroup=0;groupPadding=10;" vertex="1">
+                        <mxGeometry as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="3rdEyeZ360 - Secure Assessment and Proctoring Platform" mermaidId="n:SYSTEM" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=2;verticalAlign=top;fillColor=default;strokeColor=#17365d;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="3rdEyeZ360 - Secure Assessment and Proctoring Platform" id="Ff6fvsuGit-bHWjA1ijW-89">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-88" style="html=1;whiteSpace=wrap;strokeWidth=2;verticalAlign=top;fillColor=default;strokeColor=#17365d;fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="2807" width="590" x="364" y="30" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Authentication and Access" mermaidId="n:ACCESS" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Authentication and Access" id="Ff6fvsuGit-bHWjA1ijW-90">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="95" width="289" x="195.67" y="641" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Log in, refresh session and log out" mermaidId="n:AUTH" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Log in, refresh session and log out" id="Ff6fvsuGit-bHWjA1ijW-91">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-90" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="269" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Administration" mermaidId="n:ADMINISTRATION" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Administration" id="Ff6fvsuGit-bHWjA1ijW-92">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="302" width="290" x="285" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Manage Candidates and Examiners" mermaidId="n:USERS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Manage Candidates and Examiners" id="Ff6fvsuGit-bHWjA1ijW-93">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-92" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="270" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Validate and bulk-import users" mermaidId="n:BULK" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Validate and bulk-import users" id="Ff6fvsuGit-bHWjA1ijW-94">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-92" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="244" x="36" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Enable or disable accounts" mermaidId="n:ACCOUNTS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Enable or disable accounts" id="Ff6fvsuGit-bHWjA1ijW-95">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-92" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="215" x="65" y="253" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View statistics and audit logs" mermaidId="n:AUDIT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View statistics and audit logs" id="Ff6fvsuGit-bHWjA1ijW-96">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-92" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="232" x="48" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Project Management" mermaidId="n:PROJECTS" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Project Management" id="Ff6fvsuGit-bHWjA1ijW-97">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="233" width="458" x="117" y="378" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Create, rename and delete projects" mermaidId="n:PROJECT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Create, rename and delete projects" id="Ff6fvsuGit-bHWjA1ijW-98">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-97" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="283" x="165" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Map and unmap Candidates and Examiners" mermaidId="n:MEMBERS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Map and unmap Candidates and Examiners" id="Ff6fvsuGit-bHWjA1ijW-99">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-97" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="329" x="119" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View mapped, unmapped and other-project memberships" mermaidId="n:MEMBERSHIP" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View mapped, unmapped and other-project memberships" id="Ff6fvsuGit-bHWjA1ijW-100">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-97" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="438" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Assessment Setup and Assignment" mermaidId="n:ASSESSMENTS" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Assessment Setup and Assignment" id="Ff6fvsuGit-bHWjA1ijW-101">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="302" width="502" x="15" y="1098" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Create project-based or Common Assessments" mermaidId="n:CREATE" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Create project-based or Common Assessments" id="Ff6fvsuGit-bHWjA1ijW-102">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-101" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="355" x="10" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Configure sessions, timeframes, stop modes and violation limits" mermaidId="n:CONFIGURE" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Configure sessions, timeframes, stop modes and violation limits" id="Ff6fvsuGit-bHWjA1ijW-103">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-101" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="482" x="10" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Assign or remove eligible Candidates" mermaidId="n:ASSIGN" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Assign or remove eligible Candidates" id="Ff6fvsuGit-bHWjA1ijW-104">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-101" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="287" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Browse and filter assessments" mermaidId="n:EXAM_LIST" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Browse and filter assessments" id="Ff6fvsuGit-bHWjA1ijW-105">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-101" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="239" x="10" y="253" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Session and Assessment Control" mermaidId="n:CONTROL" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Session and Assessment Control" id="Ff6fvsuGit-bHWjA1ijW-106">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="371" width="419" x="15" y="2426" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Start, end or permanently stop assessment sessions" mermaidId="n:SESSION" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Start, end or permanently stop assessment sessions" id="Ff6fvsuGit-bHWjA1ijW-107">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-106" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="393" x="10" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Extend or reduce synchronized session time" mermaidId="n:TIMER" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Extend or reduce synchronized session time" id="Ff6fvsuGit-bHWjA1ijW-108">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-106" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="338" x="10" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Change active-session stop mode" mermaidId="n:STOP_MODE" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Change active-session stop mode" id="Ff6fvsuGit-bHWjA1ijW-109">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-106" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="260" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Pause, resume or terminate a Candidate assessment" mermaidId="n:ACTION" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Pause, resume or terminate a Candidate assessment" id="Ff6fvsuGit-bHWjA1ijW-110">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-106" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="399" x="10" y="253" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Review late-entry and re-entry requests" mermaidId="n:REVIEW_REQUEST" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Review late-entry and re-entry requests" id="Ff6fvsuGit-bHWjA1ijW-111">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-106" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="311" x="10" y="322" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Live Monitoring and Violation Review" mermaidId="n:MONITORING" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Live Monitoring and Violation Review" id="Ff6fvsuGit-bHWjA1ijW-112">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="371" width="565" x="15" y="1430" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Monitor Online, Critical, Completed, Disqualified and Offline Candidates" mermaidId="n:GRID" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Monitor Online, Critical, Completed, Disqualified and Offline Candidates" id="Ff6fvsuGit-bHWjA1ijW-113">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-112" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="545" x="10" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View live Candidate camera streams" mermaidId="n:CAMERA" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View live Candidate camera streams" id="Ff6fvsuGit-bHWjA1ijW-114">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-112" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="285" x="10" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Review warnings, confirmed violations and evidence" mermaidId="n:EVENTS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Review warnings, confirmed violations and evidence" id="Ff6fvsuGit-bHWjA1ijW-115">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-112" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="399" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Dismiss a confirmed violation" mermaidId="n:DISMISS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Dismiss a confirmed violation" id="Ff6fvsuGit-bHWjA1ijW-116">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-112" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="234" x="10" y="253" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View attendance, session history and Participation Time" mermaidId="n:ATTENDANCE" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View attendance, session history and Participation Time" id="Ff6fvsuGit-bHWjA1ijW-117">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-112" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="426" x="10" y="322" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Reports and Secure Sharing" mermaidId="n:REPORTING" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Reports and Secure Sharing" id="Ff6fvsuGit-bHWjA1ijW-118">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="302" width="427" x="48.25" y="766" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View cumulative assessment reports" mermaidId="n:REPORT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View cumulative assessment reports" id="Ff6fvsuGit-bHWjA1ijW-119">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-118" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="284" x="10" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Export reports as CSV or Excel-compatible files" mermaidId="n:EXPORT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Export reports as CSV or Excel-compatible files" id="Ff6fvsuGit-bHWjA1ijW-120">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-118" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="362" x="10" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Securely share an individual Candidate report" mermaidId="n:SHARE" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Securely share an individual Candidate report" id="Ff6fvsuGit-bHWjA1ijW-121">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-118" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="352" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View own shared reports and authenticated evidence" mermaidId="n:SHARED_REPORT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View own shared reports and authenticated evidence" id="Ff6fvsuGit-bHWjA1ijW-122">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-118" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="407" x="10" y="253" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Communication" mermaidId="n:COMMUNICATION" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Communication" id="Ff6fvsuGit-bHWjA1ijW-123">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="95" width="442" x="74" y="2301" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Exchange general or private messages and attachments" mermaidId="n:CHAT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Exchange general or private messages and attachments" id="Ff6fvsuGit-bHWjA1ijW-124">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-123" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="422" x="10" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Candidate Assessment Participation" mermaidId="n:CANDIDATE_FLOW" mermaidBaseStyle="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Candidate Assessment Participation" id="Ff6fvsuGit-bHWjA1ijW-125">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-89" style="html=1;whiteSpace=wrap;strokeWidth=1;verticalAlign=top;fillColor=light-dark(#ffffde,#1f2020);strokeColor=light-dark(#aaaa33,#cccccc);fontColor=light-dark(#333333,#cccccc);fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="440" width="428" x="147" y="1831" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="View assigned project and Common Assessments" mermaidId="n:MY_EXAMS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="View assigned project and Common Assessments" id="Ff6fvsuGit-bHWjA1ijW-126">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-125" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="370" x="48" y="253" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Read instructions and complete pre-checks" mermaidId="n:PRECHECK" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Read instructions and complete pre-checks" id="Ff6fvsuGit-bHWjA1ijW-127">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-125" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="333" x="85" y="322" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Wait for assessment availability" mermaidId="n:WAIT" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Wait for assessment availability" id="Ff6fvsuGit-bHWjA1ijW-128">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-125" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="251" x="167" y="46" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Enter and participate in a secured assessment" mermaidId="n:ATTEND" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Enter and participate in a secured assessment" id="Ff6fvsuGit-bHWjA1ijW-129">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-125" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="354" x="64" y="115" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Submit late-entry or re-entry requests" mermaidId="n:REQUEST" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Submit late-entry or re-entry requests" id="Ff6fvsuGit-bHWjA1ijW-130">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-125" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="299" x="119" y="184" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="Receive warnings, grace-period and lock notifications" mermaidId="n:WARNINGS" mermaidBaseStyle="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" mermaidBaseValue="Receive warnings, grace-period and lock notifications" id="Ff6fvsuGit-bHWjA1ijW-131">
+                    <mxCell parent="Ff6fvsuGit-bHWjA1ijW-125" style="html=1;rounded=1;whiteSpace=wrap;arcSize=50;strokeWidth=1;fillColor=#f4f8ff;strokeColor=#5276a3;fontColor=#172b4d;fontFamily=Trebuchet MS,Verdana,Arial,sans-serif;fontSize=16;" vertex="1">
+                        <mxGeometry height="39" width="408" x="10" y="391" as="geometry"/>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;AUTH#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.72;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-135">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.05;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-91">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="359" y="736.5"/>
+                                <mxPoint x="554.67" y="736.5"/>
+                            </Array>
+                            <mxPoint x="157" y="736.5" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;CREATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.55;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-136">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.3;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-102">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="303" y="750"/>
+                                <mxPoint x="303" y="1262.5"/>
+                                <mxPoint x="374" y="1262.5"/>
+                            </Array>
+                            <mxPoint x="157" y="750.0000000000002" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;CONFIGURE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.4;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-137">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.35;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-103">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="293" y="752.7"/>
+                                <mxPoint x="293" y="1331.5"/>
+                                <mxPoint x="374" y="1331.5"/>
+                            </Array>
+                            <mxPoint x="157" y="752.7" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;ASSIGN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.68;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-138">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.25;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-104">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="313" y="747.3"/>
+                                <mxPoint x="313" y="1193.5"/>
+                                <mxPoint x="374" y="1193.5"/>
+                            </Array>
+                            <mxPoint x="157" y="747.3" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;EXAM_LIST#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.81;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-139">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.4;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-105">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="283" y="755.4"/>
+                                <mxPoint x="283" y="1400.5"/>
+                                <mxPoint x="374" y="1400.5"/>
+                            </Array>
+                            <mxPoint x="157" y="755.4000000000001" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;SESSION#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.49;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-140">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.8;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-107">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="203" y="777"/>
+                                <mxPoint x="203" y="2590.5"/>
+                                <mxPoint x="374" y="2590.5"/>
+                            </Array>
+                            <mxPoint x="157" y="777" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;TIMER#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.57;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-141">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.85;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-108">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="193" y="779.7"/>
+                                <mxPoint x="193" y="2659.5"/>
+                                <mxPoint x="374" y="2659.5"/>
+                            </Array>
+                            <mxPoint x="157" y="779.7" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;STOP_MODE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.75;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-142">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.75;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-109">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="213" y="774.3"/>
+                                <mxPoint x="213" y="2521.5"/>
+                                <mxPoint x="374" y="2521.5"/>
+                            </Array>
+                            <mxPoint x="157" y="774.3" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;ACTION#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.49;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-143">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.9;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-110">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="183" y="782.4"/>
+                                <mxPoint x="183" y="2728.5"/>
+                                <mxPoint x="374" y="2728.5"/>
+                            </Array>
+                            <mxPoint x="157" y="782.4000000000001" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;REVIEW_REQUEST#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.62;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-144">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.95;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-111">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="173" y="785.1"/>
+                                <mxPoint x="173" y="2797.5"/>
+                                <mxPoint x="374" y="2797.5"/>
+                            </Array>
+                            <mxPoint x="157" y="785.1000000000001" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;GRID#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.36;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-145">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-113">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="263" y="760.8"/>
+                                <mxPoint x="263" y="1594.5"/>
+                                <mxPoint x="374" y="1594.5"/>
+                            </Array>
+                            <mxPoint x="157" y="760.8000000000002" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;CAMERA#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.68;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-146">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.55;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-114">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="253" y="763.5"/>
+                                <mxPoint x="253" y="1663.5"/>
+                                <mxPoint x="374" y="1663.5"/>
+                            </Array>
+                            <mxPoint x="157" y="763.5" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;EVENTS#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.49;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-147">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.45;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-115">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="273" y="758.1"/>
+                                <mxPoint x="273" y="1525.5"/>
+                                <mxPoint x="374" y="1525.5"/>
+                            </Array>
+                            <mxPoint x="157" y="758.0999999999999" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;DISMISS#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.83;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-148">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.6;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-116">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="243" y="766.2"/>
+                                <mxPoint x="243" y="1732.5"/>
+                                <mxPoint x="374" y="1732.5"/>
+                            </Array>
+                            <mxPoint x="157" y="766.2" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;ATTENDANCE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.46;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-149">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.65;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-117">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="233" y="768.9"/>
+                                <mxPoint x="233" y="1801.5"/>
+                                <mxPoint x="374" y="1801.5"/>
+                            </Array>
+                            <mxPoint x="157" y="768.8999999999999" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;REPORT#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.68;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-150">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.2;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-119">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="323" y="744.6"/>
+                                <mxPoint x="323" y="999.5"/>
+                                <mxPoint x="407.25" y="999.5"/>
+                            </Array>
+                            <mxPoint x="157" y="744.6000000000001" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;EXPORT#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.54;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-151">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.15;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-120">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="333" y="741.9"/>
+                                <mxPoint x="333" y="930.5"/>
+                                <mxPoint x="407.25" y="930.5"/>
+                            </Array>
+                            <mxPoint x="157" y="741.9000000000001" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;SHARE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.55;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-152">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.1;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-121">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="343" y="739.2"/>
+                                <mxPoint x="343" y="861.5"/>
+                                <mxPoint x="407.25" y="861.5"/>
+                            </Array>
+                            <mxPoint x="157" y="739.2" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:EXAMINER-&gt;CHAT#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.49;entryX=0.46;entryY=0.81;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-153">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.7;entryX=0;entryY=0.5;" target="Ff6fvsuGit-bHWjA1ijW-124">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="223" y="771.6"/>
+                                <mxPoint x="223" y="2396.5"/>
+                                <mxPoint x="433" y="2396.5"/>
+                            </Array>
+                            <mxPoint x="157" y="771.6000000000001" as="sourcePoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:AUTH-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-154">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-91" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.3333;entryX=0;entryY=0.8889;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="853.67" y="730"/>
+                                <mxPoint x="1035" y="730"/>
+                                <mxPoint x="1035" y="183.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="183.50060000000008" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:USERS-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-155">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-93" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.1111;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="141.5"/>
+                                <mxPoint x="959" y="141.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="141.49940000000015" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:BULK-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-156">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-94" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.3333;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="279.5"/>
+                                <mxPoint x="985" y="279.5"/>
+                                <mxPoint x="985" y="153.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="153.4982" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:ACCOUNTS-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-157">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-95" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.4444;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="348.5"/>
+                                <mxPoint x="995" y="348.5"/>
+                                <mxPoint x="995" y="159.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="159.49760000000015" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:AUDIT-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-158">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-96" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.2222;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="210.5"/>
+                                <mxPoint x="975" y="210.5"/>
+                                <mxPoint x="975" y="147.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="147.49880000000007" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:PROJECT-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-159">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-98" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.6667;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="542.5"/>
+                                <mxPoint x="1015" y="542.5"/>
+                                <mxPoint x="1015" y="171.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="171.5018" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:MEMBERS-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-160">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-99" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.7778;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="611.5"/>
+                                <mxPoint x="1025" y="611.5"/>
+                                <mxPoint x="1025" y="177.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="177.50120000000015" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:MEMBERSHIP-&gt;ADMIN#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-161">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-100" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.5556;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="473.5"/>
+                                <mxPoint x="1005" y="473.5"/>
+                                <mxPoint x="1005" y="165.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="165.50240000000008" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:AUTH-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-162">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-91" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.6667;entryX=0;entryY=0.1;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="853.67" y="743"/>
+                                <mxPoint x="1045" y="743"/>
+                                <mxPoint x="1045" y="2353.3"/>
+                            </Array>
+                            <mxPoint x="1061" y="2353.3" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:MY_EXAMS-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-163">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-126" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.6;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="2133.5"/>
+                                <mxPoint x="995" y="2133.5"/>
+                                <mxPoint x="995" y="2380.3"/>
+                            </Array>
+                            <mxPoint x="1061" y="2380.3" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:PRECHECK-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-164">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-127" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.7;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="2202.5"/>
+                                <mxPoint x="985" y="2202.5"/>
+                                <mxPoint x="985" y="2385.7"/>
+                            </Array>
+                            <mxPoint x="1061" y="2385.7000000000003" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:WAIT-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-165">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-128" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.3;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="1926.5"/>
+                                <mxPoint x="1025" y="1926.5"/>
+                                <mxPoint x="1025" y="2364.1"/>
+                            </Array>
+                            <mxPoint x="1061" y="2364.1000000000004" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:ATTEND-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-166">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-129" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.4;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="1995.5"/>
+                                <mxPoint x="1015" y="1995.5"/>
+                                <mxPoint x="1015" y="2369.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="2369.5" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:REQUEST-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-167">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-130" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="2064.5"/>
+                                <mxPoint x="1005" y="2064.5"/>
+                                <mxPoint x="1005" y="2374.9"/>
+                            </Array>
+                            <mxPoint x="1061" y="2374.9" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:WARNINGS-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-168">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-131" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.8;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="944" y="2271.5"/>
+                                <mxPoint x="975" y="2271.5"/>
+                                <mxPoint x="975" y="2391.1"/>
+                            </Array>
+                            <mxPoint x="1061" y="2391.1000000000004" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:CHAT-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-169">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-124" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.9;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="885" y="2396.5"/>
+                                <mxPoint x="959" y="2396.5"/>
+                            </Array>
+                            <mxPoint x="1061" y="2396.5" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <UserObject label="" mermaidId="e:SHARED_REPORT-&gt;CANDIDATE#0" mermaidBaseStyle="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.81;entryX=0;entryY=0.49;" mermaidBaseValue="" id="Ff6fvsuGit-bHWjA1ijW-170">
+                    <mxCell edge="1" parent="Ff6fvsuGit-bHWjA1ijW-88" source="Ff6fvsuGit-bHWjA1ijW-122" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;startArrow=none;endArrow=none;strokeColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.2;">
+                        <mxGeometry relative="1" as="geometry">
+                            <Array as="points">
+                                <mxPoint x="844.25" y="1068.5"/>
+                                <mxPoint x="1035" y="1068.5"/>
+                                <mxPoint x="1035" y="2358.7"/>
+                            </Array>
+                            <mxPoint x="1061" y="2358.7000000000003" as="targetPoint"/>
+                        </mxGeometry>
+                    </mxCell>
+                </UserObject>
+                <mxCell id="Ff6fvsuGit-bHWjA1ijW-174" parent="Ff6fvsuGit-bHWjA1ijW-88" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" value="Candidate" vertex="1">
+                    <mxGeometry height="80" width="50" x="1080" y="2330" as="geometry"/>
+                </mxCell>
+                <mxCell id="Ff6fvsuGit-bHWjA1ijW-175" parent="Ff6fvsuGit-bHWjA1ijW-88" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" value="Admin" vertex="1">
+                    <mxGeometry height="80" width="50" x="1080" y="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="Ff6fvsuGit-bHWjA1ijW-176" parent="Ff6fvsuGit-bHWjA1ijW-88" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" value="Examiner" vertex="1">
+                    <mxGeometry height="80" width="50" x="90" y="710" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

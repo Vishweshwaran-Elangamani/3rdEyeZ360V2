@@ -1,0 +1,321 @@
+<mxfile host="65bd71144e">
+    <diagram id="qu-gvDQ0Oq3iymEV50NR" name="3rdEyeZ360 CI-CD Pipeline">
+        <mxGraphModel dx="1304" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--1" parent="1" style="fillColor=#FFFFFF;strokeColor=none;" value="" vertex="1">
+                    <mxGeometry height="1600" width="2500" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--2" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#123D68;gradientColor=#0D2E50;strokeColor=none;fontColor=#FFFFFF;fontStyle=1;fontSize=30;" value="3rdEyeZ360 CI/CD Pipeline" vertex="1">
+                    <mxGeometry height="62" width="1900" x="300" y="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--4" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#D9EEFF;strokeColor=#3B82C4;strokeWidth=1.2;fontColor=#102A43;" value="" vertex="1">
+                    <mxGeometry height="660" width="300" x="25" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--5" parent="1" style="text;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#102A43;" value="1. Developer &amp; Source Control" vertex="1">
+                    <mxGeometry height="52" width="280" x="35" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--6" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=13;fontStyle=1;" value="Developer&#xa;Feature implementation&#xa;Bug fixes and reviews" vertex="1">
+                    <mxGeometry height="100" width="230" x="60" y="225" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--7" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=12;fontStyle=1;" value="GitLab Repository&#xa;Branch: 3rdeyez360-docker&#xa;Feature branch / Merge Request" vertex="1">
+                    <mxGeometry height="120" width="230" x="60" y="365" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--8" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Merge Request Gate&#xa;Peer review&#xa;Protected branch approval&#xa;No secrets committed" vertex="1">
+                    <mxGeometry height="130" width="230" x="60" y="525" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--9" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Webhook / Pipeline Trigger&#xa;Commit or approved merge" vertex="1">
+                    <mxGeometry height="70" width="230" x="60" y="695" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--10" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--7" value="commit / push">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--11" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--8" value="merge request">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--12" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--9" value="approved">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--13" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#E7F8EA;strokeColor=#55A868;strokeWidth=1.2;fontColor=#163B20;" value="" vertex="1">
+                    <mxGeometry height="1110" width="770" x="350" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--14" parent="1" style="text;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#102A43;" value="2. Jenkins Continuous Integration" vertex="1">
+                    <mxGeometry height="52" width="750" x="365" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--15" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Clean Workspace&#xa;Remove stale build outputs and previous artifacts" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="220" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--16" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Checkout Source&#xa;Clone the approved GitLab commit and capture commit SHA" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="320" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--17" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--16" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--18" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Install Dependencies&#xa;npm install / npm ci for Electron renderer&#xa;Python dependencies for backend and detection service" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="420" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--19" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--18" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--20" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Frontend Validation&#xa;Vite production build&#xa;JSX compilation and bundle validation" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="520" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--21" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--20" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--22" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Backend Validation&#xa;python -m py_compile for changed Python files&#xa;FastAPI import and route checks" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="620" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--23" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--22" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--24" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Electron Validation&#xa;node --check for main-process JavaScript&#xa;Validate fullscreen and secured-browser files" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="720" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--25" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--24" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--26" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Automated Test Gate&#xa;Frontend tests • Backend API tests&#xa;Detection-service tests • Integration tests" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="820" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--27" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--26" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--28" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Quality &amp; Security Gate&#xa;Dependency audit • Secret scan&#xa;Static analysis • Container-file lint" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="920" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--29" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--28" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--30" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Docker Compose Validation&#xa;Validate compose configuration&#xa;Confirm required service definitions and health checks" vertex="1">
+                    <mxGeometry height="74" width="700" x="390" y="1020" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--31" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--30" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--32" parent="1" style="rhombus;whiteSpace=wrap;html=0;fillColor=#E8F1FA;strokeColor=#416B8F;strokeWidth=1.4;fontFamily=Arial;fontSize=13;fontStyle=1;fontColor=#163A59;" value="All CI checks passed?" vertex="1">
+                    <mxGeometry height="80" width="310" x="560" y="1135" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--33" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--32" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--34" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFE7E7;strokeColor=#D65353;strokeWidth=1.2;fontColor=#5C1717;fontSize=12;fontStyle=1;" value="Fail Pipeline&#xa;Publish logs and reports&#xa;Notify development team" vertex="1">
+                    <mxGeometry height="105" width="290" x="460" y="1300" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--35" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#C0392B;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" value="No">
+                    <mxGeometry relative="1" x="0.2485" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="520" y="1175"/>
+                        </Array>
+                        <mxPoint x="520" y="1080" as="sourcePoint"/>
+                        <mxPoint x="520.03" y="1300" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--36" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#D9EEFF;strokeColor=#3B82C4;strokeWidth=1.2;fontColor=#102A43;" value="" vertex="1">
+                    <mxGeometry height="660" width="375" x="1170" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--37" parent="1" style="text;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#102A43;" value="3. Build &amp; Publish Artifacts" vertex="1">
+                    <mxGeometry height="52" width="370" x="1175" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--88" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--38" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="EPtC_exeIx1e2Mi5Dr0--39">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--38" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=12;fontStyle=1;" value="Build Versioned Docker Images&#xa;FastAPI backend&#xa;Python detection service" vertex="1">
+                    <mxGeometry height="115" width="320" x="1200" y="230" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--39" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=12;fontStyle=1;" value="Build Electron Artifact&#xa;React/Vite renderer bundle&#xa;Electron distributable package" vertex="1">
+                    <mxGeometry height="110" width="320" x="1200" y="385" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--40" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Immutable Version Tags&#xa;commit SHA + pipeline number&#xa;Optional release semantic version" vertex="1">
+                    <mxGeometry height="105" width="320" x="1200" y="535" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--41" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;fontStyle=1;" value="GitLab Container Registry&#xa;Push backend and detection images&#xa;Store image digest" vertex="1">
+                    <mxGeometry height="90" width="320" x="1200" y="680" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--43" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--40" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--44" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--40" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--41" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--45" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#27823A;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="Yes">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1125" y="1175"/>
+                            <mxPoint x="1130" y="1175"/>
+                            <mxPoint x="1130" y="285"/>
+                        </Array>
+                        <mxPoint x="860" y="1175" as="sourcePoint"/>
+                        <mxPoint x="1190" y="287.5" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--46" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#27823A;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.5;exitDx=0;exitDy=0;" target="EPtC_exeIx1e2Mi5Dr0--39" value="Yes">
+                    <mxGeometry relative="1" x="0.1481" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="715" y="1240"/>
+                            <mxPoint x="1160" y="1240"/>
+                            <mxPoint x="1160" y="440"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--47" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#F0E7FA;strokeColor=#9366B4;strokeWidth=1.2;fontColor=#35106A;" value="" vertex="1">
+                    <mxGeometry height="660" width="400" x="1590" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--48" parent="1" style="text;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#102A43;" value="4. Release Configuration" vertex="1">
+                    <mxGeometry height="52" width="370" x="1605" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--49" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Kubernetes Manifests&#xa;Deployments • Services • ConfigMaps&#xa;Ingress • Horizontal scaling policy" vertex="1">
+                    <mxGeometry height="120" width="320" x="1630" y="230" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--50" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Update Image References&#xa;Use immutable registry digest or tag&#xa;Record release metadata" vertex="1">
+                    <mxGeometry height="105" width="320" x="1630" y="395" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--51" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Secret Handling&#xa;Kubernetes Secrets / external secret store&#xa;No credentials in repository or image" vertex="1">
+                    <mxGeometry height="115" width="320" x="1630" y="545" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--52" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=10;" value="Environment Configuration&#xa;Detection URL • MongoDB • Kafka&#xa;Keycloak • MinIO • SMTP endpoints" vertex="1">
+                    <mxGeometry height="65" width="320" x="1630" y="705" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--53" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--41" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--50" value="image digest">
+                    <mxGeometry relative="1" x="-0.3544" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1580" y="690"/>
+                            <mxPoint x="1580" y="447.5"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--54" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--49" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--50" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--55" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--50" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--51" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--56" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--51" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--52" value="">
+                    <mxGeometry relative="1" x="0.8545" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1610" y="602.5"/>
+                            <mxPoint x="1610" y="730"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--57" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFF3DA;strokeColor=#D29A35;strokeWidth=1.2;fontColor=#513A0B;" value="" vertex="1">
+                    <mxGeometry height="660" width="455" x="2020" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--58" parent="1" style="text;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#102A43;" value="5. Kubernetes Delivery" vertex="1">
+                    <mxGeometry height="52" width="425" x="2035" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--59" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=12;fontStyle=1;" value="Target Namespace&#xa;Development / Staging / Production" vertex="1">
+                    <mxGeometry height="80" width="375" x="2060" y="225" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--60" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Apply / Upgrade Workloads&#xa;Backend API • Detection Service&#xa;Electron backend-facing configuration" vertex="1">
+                    <mxGeometry height="105" width="375" x="2060" y="345" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--61" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Platform Dependencies&#xa;MongoDB • Kafka • Keycloak • MinIO&#xa;SMTP integration and persistent storage" vertex="1">
+                    <mxGeometry height="110" width="375" x="2060" y="490" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--62" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Kubernetes Rollout&#xa;Readiness / liveness probes&#xa;Rolling update • resource limits" vertex="1">
+                    <mxGeometry height="105" width="375" x="2060" y="640" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--63" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--52" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--59" value="release configuration">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="2010" y="760"/>
+                            <mxPoint x="2010" y="265"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--64" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--59" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--60" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--65" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--60" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--61" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--66" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--61" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--62" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--67" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#F8FAFC;strokeColor=#9FB3C8;strokeWidth=1.2;fontColor=#102A43;" value="" vertex="1">
+                    <mxGeometry height="420" width="1295" x="1180" y="830" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--68" parent="1" style="text;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#102A43;" value="6. Post-Deployment Verification &amp; Release Gate" vertex="1">
+                    <mxGeometry height="48" width="1285" x="1175" y="845" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--69" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Health Checks&#xa;Kubernetes pod readiness&#xa;FastAPI health endpoint&#xa;Detection API availability" vertex="1">
+                    <mxGeometry height="125" width="360" x="1200" y="925" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--70" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Integration Verification&#xa;MongoDB connectivity&#xa;Kafka chat flow&#xa;Keycloak authentication&#xa;MinIO evidence access" vertex="1">
+                    <mxGeometry height="125" width="360" x="1595" y="925" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--71" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=11;" value="Application Smoke Tests&#xa;Admin / Examiner / Candidate login&#xa;Assessment creation and assignment&#xa;Candidate entry and monitoring" vertex="1">
+                    <mxGeometry height="125" width="440" x="1990" y="925" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--72" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=10;" value="API Validation&#xa;Postman smoke collection&#xa;Auth, exam, assessment, request, violation and chat routes" vertex="1">
+                    <mxGeometry height="105" width="360" x="1200" y="1090" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--74" parent="1" style="rhombus;whiteSpace=wrap;html=0;fillColor=#E8F1FA;strokeColor=#416B8F;strokeWidth=1.4;fontFamily=Arial;fontSize=13;fontStyle=1;fontColor=#163A59;" value="Release healthy?" vertex="1">
+                    <mxGeometry height="105" width="310" x="2055" y="1090" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--75" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--62" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--69" value="verify">
+                    <mxGeometry relative="1" x="0.0005" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="2247.5" y="810"/>
+                            <mxPoint x="1380" y="810"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--76" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--69" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--70" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--77" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--70" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--71" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--78" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--72" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--74" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--79" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--73" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--74" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--80" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--71" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;" target="EPtC_exeIx1e2Mi5Dr0--74" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--81" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#E7F8EA;strokeColor=#55A868;strokeWidth=1.2;fontColor=#163B20;fontSize=12;fontStyle=1;" value="Release Accepted&#xa;Publish build metadata&#xa;Retain immutable image digest" vertex="1">
+                    <mxGeometry height="105" width="350" x="1790" y="1300" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--82" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFE7E7;strokeColor=#D65353;strokeWidth=1.2;fontColor=#5C1717;fontSize=11;fontStyle=1;" value="Rollback&#xa;Revert to previous image digest&#xa;Review deployment and application logs" vertex="1">
+                    <mxGeometry height="105" width="250" x="2225" y="1300" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--83" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--74" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#27823A;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" value="Yes">
+                    <mxGeometry relative="1" x="0.6157" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="2210" y="1200"/>
+                            <mxPoint x="2190" y="1200"/>
+                            <mxPoint x="2190" y="1260"/>
+                            <mxPoint x="2060" y="1260"/>
+                            <mxPoint x="2060" y="1300"/>
+                        </Array>
+                        <mxPoint x="2200" y="1195" as="sourcePoint"/>
+                        <mxPoint x="2060" y="1300" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--84" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--74" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#C0392B;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="EPtC_exeIx1e2Mi5Dr0--82" value="No">
+                    <mxGeometry relative="1" x="0.6898" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="2210" y="1200"/>
+                            <mxPoint x="2230" y="1200"/>
+                            <mxPoint x="2230" y="1260"/>
+                            <mxPoint x="2350" y="1260"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--85" edge="1" parent="1" source="EPtC_exeIx1e2Mi5Dr0--9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=18;html=0;strokeWidth=1.5;endArrow=block;endFill=1;strokeColor=#243B53;fontFamily=Arial;fontSize=10;fontColor=#243B53;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="EPtC_exeIx1e2Mi5Dr0--15" value="Jenkins webhook">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="EPtC_exeIx1e2Mi5Dr0--73" parent="1" style="rounded=1;whiteSpace=wrap;html=0;align=center;verticalAlign=middle;fontFamily=Arial;fillColor=#FFFFFF;strokeColor=#B5C5D6;strokeWidth=1;fontColor=#243B53;spacing=6;fontSize=10;" value="Real-Time Validation&#xa;Socket.IO connection and rooms&#xa;WebRTC signaling&#xa;Warning / violation events" vertex="1">
+                    <mxGeometry height="105" width="360" x="1595" y="1090" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
