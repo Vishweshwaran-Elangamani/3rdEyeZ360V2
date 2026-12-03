@@ -1,3 +1,19 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : notification_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_notifications() - Retrieves notifications
+# 2. mark_read() - Processes mark read
+# 3. mark_all_read() - Processes mark all read
+# 4. unread_count() - Processes unread count
+# --------------------------------------------------------------------
 from fastapi import APIRouter, Depends, HTTPException
 
 from config.database import get_db

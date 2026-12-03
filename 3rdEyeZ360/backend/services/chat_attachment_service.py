@@ -1,3 +1,17 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : chat_attachment_service.py
+# Module    : 3rdEyeZ360 Service Layer
+# Purpose   : Provides business logic and orchestration for 3rdEyeZ360 domain
+#             operations and external integrations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. upload_chat_attachment() - Uploads chat attachment
+# 2. read_chat_attachment() - Processes read chat attachment
+# --------------------------------------------------------------------
 import asyncio
 import io
 import os

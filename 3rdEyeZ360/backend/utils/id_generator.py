@@ -1,3 +1,21 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : id_generator.py
+# Module    : 3rdEyeZ360 Utility Layer
+# Purpose   : Provides reusable constants and helper functions used across the
+#             3rdEyeZ360 backend.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. generate_user_id() - Generates user id
+# 2. generate_exam_id() - Generates exam id
+# 3. generate_assessment_id() - Generates assessment id
+# 4. generateuserid() - Processes generateuserid
+# 5. generateexamid() - Processes generateexamid
+# 6. generateassessmentid() - Processes generateassessmentid
+# --------------------------------------------------------------------
 from config.database import get_db
 import uuid
 

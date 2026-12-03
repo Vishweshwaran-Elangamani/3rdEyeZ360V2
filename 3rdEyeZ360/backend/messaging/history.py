@@ -1,3 +1,16 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : history.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_history() - Retrieves history
+# --------------------------------------------------------------------
 from .authorization import authorize_conversation
 from .repository import ChatRepository
 from .rooms import conversation_id_for

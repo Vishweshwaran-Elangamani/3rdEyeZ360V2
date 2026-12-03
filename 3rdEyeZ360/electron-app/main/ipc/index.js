@@ -32,6 +32,51 @@ const TOAST_DURATION_MS = 4500;
 
 let monitoringToastWindow = null;
 let monitoringToastTimer = null;
+
+let candidateCameraPreviewWindow = null;
+let candidateCameraPreviewParent = null;
+let candidateCameraPreviewParentHandler = null;
+function candidateCameraPreviewHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:Inter,Segoe UI,sans-serif}.card{width:100%;height:100%;overflow:hidden;border-radius:16px;border:1px solid rgba(160,101,255,.62);background:#090c16}.head{-webkit-app-region:drag;height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;color:#f4f6ff;background:linear-gradient(90deg,rgba(91,140,255,.34),rgba(160,101,255,.28));font-size:12px;font-weight:800;letter-spacing:.055em;cursor:move}.label{display:flex;align-items:center;gap:8px}.dot{width:8px;height:8px;border-radius:50%;background:#31d39a;box-shadow:0 0 10px #31d39a}.preview{position:relative;height:calc(100% - 36px);background:#020307}.preview canvas{width:100%;height:100%;display:block}.empty{position:absolute;inset:0;display:grid;place-items:center;padding:18px;text-align:center;color:#aeb7d0;background:linear-gradient(145deg,#0d1120,#090b13);font-size:12.5px;line-height:1.5}
+  </style></head><body><div class="card"><div class="head"><span class="label"><span class="dot"></span>LIVE CAMERA</span><span>DRAG TO MOVE</span></div><div class="preview"><canvas id="frame" width="272" height="168" aria-label="Candidate live camera preview"></canvas><div id="empty" class="empty">Starting your camera preview…</div></div></div><script>
+const canvas=document.getElementById("frame"),ctx=canvas.getContext("2d",{alpha:false,desynchronized:true}),empty=document.getElementById("empty");let busy=false,pending=null;
+async function draw(frame){if(busy){pending=frame;return;}busy=true;try{const bytes=frame instanceof Uint8Array?frame:new Uint8Array(frame);const bitmap=await createImageBitmap(new Blob([bytes],{type:"image/webp"}));ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();empty.style.display="none";}catch(_){}finally{busy=false;if(pending){const latest=pending;pending=null;draw(latest);}}}
+window.cameraPreview?.onFrame(draw);
+</script></body></html>`;
+}
+function clampCandidateCameraPreview(mainWindow) {
+  if (!isWindowAlive(mainWindow) || !candidateCameraPreviewWindow || candidateCameraPreviewWindow.isDestroyed()) return;
+  const parent=mainWindow.getBounds(), current=candidateCameraPreviewWindow.getBounds();
+  const x=Math.min(Math.max(current.x,parent.x+8),parent.x+Math.max(8,parent.width-current.width-8));
+  const y=Math.min(Math.max(current.y,parent.y+38),parent.y+Math.max(38,parent.height-current.height-8));
+  candidateCameraPreviewWindow.setBounds({x,y,width:current.width,height:current.height},false);
+}
+function closeCandidateCameraPreview() {
+  if (candidateCameraPreviewParent && candidateCameraPreviewParentHandler) for (const eventName of ["resize","maximize","unmaximize","restore"]) { try { candidateCameraPreviewParent.removeListener(eventName,candidateCameraPreviewParentHandler); } catch (_) {} }
+  candidateCameraPreviewParent=null;candidateCameraPreviewParentHandler=null;
+  if (candidateCameraPreviewWindow && !candidateCameraPreviewWindow.isDestroyed()) candidateCameraPreviewWindow.destroy();
+  candidateCameraPreviewWindow=null;
+}
+function showCandidateCameraPreview(mainWindow,options={}) {
+  if (!isWindowAlive(mainWindow)) return false;
+  const width=Math.max(240,Math.min(340,Number(options.width)||272));const height=Math.max(180,Math.min(260,Number(options.height)||204));
+  if (!candidateCameraPreviewWindow || candidateCameraPreviewWindow.isDestroyed()) {
+    const previewPreload = path.join(app.getPath("temp"), "3rdeyez360-camera-preview-preload.js");
+    fs.writeFileSync(previewPreload, `const { contextBridge, ipcRenderer } = require("electron"); contextBridge.exposeInMainWorld("cameraPreview", { onFrame: (callback) => ipcRenderer.on("candidate-camera-preview-frame", (_event, frame) => callback(frame)) });`, "utf8");
+    const parent=mainWindow.getBounds();candidateCameraPreviewWindow=new BrowserWindow({parent:mainWindow,width,height,x:parent.x+18,y:parent.y+Math.max(50,parent.height-height-18),frame:false,transparent:true,resizable:false,minimizable:false,maximizable:false,closable:false,skipTaskbar:true,alwaysOnTop:true,show:false,hasShadow:false,backgroundColor:"#00000000",webPreferences:{sandbox:false,contextIsolation:true,nodeIntegration:false,preload:previewPreload}});
+    candidateCameraPreviewWindow.setAlwaysOnTop(true,"screen-saver",2);candidateCameraPreviewWindow.loadURL("data:text/html;charset=utf-8,"+encodeURIComponent(candidateCameraPreviewHtml()));candidateCameraPreviewWindow.once("ready-to-show",()=>{if(candidateCameraPreviewWindow&&!candidateCameraPreviewWindow.isDestroyed())candidateCameraPreviewWindow.showInactive();});candidateCameraPreviewWindow.once("closed",()=>{candidateCameraPreviewWindow=null;});candidateCameraPreviewParent=mainWindow;candidateCameraPreviewParentHandler=()=>clampCandidateCameraPreview(mainWindow);for(const eventName of ["resize","maximize","unmaximize","restore"])mainWindow.on(eventName,candidateCameraPreviewParentHandler);
+  } else { candidateCameraPreviewWindow.setSize(width,height,false);candidateCameraPreviewWindow.showInactive(); }
+  candidateCameraPreviewWindow.moveTop();return true;
+}
+function updateCandidateCameraPreview(frame) {
+  if (!candidateCameraPreviewWindow || candidateCameraPreviewWindow.isDestroyed()) return false;
+  const bytes = Buffer.isBuffer(frame) ? frame : frame instanceof Uint8Array ? Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength) : null;
+  if (!bytes || bytes.length === 0 || bytes.length > 1024 * 1024) return false;
+  candidateCameraPreviewWindow.webContents.send("candidate-camera-preview-frame", bytes);
+  return true;
+}
+
 let activeMainWindow = null;
 let powerMonitorRegistered = false;
 
@@ -822,6 +867,39 @@ function shouldIgnoreDetection(result) {
   );
 }
 
+const IMMEDIATE_CANDIDATE_ALERT_DETAILS = new Set([
+  "phone_detected", "mobile_phone", "cell_phone",
+  "looking_left", "looking_right", "looking_down",
+  "head_looking_left", "head_looking_right", "head_looking_down",
+  "eye_gaze_left", "eye_gaze_right", "eye_gaze_down",
+  "face_missing", "multiple_faces", "multiple_face", "eyes_closed",
+]);
+const immediateCandidateAlertState = new Map();
+function showImmediateCandidateDetectionAlert(mainWindow, payload, result) {
+  const detail = String(result?.detail || result?.issue || "").trim().toLowerCase();
+  if (!IMMEDIATE_CANDIDATE_ALERT_DETAILS.has(detail)) return false;
+  const key = [payload?.assessmentId, payload?.candidateId, result?.type, detail]
+    .map((value) => String(value || "")).join(":");
+  const now = Date.now();
+  if (now - Number(immediateCandidateAlertState.get(key) || 0) < 2200) return false;
+  immediateCandidateAlertState.set(key, now);
+  showNativeMonitoringToast(mainWindow, {
+    source: "local-detection", action: "toast", toast: true,
+    warning: false, violation: false, type: result?.type, detail,
+    category: categoryFor(detail, result?.category),
+    issue: issueFor(detail, result?.issue),
+    message: result?.message || monitoringMessageFor(detail),
+    candidate_action: result?.candidate_action || candidateActionFor(detail),
+    confidence: result?.confidence, immediate: true,
+  });
+  safeSend(mainWindow, "detection-result", {
+    source: "local-immediate-alert", persisted: false,
+    assessmentId: payload?.assessmentId, candidateId: payload?.candidateId,
+    examId: payload?.examId, timestamp: payload?.timestamp || new Date().toISOString(),
+    result,
+  });
+  return true;
+}
 function getMostRecentTypingAt() {
   let browserTypingAt = 0;
   let fallbackTypingAt = 0;
@@ -1084,6 +1162,8 @@ function registerIpcHandlers(mainWindow) {
     "hide-browser",
     "focus-browser",
     "restore-browser",
+    "show-candidate-camera-preview",
+    "hide-candidate-camera-preview",
     "start-capture",
     "stop-capture",
     "dev-reset-to-login",
@@ -1094,6 +1174,7 @@ function registerIpcHandlers(mainWindow) {
     ipcMain.removeHandler(handlerName);
   }
 
+  ipcMain.removeAllListeners("update-candidate-camera-preview");
   ipcMain.removeAllListeners("webcam-frame");
   ipcMain.removeAllListeners("webcam-audio");
 
@@ -1182,6 +1263,7 @@ function registerIpcHandlers(mainWindow) {
     try {
       mainWindow.__examWindowMode = false;
       closeMonitoringToastWindow();
+      closeCandidateCameraPreview();
       mainWindow.setAlwaysOnTop(false);
       if (mainWindow.isKiosk()) mainWindow.setKiosk(false);
       if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
@@ -1321,6 +1403,11 @@ function registerIpcHandlers(mainWindow) {
       : { success: false, error: "WebContentsView unavailable" };
   });
 
+  ipcMain.handle("show-candidate-camera-preview", (_event, options) => showCandidateCameraPreview(mainWindow, options) ? { success: true } : { success: false, error: "Candidate camera preview unavailable" });
+  ipcMain.on("update-candidate-camera-preview", (_event, frame) => {
+    updateCandidateCameraPreview(frame);
+  });
+  ipcMain.handle("hide-candidate-camera-preview", () => { closeCandidateCameraPreview(); return { success: true }; });
   ipcMain.handle("start-capture", (_event, data) => {
     if (!isWindowAlive(mainWindow)) {
       return { success: false, error: "Main window unavailable" };
@@ -1458,6 +1545,8 @@ function registerIpcHandlers(mainWindow) {
     if (!isWindowAlive(mainWindow)) {
       return { success: false, error: "Main window unavailable" };
     }
+
+    closeCandidateCameraPreview();
 
     try {
       stopCapture(mainWindow);
@@ -1686,6 +1775,9 @@ function registerIpcHandlers(mainWindow) {
           continue;
         }
 
+        // Show the Candidate alert as soon as Python detects an actionable event.
+        // Persistence, evidence upload, and policy escalation continue independently.
+        showImmediateCandidateDetectionAlert(mainWindow, payload, result);
         if (!payload.token) {
           console.warn(
             "[IPC] No auth token found on webcam-frame. Backend persistence skipped for now.",
@@ -1747,15 +1839,24 @@ function registerIpcHandlers(mainWindow) {
           // Persistence continues through the backend warning sequence, while all
           // non-identity detector toasts continue unchanged.
           if (!identityMismatch) {
-            showNativeMonitoringToast(mainWindow, {
-              ...response.data,
-              category: response.data?.category || result.category,
-              issue: response.data?.issue || result.issue,
-              message: response.data?.message || result.message,
-              candidate_action:
-                response.data?.candidate_action || result.candidate_action,
-            });
-            console.log("[NATIVE TOAST] after call");
+            const backendAction = String(response.data?.action || "").trim().toUpperCase();
+            const mustReplaceImmediateAlert = [
+              "VIOLATION", "FINAL_WARNING", "FINALWARNING",
+              "GRACE_PERIOD", "GRACEPERIOD",
+              "THRESHOLD_REACHED", "THRESHOLDREACHED", "LOCK",
+            ].includes(backendAction);
+            if (mustReplaceImmediateAlert) {
+              showNativeMonitoringToast(mainWindow, {
+                ...response.data,
+                category: response.data?.category || result.category,
+                issue: response.data?.issue || result.issue,
+                message: response.data?.message || result.message,
+                candidate_action: response.data?.candidate_action || result.candidate_action,
+              });
+              console.log("[NATIVE TOAST] escalation shown", backendAction);
+            } else {
+              console.log("[NATIVE TOAST] ordinary backend duplicate suppressed", backendAction);
+            }
           } else {
             closeMonitoringToastWindow();
             console.log("[NATIVE TOAST] Different-person toast suppressed; dedicated blocking screen is active");

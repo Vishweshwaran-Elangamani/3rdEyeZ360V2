@@ -1,3 +1,19 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : assessment_controller.py
+# Module    : 3rdEyeZ360 Controller Layer
+# Purpose   : Provides API request handlers for validating requests, invoking
+#             business services, and returning application responses.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. process_detection() - Processes detection
+# 2. get_candidate_assessment() - Retrieves candidate assessment
+# 3. update_assessment_status() - Updates assessment status
+# 4. examiner_action() - Processes examiner action
+# --------------------------------------------------------------------
 from config.database import get_db
 from services.assessment_service import log_audit
 from services.violation_service import log_warning, log_violation, get_warning_count

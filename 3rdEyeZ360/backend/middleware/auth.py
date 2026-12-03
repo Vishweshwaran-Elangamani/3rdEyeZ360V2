@@ -1,4 +1,21 @@
-﻿import os
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : auth.py
+# Module    : 3rdEyeZ360 Middleware Layer
+# Purpose   : Provides request middleware for authentication, authorization,
+#             validation, and shared request-processing operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. extract_role() - Processes extract role
+# 2. decode_token() - Processes decode token
+# 3. create_access_token() - Creates access token
+# 4. get_current_user() - Retrieves current user
+# 5. require_role() - Processes require role
+# --------------------------------------------------------------------
+import os
 
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status

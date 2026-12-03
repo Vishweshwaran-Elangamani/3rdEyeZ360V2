@@ -1,3 +1,16 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : request.py
+# Module    : 3rdEyeZ360 Data Model Layer
+# Purpose   : Defines database entities, schemas, and persistence structures
+#             used by the 3rdEyeZ360 backend.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. RequestModel - Defines the request model component
+# --------------------------------------------------------------------
 from datetime import datetime
 from typing import Literal, Optional
 

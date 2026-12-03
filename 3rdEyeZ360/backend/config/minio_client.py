@@ -1,4 +1,20 @@
-﻿import os
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : minio_client.py
+# Module    : 3rdEyeZ360 Configuration Layer
+# Purpose   : Provides configuration and initialization logic for the
+#             3rdEyeZ360 backend and external dependencies.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_minio_bucket() - Retrieves minio bucket
+# 2. ensure_minio_ready() - Processes ensure minio ready
+# 3. get_minio() - Retrieves minio
+# 4. getminio() - Processes getminio
+# --------------------------------------------------------------------
+import os
 import time
 from threading import Lock
 

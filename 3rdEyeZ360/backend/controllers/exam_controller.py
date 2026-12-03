@@ -1,3 +1,20 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : exam_controller.py
+# Module    : 3rdEyeZ360 Controller Layer
+# Purpose   : Provides API request handlers for validating requests, invoking
+#             business services, and returning application responses.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. create_exam() - Creates exam
+# 2. get_exams_by_examiner() - Retrieves exams by examiner
+# 3. get_exam() - Retrieves exam
+# 4. assign_candidates() - Processes assign candidates
+# 5. publish_exam() - Publishes exam
+# --------------------------------------------------------------------
 from datetime import datetime
 from fastapi import HTTPException
 

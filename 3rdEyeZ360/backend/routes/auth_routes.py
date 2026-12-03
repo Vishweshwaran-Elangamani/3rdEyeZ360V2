@@ -1,3 +1,21 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : auth_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. LoginRequest - Defines the login request component
+# 2. RefreshRequest - Defines the refresh request component
+# 3. LogoutRequest - Defines the logout request component
+# 4. login_route() - Processes login route
+# 5. refresh_route() - Processes refresh route
+# 6. logout_route() - Processes logout route
+# --------------------------------------------------------------------
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, EmailStr
 

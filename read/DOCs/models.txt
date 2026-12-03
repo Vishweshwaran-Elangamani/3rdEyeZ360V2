@@ -1,0 +1,10 @@
+Detection docs:
+
+https://relevantztech-my.sharepoint.com/:w:/g/personal/vishweshwaran_elangamani_relevantz_com/IQB24wgjUR1OTrZKrRDbfbxcAXwuPcI5Nd8H8tTDTKec1RI?e=fUBaln
+
+
+
+SFace      → identifies whether the face matches the candidate
+YOLOv8     → detects objects such as mobile phones
+MediaPipe  → detects faces and landmarks for head/eye monitoring
+Electron   → monitors camera, microphone, browser, focus and system state

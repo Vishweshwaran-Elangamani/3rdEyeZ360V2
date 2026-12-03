@@ -1,3 +1,25 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : user_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. CreateUserRequest - Creates user request
+# 2. BulkUserFileRequest - Defines the bulk user file request component
+# 3. list_users() - Lists users
+# 4. validate_bulk_users() - Validates bulk users
+# 5. create_bulk_users() - Creates bulk users
+# 6. get_user() - Retrieves user
+# 7. create_user() - Creates user
+# 8. disable_user_route() - Processes disable user route
+# 9. enable_user_route() - Processes enable user route
+# 10. send_password_email_route() - Sends password email route
+# --------------------------------------------------------------------
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr
 from typing import Optional

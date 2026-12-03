@@ -1,3 +1,18 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : assessment_service.py
+# Module    : 3rdEyeZ360 Service Layer
+# Purpose   : Provides business logic and orchestration for 3rdEyeZ360 domain
+#             operations and external integrations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. take_attendance_snapshot() - Processes take attendance snapshot
+# 2. log_audit() - Processes log audit
+# 3. finalize_assessment() - Processes finalize assessment
+# --------------------------------------------------------------------
 from datetime import datetime
 import uuid
 

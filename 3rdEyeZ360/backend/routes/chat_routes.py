@@ -1,3 +1,20 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : chat_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. general_chat_history() - Processes general chat history
+# 2. private_chat_history() - Processes private chat history
+# 3. upload_attachments() - Uploads attachments
+# 4. download_attachment() - Downloads attachment
+# 5. legacy_private_chat_history() - Processes legacy private chat history
+# --------------------------------------------------------------------
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 

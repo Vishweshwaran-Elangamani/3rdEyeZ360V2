@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import FloatingCameraPreview from "../../components/candidate/FloatingCameraPreview";
 
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 
@@ -705,6 +706,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
         position: "relative",
       }}
     >
+      <FloatingCameraPreview />
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 

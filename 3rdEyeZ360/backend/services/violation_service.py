@@ -1,3 +1,19 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : violation_service.py
+# Module    : 3rdEyeZ360 Service Layer
+# Purpose   : Provides business logic and orchestration for 3rdEyeZ360 domain
+#             operations and external integrations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. log_warning() - Processes log warning
+# 2. log_violation() - Processes log violation
+# 3. get_warning_count() - Retrieves warning count
+# 4. dismiss_violation() - Processes dismiss violation
+# --------------------------------------------------------------------
 from datetime import datetime, timedelta
 import uuid
 

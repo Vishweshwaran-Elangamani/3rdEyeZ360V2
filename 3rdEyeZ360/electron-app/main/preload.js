@@ -44,6 +44,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   hideBrowser: () => ipcRenderer.invoke("hide-browser"),
   focusBrowser: () => ipcRenderer.invoke("focus-browser"),
   restoreBrowser: () => ipcRenderer.invoke("restore-browser"),
+  showCandidateCameraPreview: (options) => ipcRenderer.invoke("show-candidate-camera-preview", options),
+  updateCandidateCameraPreview: (frame) => ipcRenderer.send("update-candidate-camera-preview", frame),
+  hideCandidateCameraPreview: () => ipcRenderer.invoke("hide-candidate-camera-preview"),
 
   devResetToLogin: () => ipcRenderer.invoke("dev-reset-to-login"),
 

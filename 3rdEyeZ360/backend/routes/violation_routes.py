@@ -1,3 +1,22 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : violation_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_candidate_violation_summary() - Retrieves candidate violation summary
+# 2. get_violations_by_assessment() - Retrieves violations by assessment
+# 3. get_shared_report_violation_evidence() - Retrieves shared report violation evidence
+# 4. get_violation_evidence() - Retrieves violation evidence
+# 5. review_violation() - Processes review violation
+# 6. get_monitoring_events() - Retrieves monitoring events
+# 7. get_violations() - Retrieves violations
+# --------------------------------------------------------------------
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException

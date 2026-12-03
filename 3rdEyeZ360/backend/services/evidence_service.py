@@ -1,4 +1,21 @@
-﻿import base64
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : evidence_service.py
+# Module    : 3rdEyeZ360 Service Layer
+# Purpose   : Provides business logic and orchestration for 3rdEyeZ360 domain
+#             operations and external integrations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. upload_screenshot() - Uploads screenshot
+# 2. upload_clip() - Uploads clip
+# 3. get_evidence_base64() - Retrieves evidence base64
+# 4. get_presigned_url() - Retrieves presigned url
+# 5. delete_evidence() - Deletes evidence
+# --------------------------------------------------------------------
+import base64
 import binascii
 import io
 import mimetypes

@@ -1,3 +1,41 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : monitoring_socket.py
+# Module    : 3rdEyeZ360 Socket Layer
+# Purpose   : Provides real-time socket event handling and monitoring operations
+#             for connected 3rdEyeZ360 clients.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. connect() - Establishes the requested operation
+# 2. disconnect() - Closes the requested operation
+# 3. joinexam() - Processes joinexam
+# 4. startexam() - Processes startexam
+# 5. examinercontrol() - Processes examinercontrol
+# 6. broadcastmessage() - Processes broadcastmessage
+# 7. reentrydecision() - Processes reentrydecision
+# 8. emit_violation_alert() - Processes emit violation alert
+# 9. emit_lock_candidate() - Processes emit lock candidate
+# 10. emit_assessment_update() - Processes emit assessment update
+# 11. emit_exam_event() - Processes emit exam event
+# 12. emit_assessment_event() - Processes emit assessment event
+# 13. emit_violation_event() - Processes emit violation event
+# 14. emit_request_event() - Processes emit request event
+# 15. join_exam() - Processes join exam
+# 16. start_exam() - Starts exam
+# 17. examiner_control() - Processes examiner control
+# 18. broadcast_message() - Processes broadcast message
+# 19. reentry_decision() - Processes reentry decision
+# 20. webrtc_camera_ready() - Processes webrtc camera ready
+# 21. webrtc_request_stream() - Processes webrtc request stream
+# 22. webrtc_offer() - Processes webrtc offer
+# 23. webrtc_answer() - Processes webrtc answer
+# 24. webrtc_ice_candidate() - Processes webrtc ice candidate
+# 25. webrtc_camera_status() - Processes webrtc camera status
+# 26. webrtc_stop_stream() - Processes webrtc stop stream
+# --------------------------------------------------------------------
 from datetime import date, datetime
 import socketio
 

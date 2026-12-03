@@ -1,3 +1,20 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : request_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. CreateRequestBody - Creates request body
+# 2. ReviewBody - Defines the review body component
+# 3. submit() - Processes submit
+# 4. review() - Processes review
+# 5. pending() - Processes pending
+# --------------------------------------------------------------------
 from datetime import datetime
 import uuid
 

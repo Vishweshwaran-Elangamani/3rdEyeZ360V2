@@ -1,3 +1,20 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : constants.py
+# Module    : 3rdEyeZ360 Utility Layer
+# Purpose   : Provides reusable constants and helper functions used across the
+#             3rdEyeZ360 backend.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. AssessmentStatus - Defines the assessment status component
+# 2. AttendanceStatus - Defines the attendance status component
+# 3. ViolationType - Defines the violation type component
+# 4. RequestStatus - Defines the request status component
+# 5. UserRole - Defines the user role component
+# --------------------------------------------------------------------
 class AssessmentStatus:
     ASSIGNED = "ASSIGNED"
     AVAILABLE = "AVAILABLE"

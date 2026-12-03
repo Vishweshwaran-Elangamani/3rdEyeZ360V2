@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import FloatingCameraPreview from "../../components/candidate/FloatingCameraPreview";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useExamStore from "../../store/examStore";
@@ -1223,6 +1224,7 @@ export default function WaitScreen({
         position: "relative",
       }}
     >
+      <FloatingCameraPreview />
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 

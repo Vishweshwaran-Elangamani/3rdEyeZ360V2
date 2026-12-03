@@ -1,3 +1,21 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : producer.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_bootstrap_servers() - Retrieves bootstrap servers
+# 2. ChatProducer - Defines the chat producer component
+# 3. started() - Processes started
+# 4. start() - Starts the requested operation
+# 5. stop() - Stops the requested operation
+# 6. publish() - Publishes the requested operation
+# --------------------------------------------------------------------
 import json
 import os
 

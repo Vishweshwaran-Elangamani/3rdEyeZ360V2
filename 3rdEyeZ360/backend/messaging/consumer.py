@@ -1,3 +1,18 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : consumer.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. ChatConsumerWorker - Defines the chat consumer worker component
+# 2. start() - Starts the requested operation
+# 3. stop() - Stops the requested operation
+# --------------------------------------------------------------------
 import asyncio
 import json
 import logging

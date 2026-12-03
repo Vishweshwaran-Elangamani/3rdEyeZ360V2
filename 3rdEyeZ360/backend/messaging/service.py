@@ -1,3 +1,19 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : service.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. build_event() - Builds event
+# 2. send_message() - Sends message
+# 3. edit_message() - Processes edit message
+# 4. delete_message() - Deletes message
+# --------------------------------------------------------------------
 from uuid import uuid4
 
 from fastapi import HTTPException

@@ -1,3 +1,30 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : project_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. uid() - Processes uid
+# 2. project_id() - Processes project id
+# 3. clean_name() - Processes clean name
+# 4. serialize() - Processes serialize
+# 5. active_project() - Processes active project
+# 6. list_projects() - Lists projects
+# 7. my_projects() - Processes my projects
+# 8. create_project() - Creates project
+# 9. rename_project() - Processes rename project
+# 10. delete_project() - Deletes project
+# 11. members() - Processes members
+# 12. membership_overview() - Processes membership overview
+# 13. eligible() - Processes eligible
+# 14. map_members() - Maps members
+# 15. unmap_members() - Processes unmap members
+# --------------------------------------------------------------------
 from datetime import datetime
 import re, uuid
 from pymongo.errors import DuplicateKeyError

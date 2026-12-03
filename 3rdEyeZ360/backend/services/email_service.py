@@ -1,3 +1,18 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : email_service.py
+# Module    : 3rdEyeZ360 Service Layer
+# Purpose   : Provides business logic and orchestration for 3rdEyeZ360 domain
+#             operations and external integrations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. send_exam_assignment_email() - Sends exam assignment email
+# 2. send_exam_removal_email() - Sends exam removal email
+# 3. send_assessment_report_shared_email() - Sends assessment report shared email
+# --------------------------------------------------------------------
 from __future__ import annotations
 
 import asyncio

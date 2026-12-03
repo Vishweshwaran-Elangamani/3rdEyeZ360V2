@@ -1,3 +1,18 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : chat_controller.py
+# Module    : 3rdEyeZ360 Controller Layer
+# Purpose   : Provides API request handlers for validating requests, invoking
+#             business services, and returning application responses.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_chat_history() - Retrieves chat history
+# 2. save_message() - Saves message
+# 3. get_all_candidates_in_exam() - Retrieves all candidates in exam
+# --------------------------------------------------------------------
 from datetime import datetime
 import uuid
 

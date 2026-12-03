@@ -1,3 +1,16 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : config.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. MessagingSettings - Defines the messaging settings component
+# --------------------------------------------------------------------
 import os
 from dataclasses import dataclass
 

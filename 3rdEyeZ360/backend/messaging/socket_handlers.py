@@ -1,3 +1,17 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : socket_handlers.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. error_text() - Processes error text
+# 2. register_chat_socket_handlers() - Processes register chat socket handlers
+# --------------------------------------------------------------------
 from fastapi import HTTPException
 from pydantic import ValidationError
 

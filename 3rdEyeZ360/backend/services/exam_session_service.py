@@ -1,3 +1,22 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : exam_session_service.py
+# Module    : 3rdEyeZ360 Service Layer
+# Purpose   : Provides business logic and orchestration for 3rdEyeZ360 domain
+#             operations and external integrations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. normalize_exam_type() - Processes normalize exam type
+# 2. validate_timeframes() - Validates timeframes
+# 3. prepare_exam_schedule() - Processes prepare exam schedule
+# 4. exam_type_of() - Processes exam type of
+# 5. is_multi_session_exam() - Checks whether multi session exam
+# 6. is_assessment_finalized() - Checks whether assessment finalized
+# 7. participated_in_current_session() - Processes participated in current session
+# --------------------------------------------------------------------
 from __future__ import annotations
 
 from datetime import datetime

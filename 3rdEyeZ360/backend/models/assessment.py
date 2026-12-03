@@ -1,3 +1,16 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : assessment.py
+# Module    : 3rdEyeZ360 Data Model Layer
+# Purpose   : Defines database entities, schemas, and persistence structures
+#             used by the 3rdEyeZ360 backend.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. AssessmentModel - Defines the assessment model component
+# --------------------------------------------------------------------
 from datetime import datetime
 from typing import Optional
 

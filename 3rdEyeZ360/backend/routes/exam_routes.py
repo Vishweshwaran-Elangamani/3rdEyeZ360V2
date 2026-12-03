@@ -1,4 +1,38 @@
-﻿from datetime import datetime, timedelta
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : exam_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. create_exam() - Creates exam
+# 2. get_my_exams() - Retrieves my exams
+# 3. get_candidate_upcoming() - Retrieves candidate upcoming
+# 4. get_exam() - Retrieves exam
+# 5. extend_exam_time() - Processes extend exam time
+# 6. reduce_exam_time() - Processes reduce exam time
+# 7. update_stop_mode() - Updates stop mode
+# 8. update_violation_threshold() - Updates violation threshold
+# 9. start_exam() - Starts exam
+# 10. end_exam() - Processes end exam
+# 11. auto_end_exam() - Processes auto end exam
+# 12. stop_exam() - Stops exam
+# 13. share_individual_assessment_report() - Processes share individual assessment report
+# 14. get_candidate_shared_reports() - Retrieves candidate shared reports
+# 15. get_candidate_shared_report() - Retrieves candidate shared report
+# 16. get_exam_cumulative_report() - Retrieves exam cumulative report
+# 17. get_exam_attendance() - Retrieves exam attendance
+# 18. get_exam_assessments() - Retrieves exam assessments
+# 19. unassign_candidate() - Processes unassign candidate
+# 20. remove_candidates_bulk() - Removes candidates bulk
+# 21. assign_candidates_bulk() - Processes assign candidates bulk
+# 22. assign_candidate() - Processes assign candidate
+# --------------------------------------------------------------------
+from datetime import datetime, timedelta
 import asyncio
 import logging
 import uuid

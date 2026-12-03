@@ -1,3 +1,18 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : server.py
+# Module    : 3rdEyeZ360 Backend
+# Purpose   : Provides backend application startup, dependency initialization,
+#             route registration, and server lifecycle management.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. startup() - Processes startup
+# 2. shutdown() - Processes shutdown
+# 3. health() - Processes health
+# --------------------------------------------------------------------
 from dotenv import load_dotenv
 
 # Messaging configuration is read while messaging modules are imported.

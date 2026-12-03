@@ -1,3 +1,19 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : auth_controller.py
+# Module    : 3rdEyeZ360 Controller Layer
+# Purpose   : Provides API request handlers for validating requests, invoking
+#             business services, and returning application responses.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. login() - Processes login
+# 2. refresh_token() - Processes refresh token
+# 3. logout() - Processes logout
+# 4. refreshtoken() - Processes refreshtoken
+# --------------------------------------------------------------------
 from datetime import datetime
 from fastapi import HTTPException
 

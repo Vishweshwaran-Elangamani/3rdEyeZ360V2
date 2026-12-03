@@ -1,3 +1,22 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : repository.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. ChatRepository - Defines the chat repository component
+# 2. ensure_indexes() - Processes ensure indexes
+# 3. insert_event() - Processes insert event
+# 4. find_message() - Finds message
+# 5. apply_edit() - Processes apply edit
+# 6. apply_delete() - Processes apply delete
+# 7. history() - Processes history
+# --------------------------------------------------------------------
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 

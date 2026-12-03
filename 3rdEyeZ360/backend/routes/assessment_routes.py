@@ -1,3 +1,29 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : assessment_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. EnterAssessmentBody - Defines the enter assessment body component
+# 2. InterruptAssessmentBody - Defines the interrupt assessment body component
+# 3. HeartbeatBody - Defines the heartbeat body component
+# 4. IdentityReferenceBody - Defines the identity reference body component
+# 5. DetectionBody - Defines the detection body component
+# 6. detect_assessment_activity() - Processes detect assessment activity
+# 7. store_identity_reference() - Processes store identity reference
+# 8. get_identity_reference() - Retrieves identity reference
+# 9. get_assessment() - Retrieves assessment
+# 10. enter_assessment() - Processes enter assessment
+# 11. heartbeat() - Processes heartbeat
+# 12. interrupt() - Processes interrupt
+# 13. update_assessment_status() - Updates assessment status
+# 14. assessment_action() - Processes assessment action
+# --------------------------------------------------------------------
 from datetime import datetime, timedelta
 import base64
 import uuid

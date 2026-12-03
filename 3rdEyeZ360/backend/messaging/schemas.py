@@ -1,3 +1,28 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : schemas.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. clean_message() - Processes clean message
+# 2. ChatAttachment - Defines the chat attachment component
+# 3. ChatReplyPreview - Defines the chat reply preview component
+# 4. clean_preview() - Processes clean preview
+# 5. ChatSendRequest - Defines the chat send request component
+# 6. validate_message() - Validates message
+# 7. require_content() - Processes require content
+# 8. ChatEditRequest - Defines the chat edit request component
+# 9. ChatDeleteRequest - Defines the chat delete request component
+# 10. ChatEvent - Defines the chat event component
+# 11. ChatEditEvent - Defines the chat edit event component
+# 12. ChatDeleteEvent - Defines the chat delete event component
+# 13. ChatAccepted - Defines the chat accepted component
+# --------------------------------------------------------------------
 from datetime import datetime, timezone
 from typing import Literal
 

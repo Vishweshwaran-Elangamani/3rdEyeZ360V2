@@ -1,3 +1,21 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : authorization.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. pick() - Processes pick
+# 2. get_user_id() - Retrieves user id
+# 3. get_user_role() - Retrieves user role
+# 4. find_exam() - Finds exam
+# 5. find_assessment() - Finds assessment
+# 6. authorize_conversation() - Authorizes conversation
+# --------------------------------------------------------------------
 from fastapi import HTTPException
 
 from .constants import PRIVATE

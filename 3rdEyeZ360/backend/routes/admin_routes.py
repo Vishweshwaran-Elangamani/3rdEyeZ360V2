@@ -1,3 +1,17 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : admin_routes.py
+# Module    : 3rdEyeZ360 Routing Layer
+# Purpose   : Defines API routes and maps incoming requests to the appropriate
+#             controllers, dependencies, and authorization checks.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_stats() - Retrieves stats
+# 2. get_audit_logs() - Retrieves audit logs
+# --------------------------------------------------------------------
 from fastapi import APIRouter, Depends
 from config.database import get_db
 from middleware.auth import require_role

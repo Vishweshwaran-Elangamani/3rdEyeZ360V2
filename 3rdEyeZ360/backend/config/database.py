@@ -1,4 +1,19 @@
-﻿from motor.motor_asyncio import AsyncIOMotorClient
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : database.py
+# Module    : 3rdEyeZ360 Configuration Layer
+# Purpose   : Provides configuration and initialization logic for the
+#             3rdEyeZ360 backend and external dependencies.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. connect_db() - Establishes db
+# 2. close_db() - Processes close db
+# 3. get_db() - Retrieves db
+# --------------------------------------------------------------------
+from motor.motor_asyncio import AsyncIOMotorClient
 from dotenv import load_dotenv
 import os
 

@@ -1,3 +1,21 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : rooms.py
+# Module    : 3rdEyeZ360 Messaging Layer
+# Purpose   : Provides real-time messaging, authorization, history, repository,
+#             room, producer, consumer, and socket-handling operations.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. general_room() - Processes general room
+# 2. private_room() - Processes private room
+# 3. general_conversation_id() - Processes general conversation id
+# 4. private_conversation_id() - Processes private conversation id
+# 5. room_for() - Processes room for
+# 6. conversation_id_for() - Processes conversation id for
+# --------------------------------------------------------------------
 from .constants import GENERAL, PRIVATE
 
 

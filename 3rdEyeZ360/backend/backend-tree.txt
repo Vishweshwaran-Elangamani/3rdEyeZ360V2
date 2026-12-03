@@ -1,0 +1,74 @@
+﻿backend/
+|-- config
+|   |-- __init__.py
+|   |-- database.py
+|   |-- keycloak_client.py
+|   \-- minio_client.py
+|-- controllers
+|   |-- __init__.py
+|   |-- assessment_controller.py
+|   |-- auth_controller.py
+|   |-- chat_controller.py
+|   |-- exam_controller.py
+|   |-- request_controller.py
+|   \-- user_controller.py
+|-- messaging
+|   |-- __init__.py
+|   |-- authorization.py
+|   |-- config.py
+|   |-- constants.py
+|   |-- consumer.py
+|   |-- history.py
+|   |-- lifecycle.py
+|   |-- producer.py
+|   |-- repository.py
+|   |-- rooms.py
+|   |-- schemas.py
+|   |-- service.py
+|   \-- socket_handlers.py
+|-- middleware
+|   |-- __init__.py
+|   \-- auth.py
+|-- models
+|   |-- __init__.py
+|   |-- assessment.py
+|   |-- audit_log.py
+|   |-- chat.py
+|   |-- exam.py
+|   |-- notification.py
+|   |-- request.py
+|   |-- user.py
+|   |-- violation.py
+|   \-- warning.py
+|-- routes
+|   |-- __init__.py
+|   |-- admin_routes.py
+|   |-- assessment_routes.py
+|   |-- auth_routes.py
+|   |-- chat_routes.py
+|   |-- exam_routes.py
+|   |-- notification_routes.py
+|   |-- project_routes.py
+|   |-- request_routes.py
+|   |-- user_routes.py
+|   \-- violation_routes.py
+|-- services
+|   |-- __init__.py
+|   |-- assessment_service.py
+|   |-- chat_attachment_service.py
+|   |-- email_service.py
+|   |-- evidence_service.py
+|   |-- exam_session_service.py
+|   |-- notification_service.py
+|   \-- violation_service.py
+|-- sockets
+|   |-- __init__.py
+|   \-- monitoring_socket.py
+|-- utils
+|   |-- __init__.py
+|   |-- constants.py
+|   \-- id_generator.py
+|-- .dockerignore
+|-- Dockerfile
+|-- requirements.txt
+\-- server.py

@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import FloatingCameraPreview from "../../components/candidate/FloatingCameraPreview";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useExamStore from "../../store/examStore";
@@ -2150,6 +2151,7 @@ setPauseLocked(false);
         position: "relative",
       }}
     >
+      <FloatingCameraPreview nativeOverlay />
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 

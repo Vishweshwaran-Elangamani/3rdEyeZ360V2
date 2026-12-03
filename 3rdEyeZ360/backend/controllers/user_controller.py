@@ -1,3 +1,27 @@
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# All Rights Reserved Worldwide.
+#
+# File      : user_controller.py
+# Module    : 3rdEyeZ360 Controller Layer
+# Purpose   : Provides API request handlers for validating requests, invoking
+#             business services, and returning application responses.
+#
+# --------------------------------------------------------------------
+# Table of Contents
+# --------------------------------------------------------------------
+# 1. get_all_users() - Retrieves all users
+# 2. get_user_by_id() - Retrieves user by id
+# 3. create_user_in_keycloak() - Creates user in keycloak
+# 4. disable_user() - Processes disable user
+# 5. enable_user() - Processes enable user
+# 6. send_password_setup_email() - Sends password setup email
+# 7. getallusers() - Processes getallusers
+# 8. getuserbyid() - Processes getuserbyid
+# 9. createuserinkeycloak() - Processes createuserinkeycloak
+# 10. disableuser() - Processes disableuser
+# 11. enableuser() - Processes enableuser
+# 12. sendpasswordsetupemail() - Processes sendpasswordsetupemail
+# --------------------------------------------------------------------
 from datetime import datetime
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
