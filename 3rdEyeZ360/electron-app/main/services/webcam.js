@@ -19,6 +19,17 @@ let sessionData = null;
 let captureRunning = false;
 let cachedIdentityReference = null;
 let cachedIdentityReferenceKey = null;
+let phoneDetectionInFlight = null;
+let latestPhoneResult = null;
+let latestPhoneResultAt = 0;
+let lastPhoneStartedAt = 0;
+let continuityDetectionInFlight = null;
+let latestContinuityResult = null;
+let latestContinuityResultAt = 0;
+let lastContinuityStartedAt = 0;
+const PHONE_CADENCE_MS = Number(process.env.PHONE_CADENCE_MS || 900);
+const CONTINUITY_CADENCE_MS = Number(process.env.CONTINUITY_CADENCE_MS || 4000);
+const SLOW_RESULT_MAX_AGE_MS = 2500;
 
 function normaliseValue(data, ...keys) {
   for (const key of keys) {
@@ -563,82 +574,50 @@ function makeSuppressedEyeGazeResult(eyeResult, poseResult) {
 }
 
 function applyHeadEyeFusion(results) {
-  if (!ENABLE_HEAD_EYE_FUSION || !ENABLE_EYE_DETECTION) return results;
-  const poseIndex = results.findIndex((result) => result.type === "pose");
-  const eyeIndex = results.findIndex((result) => result.type === "eye");
-  if (poseIndex < 0 || eyeIndex < 0) return results;
-
-  const fusedResults = results.map((result) => ({ ...result }));
-  const poseResult = fusedResults[poseIndex];
-  const eyeResult = fusedResults[eyeIndex];
-  const eyeDetail = String(eyeResult.detail || "").toLowerCase();
-  const eyeGazeAway = [
-    "eye_gaze_left",
-    "eye_gaze_right",
-    "eye_gaze_down",
-  ].includes(eyeDetail);
-
-  if (eyeDetail === "eyes_closed" && toBoolean(eyeResult.detected)) {
-    if (isHeadTurn(poseResult)) {
-      fusedResults[poseIndex] = {
-        ...poseResult,
-        detected: false,
-        detail: "ok",
-        confidence: 1,
-        issue: null,
-        message: "Head-pose warning suppressed because eyes-closed has priority.",
-        candidate_action: null,
-        typing_sensitive: false,
-        fusion_status: "pose_suppressed_by_eyes_closed_priority",
-        original_pose_detail: poseResult.detail,
-      };
-    }
-    return fusedResults;
-  }
-
-  if (!isHeadTurn(poseResult)) return fusedResults;
-
-  const strongTurn = isStrongHeadTurn(poseResult);
-  const reliableScreenFocus =
-    eyeResult.focus_reliable === true && eyeResult.eyes_on_screen === true;
-
-  if (!strongTurn && reliableScreenFocus) {
-    fusedResults[poseIndex] = makeSuppressedPoseResult(poseResult, eyeResult);
-    return fusedResults;
-  }
-
-  if (eyeGazeAway && toBoolean(eyeResult.detected)) {
-    fusedResults[poseIndex] = {
-      ...poseResult,
-      message: "Please look at the examination screen. Combined head and eye movement indicates attention away from the screen.",
-      candidate_action: "Return your head and eyes to the exam content.",
-      fusion_status: "head_and_eye_away_confirmed",
-      eye_focus_evidence: {
-        focus_reliable: eyeResult.focus_reliable,
-        eyes_on_screen: eyeResult.eyes_on_screen,
-        gaze_state: eyeResult.gaze_state,
-        gaze_x_deviation: eyeResult.gaze_x_deviation,
-        gaze_y_deviation: eyeResult.gaze_y_deviation,
-      },
-    };
-    fusedResults[eyeIndex] = makeSuppressedEyeGazeResult(
-      eyeResult,
-      poseResult,
-    );
-    return fusedResults;
-  }
-
-  fusedResults[poseIndex] = {
-    ...poseResult,
-    fusion_status: strongTurn
-      ? "strong_head_turn_retained"
-      : !eyeResult.focus_reliable
-        ? "pose_retained_eye_focus_unavailable"
-        : "pose_retained_eye_focus_not_on_screen",
-  };
-  return fusedResults;
+  // Pose and gaze are independent signals. A clear head turn must not be erased
+  // merely because iris tracking still reports screen focus, and a clear gaze
+  // event must not be erased merely because pose is also active.
+  return results;
 }
 
+function scheduleSlowDetectors(payload, cleanFrame, assessmentId, candidateId, examId) {
+  const now = Date.now();
+  if (!phoneDetectionInFlight && now - lastPhoneStartedAt >= PHONE_CADENCE_MS) {
+    lastPhoneStartedAt = now;
+    phoneDetectionInFlight = callDetector("phone", `${DETECTION_URL}/detect/phone`, payload)
+      .then((item) => {
+        if (item?.status === "fulfilled" && item.data) {
+          latestPhoneResult = item.data;
+          latestPhoneResultAt = Date.now();
+        }
+      })
+      .finally(() => { phoneDetectionInFlight = null; });
+  }
+  if (!continuityDetectionInFlight && now - lastContinuityStartedAt >= CONTINUITY_CADENCE_MS) {
+    lastContinuityStartedAt = now;
+    continuityDetectionInFlight = callContinuityDetector(cleanFrame, assessmentId, candidateId, examId)
+      .then((result) => {
+        if (result) {
+          latestContinuityResult = result;
+          latestContinuityResultAt = Date.now();
+        }
+      })
+      .finally(() => { continuityDetectionInFlight = null; });
+  }
+}
+function drainFreshSlowResults() {
+  const now = Date.now();
+  const results = [];
+  if (latestPhoneResult && now - latestPhoneResultAt <= SLOW_RESULT_MAX_AGE_MS) {
+    results.push(latestPhoneResult);
+    latestPhoneResult = null;
+  }
+  if (latestContinuityResult && now - latestContinuityResultAt <= SLOW_RESULT_MAX_AGE_MS) {
+    results.push(latestContinuityResult);
+    latestContinuityResult = null;
+  }
+  return results;
+}
 async function runDetection(
   frame,
   assessmentId,
@@ -678,26 +657,21 @@ async function runDetection(
     return [];
   }
 
-  const detectorCalls = [
+  // Pose, eye and face form the real-time path. Heavy YOLO phone inference and
+  // identity continuity run independently so they can never delay head/eye alerts.
+  const fastDetectorCalls = [
     callDetector("face", `${DETECTION_URL}/detect/face`, payload),
-    callDetector("phone", `${DETECTION_URL}/detect/phone`, payload),
     callDetector("pose", `${DETECTION_URL}/detect/pose`, payload),
   ];
-
   if (ENABLE_EYE_DETECTION) {
-    detectorCalls.push(callDetector("eye", `${DETECTION_URL}/detect/eye`, payload));
+    fastDetectorCalls.push(callDetector("eye", `${DETECTION_URL}/detect/eye`, payload));
   }
-
-  const [settled, continuityResult] = await Promise.all([
-    Promise.all(detectorCalls),
-    callContinuityDetector(cleanFrame, assessmentId, candidateId, examId),
-  ]);
+  scheduleSlowDetectors(payload, cleanFrame, assessmentId, candidateId, examId);
+  const settled = await Promise.all(fastDetectorCalls);
   const rawResults = settled
     .filter((item) => item.status === "fulfilled" && item.data)
     .map((item) => item.data);
-  if (continuityResult) {
-    rawResults.push(continuityResult);
-  }
+  rawResults.push(...drainFreshSlowResults());
   const failures = settled.filter((item) => item.status === "rejected");
 
   if (failures.length) {
@@ -807,6 +781,14 @@ function stopCapture(mainWindow) {
   sessionData = null;
   cachedIdentityReference = null;
   cachedIdentityReferenceKey = null;
+  phoneDetectionInFlight = null;
+  latestPhoneResult = null;
+  latestPhoneResultAt = 0;
+  lastPhoneStartedAt = 0;
+  continuityDetectionInFlight = null;
+  latestContinuityResult = null;
+  latestContinuityResultAt = 0;
+  lastContinuityStartedAt = 0;
 }
 
 function getCaptureState() {

@@ -5,7 +5,8 @@ import os
 model = None
 
 PHONE_CLASS_ID = 67
-PHONE_CONFIDENCE_THRESHOLD = float(os.getenv("PHONE_CONFIDENCE_THRESHOLD", "0.5"))
+PHONE_CONFIDENCE_THRESHOLD = float(os.getenv("PHONE_CONFIDENCE_THRESHOLD", "0.40"))
+PHONE_INFERENCE_SIZE = int(os.getenv("PHONE_INFERENCE_SIZE", "416"))
 
 
 def load_model():
@@ -78,7 +79,7 @@ def detect_phone(frame):
         if model is None:
             load_model()
 
-        results = model(frame, verbose=False)[0]
+        results = model(frame, verbose=False, classes=[PHONE_CLASS_ID], conf=PHONE_CONFIDENCE_THRESHOLD, imgsz=PHONE_INFERENCE_SIZE, max_det=3)[0]
         phone_candidates = []
 
         for box in results.boxes:

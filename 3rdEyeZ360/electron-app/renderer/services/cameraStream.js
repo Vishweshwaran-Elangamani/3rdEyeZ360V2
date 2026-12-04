@@ -13,8 +13,10 @@ let audioRecorder = null;
 let audioRecorderMimeType = "";
 let audioCaptureSupported = false;
 
-const MONITORING_INTERVAL_MS = 2000;
-const FRAME_JPEG_QUALITY = 0.72;
+const MONITORING_INTERVAL_MS = 500;
+const FRAME_JPEG_QUALITY = 0.68;
+const MONITORING_FRAME_MAX_WIDTH = 512;
+const MONITORING_FRAME_MAX_HEIGHT = 288;
 const AUDIO_CHUNK_MS = 2500;
 const HEALTH_EVENT_COOLDOWN_MS = 5000;
 
@@ -340,8 +342,13 @@ function captureCurrentFrame(session) {
     return;
   }
 
-  monitoringCanvas.width = monitoringVideo.videoWidth;
-  monitoringCanvas.height = monitoringVideo.videoHeight;
+  const scale = Math.min(
+    1,
+    MONITORING_FRAME_MAX_WIDTH / monitoringVideo.videoWidth,
+    MONITORING_FRAME_MAX_HEIGHT / monitoringVideo.videoHeight,
+  );
+  monitoringCanvas.width = Math.max(1, Math.round(monitoringVideo.videoWidth * scale));
+  monitoringCanvas.height = Math.max(1, Math.round(monitoringVideo.videoHeight * scale));
 
   const context = monitoringCanvas.getContext("2d");
   if (!context) {

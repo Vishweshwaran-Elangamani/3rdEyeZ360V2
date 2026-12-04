@@ -881,7 +881,7 @@ function showImmediateCandidateDetectionAlert(mainWindow, payload, result) {
   const key = [payload?.assessmentId, payload?.candidateId, result?.type, detail]
     .map((value) => String(value || "")).join(":");
   const now = Date.now();
-  if (now - Number(immediateCandidateAlertState.get(key) || 0) < 2200) return false;
+  if (now - Number(immediateCandidateAlertState.get(key) || 0) < 1200) return false;
   immediateCandidateAlertState.set(key, now);
   showNativeMonitoringToast(mainWindow, {
     source: "local-detection", action: "toast", toast: true,
@@ -1576,7 +1576,10 @@ function registerIpcHandlers(mainWindow) {
     return { success: true };
   });
 
-  ipcMain.on("webcam-frame", async (_event, data) => {
+  let webcamFrameProcessing = false;
+  let newestPendingWebcamFrame = null;
+  let droppedWebcamFrames = 0;
+  async function processLatestWebcamFrame(data) {
     const payload = normaliseFramePayload(data);
 
     console.log("================================");
@@ -1903,6 +1906,27 @@ function registerIpcHandlers(mainWindow) {
         timestamp: payload.timestamp,
       });
     }
+    }
+  async function drainWebcamFrameQueue() {
+    if (webcamFrameProcessing) return;
+    webcamFrameProcessing = true;
+    try {
+      while (newestPendingWebcamFrame) {
+        const latest = newestPendingWebcamFrame;
+        newestPendingWebcamFrame = null;
+        await processLatestWebcamFrame(latest);
+      }
+    } finally {
+      webcamFrameProcessing = false;
+    }
+  }
+  ipcMain.on("webcam-frame", (_event, data) => {
+    if (newestPendingWebcamFrame) droppedWebcamFrames += 1;
+    newestPendingWebcamFrame = data;
+    if (droppedWebcamFrames > 0 && droppedWebcamFrames % 10 === 0) {
+      console.log("[IPC] stale webcam frames dropped", droppedWebcamFrames);
+    }
+    void drainWebcamFrameQueue();
   });
 
   ipcMain.on("webcam-audio", async (_event, data) => {
@@ -2080,5 +2104,3 @@ function registerIpcHandlers(mainWindow) {
 }
 
 module.exports = registerIpcHandlers; 
-
-
