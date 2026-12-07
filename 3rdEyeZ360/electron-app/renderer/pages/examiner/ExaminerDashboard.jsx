@@ -248,7 +248,7 @@ function formatReportDateTime(value) {
 }
 function formatSystemDateTime(value) {
   const timestamp = parseServerDateMs(value);
-  if (!timestamp) return "—";
+  if (!timestamp) return "�";
   return new Date(timestamp).toLocaleString(undefined, {
     year: "numeric",
     month: "2-digit",
@@ -387,9 +387,9 @@ function normalizeExam(exam) {
     examid: exam.examid ?? exam.exam_id ?? null,
     name: exam.name ?? "Untitled Exam",
     status: exam.status ?? exam.examstatus ?? exam.exam_status ?? "Draft",
-    date: exam.date ?? "—",
-    starttime: exam.starttime ?? exam.start_time ?? "—",
-    endtime: exam.endtime ?? exam.end_time ?? "—",
+    date: exam.date ?? "�",
+    starttime: exam.starttime ?? exam.start_time ?? "�",
+    endtime: exam.endtime ?? exam.end_time ?? "�",
     durationminutes: exam.durationminutes ?? exam.duration_minutes ?? 0,
     startedat: exam.startedat ?? exam.started_at ?? null,
     timeextensionminutes: Number(exam.timeextensionminutes ?? exam.time_extension_minutes ?? 0) || 0,
@@ -1510,7 +1510,7 @@ function RequestRejectionModal({
             aria-label="Close rejection dialog"
             style={{ width: 30, height: 30, borderRadius: 9, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: working ? "not-allowed" : "pointer", fontSize: 18 }}
           >
-            ×
+            �
           </button>
         </div>
 
@@ -1632,9 +1632,9 @@ function EvidenceModal({ open, theme, evidence, loading, error, onClose }) {
                 textTransform: "capitalize",
               }}
             >
-              {String(evidence?.detail || evidence?.type || "Monitoring violation").replaceAll("_", " ")}{evidence?.candidate_name ? ` · ${evidence.candidate_name}` : ""}
+              {String(evidence?.detail || evidence?.type || "Monitoring violation").replaceAll("_", " ")}{evidence?.candidate_name ? ` � ${evidence.candidate_name}` : ""}
               {evidence?.timestamp
-                ? ` · ${new Date(evidence.timestamp).toLocaleString()}`
+                ? ` � ${new Date(evidence.timestamp).toLocaleString()}`
                 : ""}
             </div>
           </div>
@@ -1654,7 +1654,7 @@ function EvidenceModal({ open, theme, evidence, loading, error, onClose }) {
               fontSize: 21,
             }}
           >
-            ×
+            �
           </button>
         </div>
 
@@ -2130,7 +2130,7 @@ function ExamCard({ exam, theme, index, onMonitor, onAssign, onReport, pendingRe
                   <line x1="8" y1="2" x2="8" y2="6" />
                   <line x1="3" y1="10" x2="21" y2="10" />
                 </svg>
-                {exam.date || "—"}
+                {exam.date || "�"}
               </span>
               <span
                 style={{
@@ -2153,7 +2153,7 @@ function ExamCard({ exam, theme, index, onMonitor, onAssign, onReport, pendingRe
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
                 </svg>
-                {exam.starttime} — {exam.endtime}
+                {exam.starttime} � {exam.endtime}
               </span>
             </div>
           ) : null}
@@ -2168,7 +2168,7 @@ function ExamCard({ exam, theme, index, onMonitor, onAssign, onReport, pendingRe
           <div style={{ display: "grid", gap: 4 }}>
             {exam.timeframes.map((frame, frameIndex) => (
               <div key={`${frame.date}-${frame.starttime || frame.start_time}-${frameIndex}`} style={{ fontSize: 11.5, color: t.textSecondary }}>
-                {frame.date} · {frame.starttime || frame.start_time} - {frame.endtime || frame.end_time}
+                {frame.date} � {frame.starttime || frame.start_time} - {frame.endtime || frame.end_time}
               </div>
             ))}
           </div>
@@ -2701,6 +2701,7 @@ export default function ExaminerDashboard() {
   const [liveCategoryFilter, setLiveCategoryFilter] = useState("ONLINE");
   const [chatOpen, setChatOpen] = useState(false);
   const [unreadPrivateMessages, setUnreadPrivateMessages] = useState({});
+  const [unreadCommonMessages, setUnreadCommonMessages] = useState(0);
 
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [confirmStopOpen, setConfirmStopOpen] = useState(false);
@@ -3361,7 +3362,10 @@ export default function ExaminerDashboard() {
         conversationtype: "PRIVATE",
       }));
 
+    const generalRoomPayload = { examid: selectedExamId, conversationtype: "GENERAL" };
+
     const joinPrivateRooms = () => {
+      socket.emit("chat_join", generalRoomPayload);
       privateRoomPayloads.forEach((payload) => {
         socket.emit("chat_join", payload);
       });
@@ -3377,9 +3381,15 @@ export default function ExaminerDashboard() {
         incoming?.senderrole || incoming?.sender_role || "",
       ).toLowerCase();
 
-      if (conversationType !== "PRIVATE") return;
       if (String(messageExamId) !== String(selectedExamId)) return;
-      if (!candidateId || senderRole !== "candidate") return;
+      if (senderRole !== "candidate") return;
+
+      if (conversationType === "GENERAL") {
+        if (!chatOpen) setUnreadCommonMessages((current) => Number(current || 0) + 1);
+        return;
+      }
+
+      if (conversationType !== "PRIVATE" || !candidateId) return;
 
       const currentlyReading =
         chatOpen &&
@@ -3436,6 +3446,7 @@ export default function ExaminerDashboard() {
       delete next[candidateId];
       return next;
     });
+    setUnreadCommonMessages(0);
   }, [chatOpen, selectedCandidate?.candidateid]);
 
   const openCumulativeReport = useCallback(async (exam) => {
@@ -4003,7 +4014,7 @@ export default function ExaminerDashboard() {
       ["Candidates", summary.total_candidates ?? rows.length, t.accent],
       ["Violations", summary.total_violations ?? rows.reduce((sum, row) => sum + row.violationcount, 0), t.danger],
       ["Avg credibility", `${summary.average_credibility ?? 0}%`, t.success],
-      ["Assessment window", `${formatReportDateTime(summary.started_at)} → ${formatReportDateTime(summary.ended_at)}`, t.info],
+      ["Assessment window", `${formatReportDateTime(summary.started_at)} ? ${formatReportDateTime(summary.ended_at)}`, t.info],
     ];
     return (
       <div style={{ height: "100vh", maxHeight: "100vh", display: "flex", flexDirection: "column", overflow: "hidden", background: t.canvas, backgroundImage: t.canvasTint, color: t.textPrimary, fontFamily: "'Inter', sans-serif" }}>
@@ -4038,7 +4049,7 @@ export default function ExaminerDashboard() {
                   <tbody>{filteredRows.length === 0 ? <tr><td colSpan="8" style={{ padding: 40, textAlign: "center", color: t.textMuted }}>No candidates match this report filter.</td></tr> : filteredRows.map((row) => {
                     const expanded = Boolean(expandedReportCandidates[row.assessmentid]);
                     return <React.Fragment key={row.assessmentid || row.candidateid}>
-                      <tr><td style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}><div style={{ fontWeight: 800 }}>{row.candidatename}</div><div style={{ marginTop: 3, color: t.textMuted, fontSize: 10.5 }}>{row.candidateid}{row.candidateemail ? ` · ${row.candidateemail}` : ""}</div></td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, fontSize: 12 }}>{formatReportDateTime(row.starttime)}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, fontSize: 12 }}>{row.endtime ? formatReportDateTime(row.endtime) : "In progress"}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, fontSize: 12 }}>{formatReportDuration(row.starttime, row.endtime)}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}><span style={{ color: statusColor(row.status, t), fontWeight: 800, fontSize: 11 }}>{formatStatus(row.status)}</span></td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, color: row.credibilityscore >= 70 ? t.success : row.credibilityscore >= 40 ? t.warning : t.danger, fontWeight: 900 }}>{row.credibilityscore}%</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, color: row.violationcount ? t.danger : t.textMuted, fontWeight: 900 }}>{row.violationcount}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}><div style={{ display: "flex", gap: 7 }}><button type="button" onClick={() => setExpandedReportCandidates((current) => ({ ...current, [row.assessmentid]: !current[row.assessmentid] }))} style={{ padding: "7px 10px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer", fontWeight: 700 }}>{expanded ? "Hide" : "View"}</button>{row.reportshared ? <button type="button" disabled title={`Report shared on ${formatReportDateTime(row.reportsharedat)}`} style={{ padding: "7px 10px", borderRadius: 8, border: `1px solid ${t.success}55`, background: t.successBg, color: t.success, cursor: "not-allowed", fontWeight: 800, whiteSpace: "nowrap", opacity: .92 }}>Shared on {formatReportDateTime(row.reportsharedat)}</button> : <button type="button" onClick={() => setShareReportCandidate(row)} style={{ padding: "7px 10px", borderRadius: 8, border: "none", background: t.accentGradient, color: "#fff", cursor: "pointer", fontWeight: 800 }}>Share</button>}</div></td></tr>
+                      <tr><td style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}><div style={{ fontWeight: 800 }}>{row.candidatename}</div><div style={{ marginTop: 3, color: t.textMuted, fontSize: 10.5 }}>{row.candidateid}{row.candidateemail ? ` � ${row.candidateemail}` : ""}</div></td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, fontSize: 12 }}>{formatReportDateTime(row.starttime)}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, fontSize: 12 }}>{row.endtime ? formatReportDateTime(row.endtime) : "In progress"}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, fontSize: 12 }}>{formatReportDuration(row.starttime, row.endtime)}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}><span style={{ color: statusColor(row.status, t), fontWeight: 800, fontSize: 11 }}>{formatStatus(row.status)}</span></td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, color: row.credibilityscore >= 70 ? t.success : row.credibilityscore >= 40 ? t.warning : t.danger, fontWeight: 900 }}>{row.credibilityscore}%</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}`, color: row.violationcount ? t.danger : t.textMuted, fontWeight: 900 }}>{row.violationcount}</td><td style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}><div style={{ display: "flex", gap: 7 }}><button type="button" onClick={() => setExpandedReportCandidates((current) => ({ ...current, [row.assessmentid]: !current[row.assessmentid] }))} style={{ padding: "7px 10px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer", fontWeight: 700 }}>{expanded ? "Hide" : "View"}</button>{row.reportshared ? <button type="button" disabled title={`Report shared on ${formatReportDateTime(row.reportsharedat)}`} style={{ padding: "7px 10px", borderRadius: 8, border: `1px solid ${t.success}55`, background: t.successBg, color: t.success, cursor: "not-allowed", fontWeight: 800, whiteSpace: "nowrap", opacity: .92 }}>Shared on {formatReportDateTime(row.reportsharedat)}</button> : <button type="button" onClick={() => setShareReportCandidate(row)} style={{ padding: "7px 10px", borderRadius: 8, border: "none", background: t.accentGradient, color: "#fff", cursor: "pointer", fontWeight: 800 }}>Share</button>}</div></td></tr>
                       {expanded ? <tr><td colSpan="8" style={{ padding: "0 14px 16px", borderBottom: `1px solid ${t.border}` }}><div style={{ padding: 14, borderRadius: 12, background: t.surfaceGlass }}>{row.violations.length === 0 ? <div style={{ color: t.textMuted, fontSize: 12 }}>No confirmed violations recorded.</div> : <div style={{ display: "grid", gap: 8 }}>{row.violations.map((violation, index) => <div key={violation.violationid || violation.violation_id || `${row.assessmentid}-${index}`} style={{ display: "grid", gridTemplateColumns: "180px minmax(180px, .8fr) minmax(260px, 1fr) auto", alignItems: "center", gap: 12, padding: 10, borderRadius: 10, background: t.cardSurface, border: `1px solid ${t.danger}33` }}><span style={{ color: t.textMuted, fontSize: 11 }}>{formatReportDateTime(violation.timestamp)}</span><span style={{ color: t.danger, fontSize: 11.5, fontWeight: 800, textTransform: "capitalize" }}>{String(violation.type || violation.detail || "Violation").replaceAll("_", " ")}</span><span style={{ color: t.textSecondary, fontSize: 11.5 }}>{violation.message || violation.detail || "Violation recorded"}</span>{(violation.violationid || violation.violation_id) ? <button type="button" onClick={() => void openReportViolationEvidence(violation, row)} style={{ minHeight: 34, padding: "0 12px", borderRadius: 9, border: `1px solid ${t.danger}66`, background: t.dangerBg, color: t.danger, cursor: "pointer", fontSize: 10.5, fontWeight: 800, whiteSpace: "nowrap" }}>View Image Proof</button> : <span style={{ color: t.textFaint, fontSize: 10.5, whiteSpace: "nowrap" }}>Proof unavailable</span>}</div>)}</div>}</div></td></tr> : null}
                     </React.Fragment>;
                   })}</tbody>
@@ -4176,7 +4187,7 @@ export default function ExaminerDashboard() {
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: projectDropdownOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .22s ease" }}><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         {projectDropdownOpen ? <div role="listbox" aria-label="Filter exams by project" style={{ position: "absolute", top: "calc(100% + 7px)", left: 0, zIndex: 1200, width: 220, maxHeight: 250, overflowY: "auto", padding: 6, borderRadius: 12, background: t.surfaceSolid, border: `1px solid ${t.borderStrong}`, boxShadow: t.name === "dark" ? "0 20px 46px rgba(0,0,0,.58)" : "0 20px 46px rgba(20,28,60,.2)" }}>
-          {projectOptions.map((project) => { const value=String(project.project_id); const active=String(projectFilter)===value; return <button key={value} type="button" role="option" aria-selected={active} onClick={() => { setProjectFilter(value); setStatusFilter("active"); setSearch(""); setProjectDropdownOpen(false); }} style={{ width: "100%", minHeight: 38, padding: "0 10px", border: 0, borderRadius: 9, background: active ? t.accentSoft : "transparent", color: active ? t.accent : t.textSecondary, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, cursor: "pointer", textAlign: "left", fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: active ? 850 : 650 }} onMouseEnter={(event) => { if(!active) event.currentTarget.style.background=t.surfaceGlassHover; }} onMouseLeave={(event) => { if(!active) event.currentTarget.style.background="transparent"; }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{project.project_name}</span>{active ? <span style={{ color:t.accent, fontSize:14 }}>✓</span> : null}</button>; })}
+          {projectOptions.map((project) => { const value=String(project.project_id); const active=String(projectFilter)===value; return <button key={value} type="button" role="option" aria-selected={active} onClick={() => { setProjectFilter(value); setStatusFilter("active"); setSearch(""); setProjectDropdownOpen(false); }} style={{ width: "100%", minHeight: 38, padding: "0 10px", border: 0, borderRadius: 9, background: active ? t.accentSoft : "transparent", color: active ? t.accent : t.textSecondary, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, cursor: "pointer", textAlign: "left", fontFamily: "'Inter', sans-serif", fontSize: 12, fontWeight: active ? 850 : 650 }} onMouseEnter={(event) => { if(!active) event.currentTarget.style.background=t.surfaceGlassHover; }} onMouseLeave={(event) => { if(!active) event.currentTarget.style.background="transparent"; }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{project.project_name}</span>{active ? <span style={{ color:t.accent, fontSize:14 }}>?</span> : null}</button>; })}
         </div> : null}
       </div>
     );
@@ -4449,7 +4460,7 @@ export default function ExaminerDashboard() {
                     }}
                   >
                     Create and monitor your exams, review candidate live-status,
-                    and handle re-entry requests — all from one place.
+                    and handle re-entry requests � all from one place.
                   </p>
                   <div
                     style={{
@@ -5142,10 +5153,10 @@ export default function ExaminerDashboard() {
             borderBottom: `1px solid ${t.border}`,
             display: "flex",
             alignItems: "center",
-            padding: "10px 20px",
-            gap: 12,
+            padding: "8px 20px",
+            gap: 14,
             flexShrink: 0,
-            flexWrap: "wrap",
+            flexWrap: "nowrap",
             position: "relative",
             zIndex: 200,
             overflow: "visible",
@@ -5173,7 +5184,7 @@ export default function ExaminerDashboard() {
           </GhostButton>
 
           <div
-            style={{ display: "flex", flexDirection: "column", minWidth: 0 }}
+            style={{ display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 180, flexShrink: 1 }}
           >
             <span
               style={{
@@ -5190,9 +5201,16 @@ export default function ExaminerDashboard() {
             >
               {selectedExam?.name}
             </span>
-            <span style={{ fontSize: 11, color: t.textMuted, fontWeight: 600 }}>
-              {candidates.length} candidate{candidates.length !== 1 ? "s" : ""}{" "}
-              · Live monitor
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: t.textMuted, fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap" }}>
+              <span>{candidates.length} candidate{candidates.length !== 1 ? "s" : ""}</span>
+              <span aria-hidden="true" style={{ color: t.borderStrong }}>•</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                </svg>
+                Live monitor
+              </span>
             </span>
           </div>
           <StatusPill status={selectedExam?.status} theme={theme} />
@@ -5206,23 +5224,26 @@ export default function ExaminerDashboard() {
             style={{
               marginLeft: "auto",
               display: "flex",
-              gap: 8,
+              gap: 10,
               alignItems: "center",
-              flexWrap: "wrap",
+              flexWrap: "nowrap",
+              flexShrink: 0,
             }}
           >
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <div
               style={{
-                minHeight: 40,
-                padding: thresholdEditing ? "4px 6px 4px 12px" : "0 6px 0 14px",
+                height: 46,
+                minHeight: 46,
+                padding: thresholdEditing ? "4px 6px 4px 14px" : "4px 6px 4px 14px",
                 borderRadius: 12,
                 border: `1px solid ${thresholdEditing ? t.borderAccent : t.border}`,
                 background: thresholdEditing ? t.accentSoft : t.surfaceGlass,
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 8,
+                gap: 10,
                 flexShrink: 0,
+                boxSizing: "border-box",
               }}
               title="Confirmed violation limit before automatic candidate exit"
             >
@@ -5252,16 +5273,31 @@ export default function ExaminerDashboard() {
                     aria-label="Violation threshold"
                     style={{ width: 62, height: 30, boxSizing: "border-box", borderRadius: 8, border: `1px solid ${thresholdError ? t.danger : t.borderStrong}`, background: t.inputBg, color: t.textPrimary, padding: "0 8px", outline: "none", fontSize: 14, fontWeight: 800, textAlign: "center" }}
                   />
-                  <button type="button" disabled={thresholdSaving} onClick={() => void saveViolationThreshold()} title="Save violation threshold" style={{ width: 30, height: 30, padding: 0, border: "none", borderRadius: 8, background: thresholdSaving ? t.borderStrong : t.successGradient, color: "#fff", cursor: thresholdSaving ? "wait" : "pointer" }}>
-                    {thresholdSaving ? "…" : "✓"}
+                  <button type="button" disabled={thresholdSaving} onClick={() => void saveViolationThreshold()} title="Save violation threshold" style={{ width: 36, height: 36, padding: 0, border: "none", borderRadius: 9, background: thresholdSaving ? t.borderStrong : t.successGradient, color: "#fff", cursor: thresholdSaving ? "wait" : "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    {thresholdSaving ? (
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                        <path d="M21 3v6h-6" />
+                      </svg>
+                    ) : (
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m5 12 4 4L19 6" />
+                      </svg>
+                    )}
                   </button>
-                  <button type="button" disabled={thresholdSaving} onClick={() => { setThresholdInput(String(selectedExam?.violationthreshold ?? 10)); setThresholdEditing(false); setThresholdError(""); }} title="Cancel threshold edit" style={{ width: 30, height: 30, padding: 0, borderRadius: 8, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer" }}>
-                    ×
+                  <button type="button" disabled={thresholdSaving} onClick={() => { setThresholdInput(String(selectedExam?.violationthreshold ?? 10)); setThresholdEditing(false); setThresholdError(""); }} title="Cancel threshold edit" style={{ width: 36, height: 36, padding: 0, borderRadius: 9, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18" />
+                      <path d="m6 6 12 12" />
+                    </svg>
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => { setThresholdInput(String(selectedExam?.violationthreshold ?? 10)); setThresholdEditing(true); setThresholdError(""); }} title="Edit violation threshold" style={{ width: 30, height: 30, padding: 0, borderRadius: 8, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer" }}>
-                  ✎
+                <button type="button" onClick={() => { setThresholdInput(String(selectedExam?.violationthreshold ?? 10)); setThresholdEditing(true); setThresholdError(""); }} title="Edit violation threshold" style={{ width: 36, height: 36, padding: 0, borderRadius: 9, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
                 </button>
               )}
             </div>
@@ -5299,7 +5335,7 @@ export default function ExaminerDashboard() {
                 <div role="listbox" aria-label="Session ending mode" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 10000, width: 220, padding: 6, borderRadius: 12, background: t.surfaceSolid, border: `1px solid ${t.borderStrong}`, boxShadow: "0 18px 44px rgba(0,0,0,0.5)", overflow: "hidden" }}>
                   {[{ value: "MANUAL", label: "Manual End", color: t.info }, { value: "AUTOMATIC", label: "Automatic End", color: t.warning }, { value: "BOTH", label: "Manual + Auto", color: t.success }].map((option) => {
                     const active = option.value === stopMode;
-                    return <button key={option.value} type="button" role="option" aria-selected={active} disabled={stopModeSaving} onClick={() => void updateStopMode(option.value)} style={{ width: "100%", height: 38, padding: "0 10px", border: "none", borderRadius: 8, background: active ? `${option.color}18` : "transparent", color: active ? option.color : t.textSecondary, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 9, cursor: stopModeSaving ? "wait" : "pointer", fontFamily: "'Inter', sans-serif", fontSize: 11.5, fontWeight: active ? 800 : 700, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span style={{ width: 6, height: 6, borderRadius: "50%", background: option.color }} />{option.label}</span>{active ? <span style={{ color: option.color }}>✓</span> : null}</button>;
+                    return <button key={option.value} type="button" role="option" aria-selected={active} disabled={stopModeSaving} onClick={() => void updateStopMode(option.value)} style={{ width: "100%", height: 38, padding: "0 10px", border: "none", borderRadius: 8, background: active ? `${option.color}18` : "transparent", color: active ? option.color : t.textSecondary, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 9, cursor: stopModeSaving ? "wait" : "pointer", fontFamily: "'Inter', sans-serif", fontSize: 11.5, fontWeight: active ? 800 : 700, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span style={{ width: 6, height: 6, borderRadius: "50%", background: option.color }} />{option.label}</span>{active ? <span style={{ color: option.color }}>?</span> : null}</button>;
                   })}
                 </div>
               ) : null}
@@ -5423,9 +5459,9 @@ export default function ExaminerDashboard() {
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20 }}>
             {attendanceLoading && !attendanceData ? <div style={{ padding: 60, textAlign: "center", color: t.textMuted }}>Loading attendance...</div> : attendanceError ? <div style={{ padding: 18, color: t.danger, background: t.dangerBg, borderRadius: 14 }}>{attendanceError}</div> : <div style={{ width: "min(1180px,100%)", display: "grid", gap: 16 }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 12 }}>{[["Total Assigned",attendanceData?.total_assigned ?? candidates.length,t.accent],["Attended",attendanceData?.total_attended ?? 0,t.success],["Never Attended",attendanceData?.never_attended_count ?? 0,t.danger]].map(([label,value,color])=><div key={label} style={{ padding:16,borderRadius:15,background:t.cardSurface,border:`1px solid ${t.border}` }}><div style={{ color:t.textMuted,fontSize:9,fontWeight:800,textTransform:"uppercase" }}>{label}</div><div style={{ marginTop:7,color,fontSize:25,fontWeight:900 }}>{value}</div></div>)}</div>
-              <div style={{ display:"flex",gap:8,flexWrap:"wrap" }}>{attendanceSessions.map((session)=>{const key=`SESSION_${session.session_number}`;const active=attendanceSession===key;return <button key={key} onClick={()=>setAttendanceSession(key)} style={{height:38,padding:"0 13px",borderRadius:10,border:`1px solid ${active?t.borderAccent:t.border}`,background:active?t.accentSoft:t.surfaceGlass,color:active?t.accent:t.textSecondary,cursor:"pointer",fontWeight:800}}>Session {session.session_number} · {session.attended_count}</button>})}<button onClick={()=>setAttendanceSession("NEVER_ATTENDED")} style={{height:38,padding:"0 13px",borderRadius:10,border:`1px solid ${attendanceSession==="NEVER_ATTENDED"?t.danger:t.border}`,background:attendanceSession==="NEVER_ATTENDED"?t.dangerBg:t.surfaceGlass,color:attendanceSession==="NEVER_ATTENDED"?t.danger:t.textSecondary,cursor:"pointer",fontWeight:800}}>Never Attended · {attendanceData?.never_attended_count ?? 0}</button></div>
+              <div style={{ display:"flex",gap:8,flexWrap:"wrap" }}>{attendanceSessions.map((session)=>{const key=`SESSION_${session.session_number}`;const active=attendanceSession===key;return <button key={key} onClick={()=>setAttendanceSession(key)} style={{height:38,padding:"0 13px",borderRadius:10,border:`1px solid ${active?t.borderAccent:t.border}`,background:active?t.accentSoft:t.surfaceGlass,color:active?t.accent:t.textSecondary,cursor:"pointer",fontWeight:800}}>Session {session.session_number} � {session.attended_count}</button>})}<button onClick={()=>setAttendanceSession("NEVER_ATTENDED")} style={{height:38,padding:"0 13px",borderRadius:10,border:`1px solid ${attendanceSession==="NEVER_ATTENDED"?t.danger:t.border}`,background:attendanceSession==="NEVER_ATTENDED"?t.dangerBg:t.surfaceGlass,color:attendanceSession==="NEVER_ATTENDED"?t.danger:t.textSecondary,cursor:"pointer",fontWeight:800}}>Never Attended � {attendanceData?.never_attended_count ?? 0}</button></div>
               <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><div><h3 style={{margin:0,color:t.textPrimary}}>{attendanceSession==="NEVER_ATTENDED"?"Never Attended":`Session ${selectedAttendanceSession?.session_number||1} Attendance`}</h3><div style={{marginTop:4,color:t.textMuted,fontSize:11.5}}>{attendanceSession==="NEVER_ATTENDED"?"Candidates who did not participate in any session.":"Candidates who attended this session. A candidate can attend only one session."}</div></div><input value={attendanceSearch} onChange={(e)=>setAttendanceSearch(e.target.value)} placeholder="Search candidate, ID or email..." style={{width:310,height:40,padding:"0 12px",borderRadius:10,border:`1px solid ${t.border}`,background:t.inputBg,color:t.textPrimary}}/></div>
-              <div style={{overflowX:"auto",borderRadius:15,border:`1px solid ${t.border}`,background:t.cardSurface}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:980}}><thead><tr>{["Candidate","Candidate ID","Status","Session","Joined At","Left At","Participation Time"].map(label=><th key={label} style={{padding:12,textAlign:"left",color:t.textMuted,borderBottom:`1px solid ${t.border}`}}>{label}</th>)}</tr></thead><tbody>{filteredAttendanceRows.length===0?<tr><td colSpan="7" style={{padding:40,textAlign:"center",color:t.textMuted}}>No candidates in this attendance section.</td></tr>:filteredAttendanceRows.map(item=><tr key={item.assessment_id}><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}><b>{item.candidate_name}</b><div style={{color:t.textMuted,fontSize:10}}>{item.candidate_email}</div></td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{item.candidate_id}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`,color:item.attended?t.success:t.danger,fontWeight:800}}>{item.attended?"Attended":"Never Attended"}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{item.session_number?`Session ${item.session_number}`:"—"}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{formatSystemDateTime(item.joined_at)}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{formatSystemDateTime(item.left_at)}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`,color:item.attended?t.info:t.textMuted,fontWeight:800}}>{item.attended?formatParticipationTime(item.participation_seconds,item.joined_at,item.left_at,clock.getTime()):"—"}</td></tr>)}</tbody></table></div>
+              <div style={{overflowX:"auto",borderRadius:15,border:`1px solid ${t.border}`,background:t.cardSurface}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:980}}><thead><tr>{["Candidate","Candidate ID","Status","Session","Joined At","Left At","Participation Time"].map(label=><th key={label} style={{padding:12,textAlign:"left",color:t.textMuted,borderBottom:`1px solid ${t.border}`}}>{label}</th>)}</tr></thead><tbody>{filteredAttendanceRows.length===0?<tr><td colSpan="7" style={{padding:40,textAlign:"center",color:t.textMuted}}>No candidates in this attendance section.</td></tr>:filteredAttendanceRows.map(item=><tr key={item.assessment_id}><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}><b>{item.candidate_name}</b><div style={{color:t.textMuted,fontSize:10}}>{item.candidate_email}</div></td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{item.candidate_id}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`,color:item.attended?t.success:t.danger,fontWeight:800}}>{item.attended?"Attended":"Never Attended"}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{item.session_number?`Session ${item.session_number}`:"�"}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{formatSystemDateTime(item.joined_at)}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`}}>{formatSystemDateTime(item.left_at)}</td><td style={{padding:12,borderBottom:`1px solid ${t.border}`,color:item.attended?t.info:t.textMuted,fontWeight:800}}>{item.attended?formatParticipationTime(item.participation_seconds,item.joined_at,item.left_at,clock.getTime()):"�"}</td></tr>)}</tbody></table></div>
             </div>}
           </div>
         ) : monitorTab === "requests" ? (
@@ -5510,8 +5546,8 @@ export default function ExaminerDashboard() {
                           marginBottom: 10,
                         }}
                       >
-                        {req.candidatename ? `${req.candidatename} • ` : ""}
-                        Candidate {req.candidateid} • Assessment{" "}
+                        {req.candidatename ? `${req.candidatename} � ` : ""}
+                        Candidate {req.candidateid} � Assessment{" "}
                         {req.assessmentid}
                       </div>
                       <div
@@ -5807,7 +5843,7 @@ export default function ExaminerDashboard() {
               </div>
             </div>
 
-            {/* RIGHT: detail panel — proper size + scrolling */}
+            {/* RIGHT: detail panel � proper size + scrolling */}
             <div
               style={{
                 width: 420,
@@ -5913,6 +5949,10 @@ export default function ExaminerDashboard() {
                       conversationType="PRIVATE"
                       embedded
                       theme={t}
+                      initialUnreadCounts={{
+                        PRIVATE: Number(unreadPrivateMessages[String(selectedCandidate.candidateid)] || 0),
+                        GENERAL: Number(unreadCommonMessages || 0),
+                      }}
                     />
                   </div>
                 </>
@@ -6457,6 +6497,14 @@ export default function ExaminerDashboard() {
                         <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
                       </svg>
                       Chat
+                      {(() => {
+                        const totalUnread = Number(unreadPrivateMessages[String(selectedCandidate?.candidateid || "")] || 0) + Number(unreadCommonMessages || 0);
+                        return totalUnread > 0 ? (
+                          <span aria-label={`${totalUnread} unread chat messages`} style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center", background: t.danger, color: "#ffffff", fontSize: 10, fontWeight: 900, lineHeight: 1 }}>
+                            {totalUnread > 99 ? "99+" : totalUnread}
+                          </span>
+                        ) : null;
+                      })()}
                     </span>
 
                     <svg

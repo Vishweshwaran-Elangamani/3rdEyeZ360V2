@@ -33,6 +33,7 @@ export default function ChatWindow({
   title = null,
   embedded = true,
   theme = null,
+  initialUnreadCounts = null,
 }) {
   const storeUser = useAuthStore((state) => state.user);
   const storeToken = useAuthStore((state) => state.accessToken);
@@ -59,6 +60,10 @@ export default function ChatWindow({
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(Boolean(embedded));
   const [unread, setUnread] = useState(0);
+  const [unreadByType, setUnreadByType] = useState(() => ({
+    PRIVATE: Number(initialUnreadCounts?.PRIVATE || 0),
+    GENERAL: Number(initialUnreadCounts?.GENERAL || 0),
+  }));
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionMenuId, setActionMenuId] = useState(null);
   const bottomRef = useRef(null);
@@ -126,6 +131,55 @@ export default function ChatWindow({
   useEffect(() => {
     setActiveConversationType(initialConversationType);
   }, [initialConversationType]);
+
+  useEffect(() => {
+    if (!socket || !examId) return undefined;
+
+    const roomPayloads = [
+      { examid: examId, conversationtype: "GENERAL" },
+      ...(effectiveCandidateId
+        ? [{
+            examid: examId,
+            assessmentid: assessmentId || undefined,
+            candidateid: effectiveCandidateId,
+            conversationtype: "PRIVATE",
+          }]
+        : []),
+    ];
+
+    const joinNotificationRooms = () => {
+      roomPayloads.forEach((payload) => socket.emit("chat_join", payload));
+    };
+
+    const onIncomingForNotification = (incoming) => {
+      const messageExamId = incoming?.examid || incoming?.exam_id;
+      const type = String(
+        incoming?.conversationtype || incoming?.conversation_type || ""
+      ).toUpperCase();
+      const incomingCandidateId = incoming?.candidateid || incoming?.candidate_id || null;
+      const senderId = incoming?.senderid || incoming?.sender_id || null;
+
+      if (String(messageExamId) !== String(examId)) return;
+      if (!["PRIVATE", "GENERAL"].includes(type)) return;
+      if (senderId && currentUserId && String(senderId) === String(currentUserId)) return;
+      if (type === "PRIVATE" && String(incomingCandidateId || "") !== String(effectiveCandidateId || "")) return;
+      if (type === effectiveType) return;
+
+      setUnreadByType((current) => ({
+        ...current,
+        [type]: Number(current[type] || 0) + 1,
+      }));
+    };
+
+    if (socket.connected) joinNotificationRooms();
+    socket.on("connect", joinNotificationRooms);
+    socket.on("chat_message_created", onIncomingForNotification);
+
+    return () => {
+      socket.off("connect", joinNotificationRooms);
+      socket.off("chat_message_created", onIncomingForNotification);
+    };
+  }, [socket, examId, assessmentId, effectiveCandidateId, effectiveType, currentUserId]);
 
   useEffect(() => {
     setInput("");
@@ -298,6 +352,7 @@ export default function ChatWindow({
                     if (!privateUnavailable) {
                       setActionMenuId(null);
                       setActiveConversationType(option.type);
+                      setUnreadByType((current) => ({ ...current, [option.type]: 0 }));
                     }
                   }}
                   style={{
@@ -313,7 +368,15 @@ export default function ChatWindow({
                     opacity: privateUnavailable ? 0.4 : 1,
                   }}
                 >
-                  {option.label}
+                  <span>{option.label}</span>
+                  {Number(unreadByType[option.type] || 0) > 0 ? (
+                    <span
+                      aria-label={`${unreadByType[option.type]} unread ${option.label.toLowerCase()} messages`}
+                      style={{ minWidth: 17, height: 17, marginLeft: 5, padding: "0 5px", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center", background: palette.danger, color: "#ffffff", fontSize: 9, fontWeight: 900, lineHeight: 1 }}
+                    >
+                      {unreadByType[option.type] > 99 ? "99+" : unreadByType[option.type]}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
