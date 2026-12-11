@@ -60,8 +60,31 @@ def _result(
     }
 
 
+
+_missing_face_frames = 0
+_multiple_face_frames = 0
+FACE_CONFIRMATION_FRAMES = 3
+
+def _iou(a, b):
+    ax1,ay1,ax2,ay2=a; bx1,by1,bx2,by2=b
+    ix1,iy1=max(ax1,bx1),max(ay1,by1); ix2,iy2=min(ax2,bx2),min(ay2,by2)
+    inter=max(0.0,ix2-ix1)*max(0.0,iy2-iy1)
+    union=max(1e-9,(ax2-ax1)*(ay2-ay1)+(bx2-bx1)*(by2-by1)-inter)
+    return inter/union
+
+def _unique_detections(detections):
+    kept=[]
+    for d in sorted(detections,key=lambda x: float(x.score[0]) if x.score else 0.0,reverse=True):
+        b=d.location_data.relative_bounding_box
+        box=(max(0.0,b.xmin),max(0.0,b.ymin),min(1.0,b.xmin+b.width),min(1.0,b.ymin+b.height))
+        area=max(0.0,box[2]-box[0])*max(0.0,box[3]-box[1])
+        if area < 0.025: continue
+        if not any(_iou(box,k[0]) > 0.45 for k in kept): kept.append((box,d))
+    return [d for _,d in kept]
+
 def detect_faces(frame):
     """Existing active-exam face-presence and multiple-face detector."""
+    global _missing_face_frames, _multiple_face_frames
     try:
         print("[FACE] Checking face")
         if frame is None or not hasattr(frame, "shape"):
@@ -76,9 +99,12 @@ def detect_faces(frame):
 
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         results = face_detector.process(rgb)
-        if not results.detections:
+        detections = _unique_detections(list(results.detections or []))
+        if not detections:
+            _missing_face_frames += 1
+            _multiple_face_frames = 0
             return _result(
-                True,
+                _missing_face_frames >= FACE_CONFIRMATION_FRAMES,
                 0,
                 "face_missing",
                 0.99,
@@ -86,10 +112,12 @@ def detect_faces(frame):
                 "Sit in front of the camera and keep your face visible.",
             )
 
-        count = len(results.detections)
+        count = len(detections)
+        _missing_face_frames = 0
         if count > 1:
+            _multiple_face_frames += 1
             return _result(
-                True,
+                _multiple_face_frames >= FACE_CONFIRMATION_FRAMES,
                 count,
                 "multiple_faces",
                 0.95,
@@ -97,6 +125,7 @@ def detect_faces(frame):
                 "Ensure only you are visible in the camera frame.",
             )
 
+        _multiple_face_frames = 0
         return _result(False, 1, "ok", 1.0, "Face monitoring check passed.", None)
     except Exception as error:
         print(f"[FACE] Detector error: {error}")

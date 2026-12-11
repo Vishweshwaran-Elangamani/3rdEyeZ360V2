@@ -1,0 +1,18 @@
+
+# FORCE_EXACT_CANDIDATE_FLOW_NO_PYTHON_V4
+@router.post("/assignments/{assignment_id}/candidate-flow")
+async def candidate_flow_v4(assignment_id: str, user=Depends(require_role("TemporaryCandidate"))):
+    db = get_db()
+    assignment = await owned_assignment(db, assignment_id, user)
+    interview = await db.interviews.find_one({"interview_id": assignment["interview_id"]}) or {}
+    exam_id = f"INTEX-{assignment_id}"
+    assessment_id = f"INTASM-{assignment_id}"
+    value_now = now()
+    websites = interview.get("allowed_websites") or interview.get("allowedwebsites") or []
+    if not isinstance(websites, list): websites = [websites] if websites else []
+    exam = {"examid":exam_id,"exam_id":exam_id,"name":interview.get("name") or "Interview","instructions":interview.get("instructions") or "","allowedwebsites":websites,"allowed_websites":websites,"examinerid":assignment.get("interviewer_id"),"examiner_id":assignment.get("interviewer_id"),"status":"ACTIVE","examstatus":"ACTIVE","exam_status":"ACTIVE","durationminutes":int(interview.get("duration_minutes") or 60),"duration_minutes":int(interview.get("duration_minutes") or 60),"violationthreshold":int(interview.get("violation_threshold") or 10),"violation_threshold":int(interview.get("violation_threshold") or 10),"source_type":"INTERVIEW","source_assignment_id":assignment_id,"updated_at":value_now}
+    assessment = {"assessmentid":assessment_id,"assessment_id":assessment_id,"examid":exam_id,"exam_id":exam_id,"candidateid":assignment.get("candidate_id"),"candidate_id":assignment.get("candidate_id"),"status":"ACTIVE","assessmentstatus":"ACTIVE","assessment_status":"ACTIVE","violationcount":0,"violation_count":0,"warningcount":0,"warning_count":0,"source_type":"INTERVIEW","source_assignment_id":assignment_id,"updated_at":value_now}
+    await db.exams.update_one({"$or":[{"examid":exam_id},{"exam_id":exam_id}]},{"$set":exam,"$setOnInsert":{"created_at":value_now}},upsert=True)
+    await db.assessments.update_one({"$or":[{"assessmentid":assessment_id},{"assessment_id":assessment_id}]},{"$setOnInsert":assessment,"$set":{"status":"ACTIVE","assessmentstatus":"ACTIVE","assessment_status":"ACTIVE","updated_at":value_now}},upsert=True)
+    current = await db.assessments.find_one({"$or":[{"assessmentid":assessment_id},{"assessment_id":assessment_id}]})
+    return {"exam": clean(exam), "assessment": clean(current)}

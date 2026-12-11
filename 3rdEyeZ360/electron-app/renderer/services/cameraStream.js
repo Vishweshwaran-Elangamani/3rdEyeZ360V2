@@ -80,7 +80,12 @@ function isTrackLive(track) {
 }
 
 function waitForVideoReady(video) {
+  // CAMERA_NULL_GUARD_V2
   return new Promise((resolve, reject) => {
+    if (!video) {
+      reject(new Error("Camera video element is unavailable"));
+      return;
+    }
     if (
       video.readyState >= 2 &&
       video.videoWidth > 0 &&
@@ -274,11 +279,11 @@ export async function getCameraStream() {
   promise = navigator.mediaDevices
     .getUserMedia({
       video: {
-        width: { ideal: 640 },
-        height: { ideal: 360 },
-        frameRate: { ideal: 15, max: 20 },
-        facingMode: "user",
-      },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 30, max: 30 },
+          facingMode: "user",
+        },
       audio: {
         echoCancellation: true,
         noiseSuppression: true,

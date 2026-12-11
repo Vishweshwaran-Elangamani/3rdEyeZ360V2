@@ -1,0 +1,76 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import useAuthStore from "../../store/authStore";
+
+const API = "http://localhost:3000";
+const color = { panel:"#111827", card:"#182235", line:"#334155", text:"#f8fafc", muted:"#94a3b8", red:"#ef4444", amber:"#f59e0b", green:"#22c55e", blue:"#60a5fa" };
+const pick=(...v)=>v.find(x=>x!==undefined&&x!==null&&x!=="");
+const label=v=>String(v||"Monitoring event").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+
+export default function InterviewLiveMonitor({ assignmentId }) {
+  const { accessToken } = useAuthStore();
+  const headers = useMemo(()=>({Authorization:`Bearer ${accessToken}`}),[accessToken]);
+  const [data,setData]=useState(null), [error,setError]=useState(""), [busy,setBusy]=useState("");
+  const [evidence,setEvidence]=useState(null), [evidenceLoading,setEvidenceLoading]=useState(false);
+
+  const load=useCallback(async()=>{
+    try { const r=await axios.get(`${API}/api/interviews/assignments/${assignmentId}/monitor`,{headers}); setData(r.data); setError(""); }
+    catch(e){setError(e.response?.data?.detail||e.message||"Unable to load interview monitoring.");}
+  },[assignmentId,headers]);
+  useEffect(()=>{void load();const id=setInterval(load,3000);return()=>clearInterval(id);},[load]);
+
+  const assessment=data?.assessment||{};
+  const violations=Array.isArray(data?.violations)?data.violations:[];
+  const warnings=Array.isArray(data?.warnings)?data.warnings:[];
+  const violationCount=Number(pick(assessment.violationcount,assessment.violation_count,violations.filter(v=>v.status!=="DISMISSED").length,0));
+  const warningCount=Number(pick(assessment.warningcount,assessment.warning_count,warnings.length,0));
+  const threshold=Number(pick(assessment.violationthreshold,assessment.violation_threshold,data?.exam?.violationthreshold,data?.exam?.violation_threshold,0));
+  const pending=Boolean(pick(assessment.interviewthresholdreviewpending,assessment.interview_threshold_review_pending,false));
+
+  const review=async(v,status)=>{
+    const id=v.violationid||v.violation_id;if(!id)return;
+    let reason="";if(status==="REJECTED"){reason=window.prompt("Reason for rejecting/removing this evidence:","False positive")||"";if(!reason)return;}
+    setBusy(`${id}:${status}`);setError("");
+    try{await axios.patch(`${API}/api/violations/${id}/review`,{status,reason},{headers});await load();}
+    catch(e){setError(e.response?.data?.detail||e.message||"Evidence review failed.");}
+    finally{setBusy("");}
+  };
+  const showEvidence=async(v)=>{
+    const id=v.violationid||v.violation_id;if(!id)return;
+    setEvidenceLoading(true);setError("");
+    try{const r=await axios.get(`${API}/api/violations/${id}/evidence`,{headers});setEvidence({...v,...r.data});}
+    catch(e){setError(e.response?.data?.detail||e.message||"Evidence image is unavailable.");}
+    finally{setEvidenceLoading(false);}
+  };
+  const decide=async(decision)=>{
+    if(decision==="TERMINATE"&&!window.confirm("Terminate this interview now?"))return;
+    setBusy(decision);setError("");
+    try{await axios.patch(`${API}/api/interviews/assignments/${assignmentId}/threshold-decision`,{decision},{headers});await load();}
+    catch(e){setError(e.response?.data?.detail||e.message||"Interview decision failed.");}
+    finally{setBusy("");}
+  };
+
+  return <div style={{marginTop:16,color:color.text}}>
+    {pending&&<div style={{position:"sticky",top:8,zIndex:20,padding:16,borderRadius:12,border:`2px solid ${color.red}`,background:"#3b1017",boxShadow:"0 12px 35px rgba(239,68,68,.28)",marginBottom:14}}>
+      <b style={{display:"block",color:"#fecaca",fontSize:16}}>VIOLATION THRESHOLD REACHED: INTERVIEWER DECISION REQUIRED</b>
+      <div style={{marginTop:6,color:"#ffe4e6"}}>{violationCount} of {threshold||"???"} active violations. The interview remains active until the Interviewer decides.</div>
+      <div style={{display:"flex",gap:10,marginTop:12}}><button disabled={!!busy} onClick={()=>decide("CONTINUE")} style={btn(color.green)}>Continue interview</button><button disabled={!!busy} onClick={()=>decide("TERMINATE")} style={btn(color.red)}>Terminate interview</button></div>
+    </div>}
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(120px,1fr))",gap:10,marginBottom:14}}>
+      <Stat title="Warnings" value={warningCount} tone={color.amber}/><Stat title="Active violations" value={`${violationCount}/${threshold||"???"}`} tone={color.red}/><Stat title="Evidence records" value={violations.length} tone={color.blue}/>
+    </div>
+    {error&&<div style={{padding:11,background:"#3b1017",border:`1px solid ${color.red}`,borderRadius:9,color:"#fecaca",marginBottom:12}}>{error}</div>}
+    <section style={{background:color.panel,border:`1px solid ${color.line}`,borderRadius:12,padding:14,marginBottom:14}}><h3 style={{marginTop:0}}>Warnings ({warnings.length})</h3>
+      {!warnings.length?<p style={{color:color.muted}}>No warnings recorded.</p>:warnings.slice(0,100).map((w,i)=><Event key={w.warningid||w.warning_id||i} item={w} tone={color.amber}/>)}</section>
+    <section style={{background:color.panel,border:`1px solid ${color.line}`,borderRadius:12,padding:14}}><h3 style={{marginTop:0}}>Violations and evidence ({violations.length})</h3>
+      {!violations.length?<p style={{color:color.muted}}>No violations recorded.</p>:violations.map((v,i)=>{const id=v.violationid||v.violation_id;const reviewStatus=pick(v.reviewstatus,v.review_status,"PENDING");const available=Boolean(pick(v.evidenceavailable,v.evidence_available,v.evidenceobject,v.evidence_object,false));return <article key={id||i} style={{padding:13,border:`1px solid ${color.line}`,borderRadius:10,background:color.card,marginBottom:10,opacity:reviewStatus==="REJECTED"?.65:1}}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><b style={{color:color.amber}}>{label(pick(v.issue,v.detail,v.detectiontype,v.detection_type))}</b><span style={{color:color.muted,fontSize:12}}>{pick(v.createdat,v.created_at,v.timestamp)?new Date(pick(v.createdat,v.created_at,v.timestamp)).toLocaleString():""}</span></div>
+        <p style={{margin:"8px 0",color:color.text}}>{pick(v.message,v.detail,"Violation detected")}</p><div style={{fontSize:12,color:color.muted}}>Confidence: {Number(v.confidence||0).toFixed(2)} ?? Evidence: {available?"Available":"Unavailable"} ?? Review: <b style={{color:reviewStatus==="ACCEPTED"?color.green:reviewStatus==="REJECTED"?color.red:color.amber}}>{reviewStatus}</b></div>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>{available&&<button disabled={evidenceLoading} onClick={()=>showEvidence(v)} style={btn(color.blue)}>View evidence</button>}<button disabled={!!busy||reviewStatus==="ACCEPTED"} onClick={()=>review(v,"ACCEPTED")} style={btn(color.green)}>Accept evidence</button><button disabled={!!busy||reviewStatus==="REJECTED"} onClick={()=>review(v,"REJECTED")} style={btn(color.red)}>Reject / remove</button></div>
+      </article>})}</section>
+    {evidence&&<div onMouseDown={e=>{if(e.target===e.currentTarget)setEvidence(null)}} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.82)",display:"grid",placeItems:"center",padding:24}}><div style={{maxWidth:900,width:"100%",background:color.panel,border:`1px solid ${color.line}`,borderRadius:14,padding:18}}><div style={{display:"flex",justifyContent:"space-between"}}><h3 style={{marginTop:0}}>Violation evidence</h3><button onClick={()=>setEvidence(null)} style={btn(color.red)}>Close</button></div><img alt="Violation evidence" src={evidence.data_url||evidence.dataurl||evidence.image_url||evidence.imageurl} style={{width:"100%",maxHeight:"70vh",objectFit:"contain",background:"#000",borderRadius:10}}/></div></div>}
+  </div>;
+}
+function Stat({title,value,tone}){return <div style={{padding:13,border:`1px solid ${tone}55`,borderRadius:10,background:color.card}}><div style={{color:color.muted,fontSize:11}}>{title}</div><div style={{color:tone,fontWeight:900,fontSize:22,marginTop:4}}>{value}</div></div>}
+function Event({item,tone}){return <div style={{padding:10,borderLeft:`3px solid ${tone}`,background:color.card,borderRadius:7,marginBottom:8}}><b>{label(pick(item.issue,item.detail,item.detectiontype,item.detection_type))}</b><div style={{color:color.muted,fontSize:12,marginTop:4}}>{pick(item.message,item.detail,"Warning detected")}</div></div>}
+function btn(tone){return {padding:"8px 12px",borderRadius:8,border:`1px solid ${tone}`,background:`${tone}22`,color:"#fff",fontWeight:800,cursor:"pointer"}}

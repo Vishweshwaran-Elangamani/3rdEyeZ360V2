@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Relevantz Technology Services, Inc.
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
 # All Rights Reserved Worldwide.
 #
 # File      : auth_controller.py
@@ -44,7 +44,13 @@ async def login(email: str, password: str):
 
     keycloak_id = token_info.get("sub")
     roles = token_info.get("realm_access", {}).get("roles", [])
-    role = next((r for r in ["Admin", "Examiner", "Candidate"] if r in roles), None)
+    role = next((r for r in [
+        "Admin",
+        "Interviewer",
+        "Examiner",
+        "TemporaryCandidate",
+        "Candidate",
+    ] if r in roles), None)
 
     if not keycloak_id:
         raise HTTPException(status_code=401, detail="Unable to resolve Keycloak user ID")

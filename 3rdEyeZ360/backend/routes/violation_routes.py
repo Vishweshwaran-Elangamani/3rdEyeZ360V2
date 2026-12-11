@@ -235,7 +235,7 @@ def _normalize_violation(document: dict) -> dict:
 @router.get("/assessment/{assessment_id}/candidate-summary")
 async def get_candidate_violation_summary(
     assessment_id: str,
-    current_user=Depends(require_role("Candidate")),
+    current_user=Depends(require_role("Candidate", "TemporaryCandidate")),
 ):
     db = get_db()
     assessment = await _find_assessment(db, assessment_id)
@@ -316,7 +316,7 @@ async def get_candidate_violation_summary(
 @router.get("/assessment/{assessment_id}")
 async def get_violations_by_assessment(
     assessment_id: str,
-    current_user=Depends(require_role("Examiner", "Admin", "Candidate")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin", "Candidate", "TemporaryCandidate")),
 ):
     db = get_db()
     assessment = await _find_assessment(db, assessment_id)
@@ -338,7 +338,7 @@ async def get_violations_by_assessment(
 async def get_shared_report_violation_evidence(
     share_id: str,
     violation_id: str,
-    current_user=Depends(require_role("Candidate")),
+    current_user=Depends(require_role("Candidate", "TemporaryCandidate")),
 ):
     db = get_db()
     candidate_id = _user_id(current_user)
@@ -403,7 +403,7 @@ async def get_shared_report_violation_evidence(
 @router.get("/{violation_id}/evidence")
 async def get_violation_evidence(
     violation_id: str,
-    current_user=Depends(require_role("Examiner", "Admin")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin")),
 ):
     db = get_db()
     violation = await db.violations.find_one(_violation_query(violation_id))
@@ -501,7 +501,7 @@ async def get_violation_evidence(
 async def review_violation(
     violation_id: str,
     body: dict,
-    current_user=Depends(require_role("Examiner", "Admin")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin")),
 ):
     db = get_db()
     violation = await db.violations.find_one(_violation_query(violation_id))
@@ -509,45 +509,56 @@ async def review_violation(
         raise HTTPException(status_code=404, detail="Violation not found")
     exam_id = violation.get("exam_id") or violation.get("examid")
     await _ensure_exam_access(db, exam_id, current_user)
-    requested_status = str(body.get("status") or "Reviewed").strip().upper()
-    if requested_status != "DISMISSED":
-        raise HTTPException(status_code=400, detail="Only DISMISSED review status is supported")
-    reason = str(body.get("reason") or body.get("note") or body.get("review_note") or "False positive").strip()
-    if not reason:
-        raise HTTPException(status_code=400, detail="Dismissal reason is required")
+    requested_status = str(body.get("status") or "").strip().upper()
+    if requested_status not in {"ACCEPTED", "REJECTED"}:
+        raise HTTPException(status_code=400, detail="status must be ACCEPTED or REJECTED")
+    reason = str(body.get("reason") or body.get("note") or body.get("review_note") or "").strip()
+    if requested_status == "REJECTED" and not reason:
+        raise HTTPException(status_code=400, detail="A rejection reason is required")
     user_id = _user_id(current_user)
-    updated, assessment, result = await dismiss_violation(violation_id, user_id, reason)
-    if result == "ALREADY_DISMISSED":
-        raise HTTPException(status_code=409, detail="Violation has already been dismissed")
-    if result == "NOT_FOUND" or not updated:
-        raise HTTPException(status_code=404, detail="Violation not found")
-    candidate_id = updated.get("candidate_id") or updated.get("candidateid")
-    assessment_id = updated.get("assessment_id") or updated.get("assessmentid")
-    await log_audit(
-        user_id,
-        "DismissViolation",
-        reason,
-        exam_id,
-        assessment_id,
-        f"violation_id={violation_id}",
-        candidate_id,
-        {"violation_id": violation_id, "reason": reason},
+    now = datetime.utcnow()
+    update = {
+        "reviewstatus": requested_status,
+        "review_status": requested_status,
+        "reviewedby": user_id,
+        "reviewed_by": user_id,
+        "reviewedat": now,
+        "reviewed_at": now,
+        "reviewreason": reason,
+        "review_reason": reason,
+        "excludedfromconfirmedcount": requested_status == "REJECTED",
+        "excluded_from_confirmed_count": requested_status == "REJECTED",
+        "status": "DISMISSED" if requested_status == "REJECTED" else "ACTIVE",
+    }
+    await db.violations.update_one({"_id": violation["_id"]}, {"$set": update})
+    assessment_id = violation.get("assessment_id") or violation.get("assessmentid")
+    active_count = await db.violations.count_documents({
+        "$and": [
+            _assessment_query(assessment_id),
+            {"status": {"$ne": "DISMISSED"}},
+            {"review_status": {"$ne": "REJECTED"}},
+        ]
+    })
+    await db.assessments.update_one(
+        _assessment_query(assessment_id),
+        {"$set": {"violationcount": active_count, "violation_count": active_count, "updatedat": now, "updated_at": now}},
     )
+    updated = await db.violations.find_one({"_id": violation["_id"]})
+    assessment = await _find_assessment(db, assessment_id)
     normalized = _normalize_violation(updated)
-    await emit_violation_event("violation_dismissed", normalized, assessment)
+    await emit_violation_event("violation_reviewed", normalized, assessment)
     return {
-        "message": "Violation dismissed",
+        "message": f"Violation evidence {requested_status.lower()}",
         "violation": normalized,
         "assessment": _serialize(assessment),
-        "violationcount": int((assessment or {}).get("violationcount", (assessment or {}).get("violation_count", 0)) or 0),
-        "violation_count": int((assessment or {}).get("violation_count", (assessment or {}).get("violationcount", 0)) or 0),
+        "violationcount": active_count,
+        "violation_count": active_count,
     }
-
 @router.get("/{exam_id}/{candidate_id}/events")
 async def get_monitoring_events(
     exam_id: str,
     candidate_id: str,
-    current_user=Depends(require_role("Examiner", "Admin", "Candidate")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin", "Candidate", "TemporaryCandidate")),
 ):
     db = get_db()
     assessment = await _ensure_candidate_exam_access(
@@ -613,7 +624,7 @@ async def get_monitoring_events(
 async def get_violations(
     exam_id: str,
     candidate_id: str,
-    current_user=Depends(require_role("Examiner", "Admin", "Candidate")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin", "Candidate", "TemporaryCandidate")),
 ):
     db = get_db()
     await _ensure_candidate_exam_access(

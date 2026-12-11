@@ -30,7 +30,7 @@ from config.database import get_db
 from config.keycloak_client import keycloakadmin
 from utils.id_generator import generate_user_id
 
-VALID_ROLES = {"Admin", "Examiner", "Candidate"}
+VALID_ROLES = {"Admin", "Examiner", "Candidate", "Interviewer", "TemporaryCandidate"}
 
 
 def _serialize_user(user: dict) -> dict:

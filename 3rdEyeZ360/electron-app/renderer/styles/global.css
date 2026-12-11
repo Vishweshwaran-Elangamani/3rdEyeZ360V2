@@ -180,3 +180,31 @@ body,
 /* Active examination mode fills the complete display and hides app chrome. */
 :root[data-exam-mode="true"] .app-titlebar { display: none !important; }
 :root[data-exam-mode="true"] .app-viewport { top: 0 !important; }
+
+/* INTERVIEW ROLE SCROLL FIX - app viewport was globally locked with overflow:hidden */
+html, body {
+  min-height: 100%;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/*
+ * The app is rendered inside .app-viewport. Making only the dashboard
+ * component taller cannot scroll while this parent has overflow:hidden.
+ * Keep the viewport fixed below the Electron title bar, but allow it to scroll.
+ */
+.app-viewport {
+  min-height: 0 !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+.app-viewport > * {
+  min-height: 100%;
+}

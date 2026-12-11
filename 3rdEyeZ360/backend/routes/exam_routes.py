@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
 # All Rights Reserved Worldwide.
 #
 # File      : exam_routes.py
@@ -584,7 +584,7 @@ async def _ensure_exam_access(
     )
 
     if (
-        current_user.get("role") == "Examiner"
+        current_user.get("role") in {"Examiner", "Interviewer"}
         and str(examiner_id)
         != str(current_user_id)
     ):
@@ -600,7 +600,7 @@ async def _ensure_exam_access(
 async def create_exam(
     body: dict,
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     db = get_db()
@@ -622,7 +622,7 @@ async def create_exam(
         project = await db.projects.find_one({"$and": [{"$or": [{"project_id": project_id}, {"projectid": project_id}]}, {"is_active": True}, {"is_deleted": {"$ne": True}}]})
         if not project:
             raise HTTPException(status_code=404, detail="Selected project was not found")
-        if current_user.get("role") == "Examiner":
+        if current_user.get("role") in {"Examiner", "Interviewer"}:
             examiner_mapping = await db.project_user_mappings.find_one({"project_id": project_id, "user_id": str(examiner_id), "role": "Examiner", "is_active": True})
             if not examiner_mapping:
                 raise HTTPException(status_code=403, detail="You are not mapped to the selected project")
@@ -802,7 +802,7 @@ async def create_exam(
 @router.get("")
 async def get_my_exams(
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     db = get_db()
@@ -847,7 +847,7 @@ async def get_my_exams(
 @router.get("/candidate/upcoming")
 async def get_candidate_upcoming(
     current_user=Depends(
-        require_role("Candidate")
+        require_role("Candidate", "TemporaryCandidate")
     ),
 ):
     db = get_db()
@@ -937,11 +937,7 @@ async def get_candidate_upcoming(
 async def get_exam(
     exam_id: str,
     current_user=Depends(
-        require_role(
-            "Examiner",
-            "Admin",
-            "Candidate",
-        )
+        require_role("Candidate", "TemporaryCandidate", "Examiner", "Interviewer", "Admin")
     ),
 ):
     db = get_db()
@@ -967,7 +963,7 @@ async def get_exam(
     )
 
     if (
-        current_user.get("role") == "Examiner"
+        current_user.get("role") in {"Examiner", "Interviewer"}
         and str(examiner_id)
         != str(current_user_id)
     ):
@@ -976,7 +972,7 @@ async def get_exam(
             detail="Access denied",
         )
 
-    if current_user.get("role") == "Candidate":
+    if current_user.get("role") in {"Candidate", "TemporaryCandidate"}:
         assignment = (
             await db.assessments.find_one(
                 _get_assessment_query(
@@ -996,7 +992,7 @@ async def get_exam(
 
 
 @router.patch("/{exam_id}/extend-time")
-async def extend_exam_time(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Admin"))):
+async def extend_exam_time(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     exam = await _ensure_exam_access(db, exam_id, current_user)
     actor_id = current_user.get("user_id") or current_user.get("userid")
@@ -1033,7 +1029,7 @@ async def extend_exam_time(exam_id: str, body: dict, current_user=Depends(requir
     return {"message": f"Added {added} minute(s)", "exam": payload, **payload}
 
 @router.patch("/{exam_id}/reduce-time")
-async def reduce_exam_time(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Admin"))):
+async def reduce_exam_time(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     exam = await _ensure_exam_access(db, exam_id, current_user)
     actor_id = current_user.get("user_id") or current_user.get("userid")
@@ -1075,7 +1071,7 @@ async def reduce_exam_time(exam_id: str, body: dict, current_user=Depends(requir
 
 
 @router.patch("/{exam_id}/stop-mode")
-async def update_stop_mode(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Admin"))):
+async def update_stop_mode(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     exam = await _ensure_exam_access(db, exam_id, current_user)
     current_user_id = current_user.get("user_id") or current_user.get("userid")
@@ -1119,7 +1115,7 @@ async def update_stop_mode(exam_id: str, body: dict, current_user=Depends(requir
 async def update_violation_threshold(
     exam_id: str,
     body: dict,
-    current_user=Depends(require_role("Examiner", "Admin")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin")),
 ):
     db = get_db()
     exam = await _ensure_exam_access(db, exam_id, current_user)
@@ -1211,7 +1207,7 @@ async def update_violation_threshold(
 @router.patch("/{exam_id}/start")
 async def start_exam(
     exam_id: str,
-    current_user=Depends(require_role("Examiner", "Admin")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin")),
 ):
     db = get_db()
     current_user_id = current_user.get("user_id") or current_user.get("userid")
@@ -1322,7 +1318,7 @@ async def _end_exam_run(db, exam: dict, exam_id: str, actor_id: str, automatic: 
 
 
 @router.patch("/{exam_id}/end")
-async def end_exam(exam_id: str, current_user=Depends(require_role("Examiner", "Admin"))):
+async def end_exam(exam_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     current_user_id = current_user.get("user_id") or current_user.get("userid")
     exam = await _ensure_exam_access(db, exam_id, current_user)
@@ -1338,7 +1334,7 @@ async def end_exam(exam_id: str, current_user=Depends(require_role("Examiner", "
 @router.patch("/{exam_id}/auto-end")
 async def auto_end_exam(
     exam_id: str,
-    current_user=Depends(require_role("Candidate")),
+    current_user=Depends(require_role("Candidate", "TemporaryCandidate")),
 ):
     """End the current run at timer expiry without permanently stopping the exam."""
     db = get_db()
@@ -1366,7 +1362,7 @@ async def auto_end_exam(
     )
 
 @router.patch("/{exam_id}/stop")
-async def stop_exam(exam_id: str, current_user=Depends(require_role("Examiner", "Admin"))):
+async def stop_exam(exam_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     current_user_id = current_user.get("user_id") or current_user.get("userid")
     exam = await _ensure_exam_access(db, exam_id, current_user)
@@ -1424,7 +1420,7 @@ def _shared_report_snapshot(exam: dict, assessment: dict, candidate: dict, viola
     }
 
 @router.post("/{exam_id}/assessments/{assessment_id}/share-report")
-async def share_individual_assessment_report(exam_id: str, assessment_id: str, current_user=Depends(require_role("Examiner", "Admin"))):
+async def share_individual_assessment_report(exam_id: str, assessment_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     exam = await _ensure_exam_access(db, exam_id, current_user)
     assessment = await db.assessments.find_one({"$and": [
@@ -1500,7 +1496,7 @@ async def share_individual_assessment_report(exam_id: str, assessment_id: str, c
     return {"message": "Report shared securely with the candidate", "share_id": share_id, "shared_at": now, "already_shared": False, "email_sent": email_sent}
 
 @router.get("/candidate/shared-reports")
-async def get_candidate_shared_reports(current_user=Depends(require_role("Candidate"))):
+async def get_candidate_shared_reports(current_user=Depends(require_role("Candidate", "TemporaryCandidate"))):
     db = get_db()
     candidate_id = current_user.get("user_id") or current_user.get("userid")
     rows = await db.shared_assessment_reports.find({"$or": [{"candidate_id": candidate_id}, {"candidateid": candidate_id}], "status": "SHARED"}).sort("shared_at", -1).to_list(None)
@@ -1516,7 +1512,7 @@ async def get_candidate_shared_reports(current_user=Depends(require_role("Candid
     } for row in rows]
 
 @router.get("/candidate/shared-reports/{share_id}")
-async def get_candidate_shared_report(share_id: str, current_user=Depends(require_role("Candidate"))):
+async def get_candidate_shared_report(share_id: str, current_user=Depends(require_role("Candidate", "TemporaryCandidate"))):
     db = get_db()
     candidate_id = current_user.get("user_id") or current_user.get("userid")
     row = await db.shared_assessment_reports.find_one({"$and": [
@@ -1534,7 +1530,7 @@ async def get_candidate_shared_report(share_id: str, current_user=Depends(requir
 @router.get("/{exam_id}/cumulative-report")
 async def get_exam_cumulative_report(
     exam_id: str,
-    current_user=Depends(require_role("Examiner", "Admin")),
+    current_user=Depends(require_role("Examiner", "Interviewer", "Admin")),
 ):
     """Return an authorized cumulative assessment report for every assigned candidate."""
     db = get_db()
@@ -1686,7 +1682,7 @@ async def get_exam_cumulative_report(
     }
 
 @router.get("/{exam_id}/attendance")
-async def get_exam_attendance(exam_id: str, current_user=Depends(require_role("Examiner", "Admin"))):
+async def get_exam_attendance(exam_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
     exam = await _ensure_exam_access(db, exam_id, current_user)
     query = {"$or": [{"exam_id": exam_id}, {"examid": exam_id}]}
@@ -1835,7 +1831,7 @@ async def get_exam_attendance(exam_id: str, current_user=Depends(require_role("E
 async def get_exam_assessments(
     exam_id: str,
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     db = get_db()
@@ -1974,7 +1970,7 @@ async def unassign_candidate(
     exam_id: str,
     candidate_id: str,
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     db = get_db()
@@ -2115,7 +2111,7 @@ async def remove_candidates_bulk(
     exam_id: str,
     body: dict,
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     """Remove multiple candidate assignments using the existing safe removal flow."""
@@ -2201,7 +2197,7 @@ async def assign_candidates_bulk(
     exam_id: str,
     body: dict,
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     """Assign multiple unique candidates in one request, up to the exam limit."""
@@ -2434,7 +2430,7 @@ async def assign_candidate(
     exam_id: str,
     body: dict,
     current_user=Depends(
-        require_role("Examiner", "Admin")
+        require_role("Examiner", "Interviewer", "Admin")
     ),
 ):
     db = get_db()

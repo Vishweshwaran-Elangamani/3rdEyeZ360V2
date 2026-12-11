@@ -13,7 +13,36 @@ const pendingIce = new Map();
 let cameraReadyTimer = null;
 
 const log = (...args) => console.log("[Candidate WebRTC]", ...args);
-const logError = (...args) => console.error("[Candidate WebRTC]", ...args);
+const logError = (...args) => console.error("[Candidate WebRTC]", ...args); 
+// Configure outgoing WebRTC video quality without interrupting calls.
+async function configureVideoSenderQuality(sender) {
+  if (!sender || sender.track?.kind !== "video") return;
+ 
+  try {
+    const parameters = sender.getParameters();
+    const encodings = parameters.encodings?.length
+      ? parameters.encodings
+      : [{}];
+ 
+    parameters.encodings = encodings.map((encoding) => ({
+      ...encoding,
+      maxBitrate: 2500000,
+      maxFramerate: 30,
+    }));
+ 
+    parameters.degradationPreference = "maintain-resolution";
+ 
+    await sender.setParameters(parameters);
+ 
+    log("video sender quality configured", {
+      maxBitrate: 2500000,
+      maxFramerate: 30,
+      degradationPreference: parameters.degradationPreference,
+    });
+  } catch (error) {
+    logError("Could not apply preferred video sender quality", error);
+  }
+}
 
 const examinerKey = (payload = {}) =>
   String(payload.examinerid ?? payload.examiner_id ?? "examiner");
@@ -241,15 +270,21 @@ async function handleStreamRequest(payload = {}) {
     peers.set(key, peer);
 
     for (const track of stream.getTracks()) {
-      log("adding local track to peer", {
-        key,
-        kind: track.kind,
-        enabled: track.enabled,
-        muted: track.muted,
-        readyState: track.readyState,
-      });
-      peer.addTrack(track, stream);
+    log("adding local track to peer", {
+      key,
+      kind: track.kind,
+      enabled: track.enabled,
+      muted: track.muted,
+      readyState: track.readyState,
+      settings: track.getSettings?.(),
+    });
+ 
+    const sender = peer.addTrack(track, stream);
+ 
+    if (track.kind === "video") {
+      await configureVideoSenderQuality(sender);
     }
+  }
 
     peer.onicecandidate = (event) => {
       if (peers.get(key) !== peer) return;
@@ -464,9 +499,17 @@ export async function startCandidateWebRTC(options = {}) {
 
   try {
     mediaStream = await ensureCameraStream();
+    // WEBRTC_SOCKET_RACE_GUARD_V2
+    if (!socket || socket !== nextSocket || !identity) {
+      log("start/rebind cancelled after camera acquisition", {
+        hasSocket: Boolean(socket),
+        identity,
+      });
+      return mediaStream;
+    }
     log("started/rebound", {
-      socketId: socket.id,
-      connected: socket.connected,
+      socketId: socket?.id || null,
+      connected: Boolean(socket?.connected),
       identity,
       camera: cameraSnapshot(),
     });

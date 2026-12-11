@@ -71,9 +71,9 @@ async def connect(sid, environ, auth):
         user_id = user.get("userid") or user.get("user_id")
         if user_id:
             await sio.enter_room(sid, f"user_{user_id}")
-            if user.get("role") == "Candidate":
+            if user.get("role") in ("Candidate", "TemporaryCandidate"):
                 await sio.enter_room(sid, f"candidate_{user_id}")
-            elif user.get("role") == "Examiner":
+            elif user.get("role") in ("Examiner", "Interviewer"):
                 await sio.enter_room(sid, f"examiner_{user_id}")
             elif user.get("role") == "Admin":
                 await sio.enter_room(sid, "admins")
@@ -102,7 +102,7 @@ async def joinexam(sid, data):
     db = get_db()
     await sio.enter_room(sid, f"exam_{examid}_all")
 
-    if user.get("role") in ("Examiner", "Admin"):
+    if user.get("role") in ("Examiner", "Interviewer", "Admin"):
         exam = await db.exams.find_one({"examid": examid})
         if user.get("role") == "Examiner" and (not exam or exam.get("examinerid") != user.get("userid")):
             return
@@ -111,7 +111,7 @@ async def joinexam(sid, data):
         print(f"[Socket] Examiner joined exam_{examid}")
         return
 
-    if user.get("role") == "Candidate":
+    if user.get("role") in ("Candidate", "TemporaryCandidate"):
         assessment = await db.assessments.find_one({
             "examid": examid,
             "candidateid": user.get("userid"),
@@ -135,7 +135,7 @@ async def joinexam(sid, data):
 @sio.event
 async def startexam(sid, data):
     user = connected_users.get(sid)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     examid = (data or {}).get("examid", "")
@@ -175,7 +175,7 @@ async def startexam(sid, data):
 @sio.event
 async def examinercontrol(sid, data):
     user = connected_users.get(sid)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     examid = (data or {}).get("examid", "")
@@ -216,7 +216,7 @@ async def examinercontrol(sid, data):
 @sio.event
 async def broadcastmessage(sid, data):
     user = connected_users.get(sid)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     examid = (data or {}).get("examid", "")
@@ -247,7 +247,7 @@ async def broadcastmessage(sid, data):
 @sio.event
 async def reentrydecision(sid, data):
     user = connected_users.get(sid)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     examid = (data or {}).get("examid", "")
@@ -485,11 +485,11 @@ async def _authorize_webrtc(sid, data):
     userid = user.get("userid") or user.get("user_id")
     examinerid = exam.get("examinerid") or exam.get("examiner_id")
 
-    if role == "Candidate" and str(userid) != str(candidateid):
+    if role in ("Candidate", "TemporaryCandidate") and str(userid) != str(candidateid):
         return None, None, None
-    if role == "Examiner" and str(userid) != str(examinerid):
+    if role in ("Examiner", "Interviewer") and str(userid) != str(examinerid):
         return None, None, None
-    if role not in ("Candidate", "Examiner", "Admin"):
+    if role not in ("Candidate", "TemporaryCandidate", "Examiner", "Interviewer", "Admin"):
         return None, None, None
 
     return user, examid, candidateid
@@ -502,7 +502,7 @@ async def webrtc_camera_ready(sid, data):
         data,
     )
 
-    if not user or user.get("role") != "Candidate":
+    if not user or user.get("role") not in ("Candidate", "TemporaryCandidate"):
         return
 
     await sio.enter_room(
@@ -546,7 +546,7 @@ async def webrtc_camera_ready(sid, data):
 @sio.on("webrtc_request_stream")
 async def webrtc_request_stream(sid, data):
     user, examid, candidateid = await _authorize_webrtc(sid, data)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     await sio.enter_room(sid, f"exam_{examid}_examiners")
@@ -566,7 +566,7 @@ async def webrtc_request_stream(sid, data):
 @sio.on("webrtc_offer")
 async def webrtc_offer(sid, data):
     user, examid, candidateid = await _authorize_webrtc(sid, data)
-    if not user or user.get("role") != "Candidate":
+    if not user or user.get("role") not in ("Candidate", "TemporaryCandidate"):
         return
 
     payload = dict(data or {})
@@ -581,7 +581,7 @@ async def webrtc_offer(sid, data):
 @sio.on("webrtc_answer")
 async def webrtc_answer(sid, data):
     user, examid, candidateid = await _authorize_webrtc(sid, data)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     payload = dict(data or {})
@@ -607,13 +607,13 @@ async def webrtc_ice_candidate(sid, data):
     payload.update({"examid": examid, "candidateid": candidateid})
     target = payload.get("target")
 
-    if user.get("role") == "Candidate" and target == "examiner":
+    if user.get("role") in ("Candidate", "TemporaryCandidate") and target == "examiner":
         await sio.emit(
             "webrtc_ice_candidate",
             payload,
             room=f"exam_{examid}_examiners",
         )
-    elif user.get("role") in ("Examiner", "Admin") and target == "candidate":
+    elif user.get("role") in ("Examiner", "Interviewer", "Admin") and target == "candidate":
         payload["examinerid"] = user.get("userid") or user.get("user_id")
         await sio.emit(
             "webrtc_ice_candidate",
@@ -625,7 +625,7 @@ async def webrtc_ice_candidate(sid, data):
 @sio.on("webrtc_camera_status")
 async def webrtc_camera_status(sid, data):
     user, examid, candidateid = await _authorize_webrtc(sid, data)
-    if not user or user.get("role") != "Candidate":
+    if not user or user.get("role") not in ("Candidate", "TemporaryCandidate"):
         return
 
     payload = dict(data or {})
@@ -644,7 +644,7 @@ async def webrtc_camera_status(sid, data):
 @sio.on("webrtc_stop_stream")
 async def webrtc_stop_stream(sid, data):
     user, examid, candidateid = await _authorize_webrtc(sid, data)
-    if not user or user.get("role") not in ("Examiner", "Admin"):
+    if not user or user.get("role") not in ("Examiner", "Interviewer", "Admin"):
         return
 
     payload = dict(data or {})
@@ -667,3 +667,419 @@ register_chat_socket_handlers(
     get_db=get_db,
     connected_users=connected_users,
 )
+
+ 
+ 
+# ============================================================
+# INTERVIEW SOCKET SUPPORT
+# Isolated from normal examination monitoring.
+# ============================================================
+ 
+async def _authorize_interview_socket(sid, data):
+    user = connected_users.get(sid)
+    if not user:
+        return None, None
+ 
+    assignment_id = (data or {}).get("assignment_id")
+    if not assignment_id:
+        return None, None
+ 
+    db = get_db()
+    assignment = await db.interview_assignments.find_one({
+        "assignment_id": assignment_id
+    })
+ 
+    if not assignment:
+        return None, None
+ 
+    role = user.get("role")
+    user_id = user.get("userid") or user.get("user_id")
+ 
+    if role == "TemporaryCandidate":
+        if str(user_id) != str(assignment.get("candidate_id")):
+            return None, None
+ 
+    elif role == "Interviewer":
+        if str(user_id) != str(assignment.get("interviewer_id")):
+            return None, None
+ 
+    elif role != "Admin":
+        return None, None
+ 
+    return user, assignment
+ 
+ 
+@sio.on("join_interview")
+async def join_interview(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+    if not user:
+        return {"success": False, "error": "Unauthorized"}
+ 
+    assignment_id = assignment["assignment_id"]
+    role = user.get("role")
+ 
+    if role == "TemporaryCandidate":
+        room = f"interview_{assignment_id}_candidate"
+        await sio.enter_room(sid, room)
+ 
+        # RECOVERY: The interviewer may have started before
+        # the candidate joined. Restore the live state on joining.
+        current_status = str(
+            assignment.get("interview_status", "ASSIGNED")
+        ).upper()
+ 
+        if current_status == "STARTED":
+            await sio.emit(
+                "interview_started",
+                {
+                    "assignment_id": assignment_id,
+                    "interview_status": "STARTED",
+                    "timestamp": _utc_iso(),
+                    "recovered": True,
+                },
+                room=sid,
+            )
+ 
+        elif current_status == "PAUSED":
+            await sio.emit(
+                "interview_control_command",
+                {
+                    "assignment_id": assignment_id,
+                    "action": "pause",
+                    "timestamp": _utc_iso(),
+                    "recovered": True,
+                },
+                room=sid,
+            )
+ 
+        elif current_status == "COMPLETED":
+            await sio.emit(
+                "interview_control_command",
+                {
+                    "assignment_id": assignment_id,
+                    "action": "terminate",
+                    "timestamp": _utc_iso(),
+                    "recovered": True,
+                },
+                room=sid,
+            )
+ 
+    elif role in ("Interviewer", "Admin"):
+        await sio.enter_room(
+            sid,
+            f"interview_{assignment_id}_interviewer",
+        )
+ 
+        await sio.emit(
+            "interview_presence",
+            {
+                "assignment_id": assignment_id,
+                "role": role,
+                "online": True,
+                "timestamp": _utc_iso(),
+            },
+            room=f"interview_{assignment_id}_interviewer",
+        )
+ 
+    return {"success": True, "assignment_id": assignment_id}
+ 
+@sio.on("start_interview")
+async def start_interview(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user:
+        print(f"[Interview] START REJECTED: unauthorized socket={sid}, data={data}")
+        return {"success": False, "error": "Interview authorization failed. Please reload and reconnect."}
+ 
+    if user.get("role") not in ("Interviewer", "Admin"):
+        print(f"[Interview] START REJECTED: role={user.get('role')}")
+        return {"success": False, "error": "Only the assigned interviewer can start this interview."}
+ 
+    db = get_db()
+    assignment_id = assignment["assignment_id"]
+ 
+    result = await db.interview_assignments.update_one(
+        {"assignment_id": assignment_id},
+        {"$set": {
+            "interview_status": "STARTED",
+            "started_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+        }},
+    )
+ 
+    payload = {
+        "assignment_id": assignment_id,
+        "interview_status": "STARTED",
+        "timestamp": _utc_iso(),
+    }
+ 
+    candidate_room = f"interview_{assignment_id}_candidate"
+ 
+    await sio.emit(
+        "interview_started",
+        payload,
+        room=candidate_room,
+    )
+ 
+    await sio.emit(
+        "interview_status_updated",
+        payload,
+        room=f"interview_{assignment_id}_interviewer",
+    )
+ 
+    print(
+        f"[Interview] START ACCEPTED: assignment={assignment_id}, "
+        f"interviewer={user.get('user_id')}"
+    )
+ 
+    return {
+        "success": True,
+        "assignment_id": assignment_id,
+        "interview_status": "STARTED",
+        "message": "Interview start event accepted.",
+    }
+ 
+@sio.on("interview_control")
+async def interview_control(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user or user.get("role") not in ("Interviewer", "Admin"):
+        return
+ 
+    action = (data or {}).get("action")
+    if action not in ("pause", "resume", "terminate"):
+        return
+ 
+    assignment_id = assignment["assignment_id"]
+    next_status = {"pause": "PAUSED", "resume": "STARTED", "terminate": "COMPLETED"}[action]
+    status_update = {"interview_status": next_status, "updated_at": datetime.utcnow()}
+    if action == "terminate":
+        status_update["completed_at"] = datetime.utcnow()
+    await get_db().interview_assignments.update_one(
+        {"assignment_id": assignment_id},
+        {"$set": status_update},
+    )
+ 
+    await sio.emit(
+        "interview_control_command",
+        {
+            "assignment_id": assignment_id,
+            "action": action,
+            "timestamp": _utc_iso(),
+        },
+        room=f"interview_{assignment_id}_candidate",
+    )
+ 
+ 
+@sio.on("interview_camera_ready")
+async def interview_camera_ready(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user or user.get("role") != "TemporaryCandidate":
+        return
+ 
+    assignment_id = assignment["assignment_id"]
+ 
+    await sio.enter_room(sid, f"interview_{assignment_id}_candidate")
+ 
+    payload = dict(data or {})
+    payload.update({
+        "assignment_id": assignment_id,
+        "candidate_id": assignment["candidate_id"],
+        "status": "ready" if payload.get("camera") else "closed",
+        "timestamp": _utc_iso(),
+    })
+ 
+    await sio.emit(
+        "interview_camera_ready",
+        payload,
+        room=f"interview_{assignment_id}_interviewer",
+    )
+ 
+ 
+@sio.on("interview_webrtc_request")
+async def interview_webrtc_request(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user or user.get("role") not in ("Interviewer", "Admin"):
+        return
+ 
+    assignment_id = assignment["assignment_id"]
+ 
+    await sio.enter_room(sid, f"interview_{assignment_id}_interviewer")
+ 
+    await sio.emit(
+        "interview_webrtc_request",
+        {"assignment_id": assignment_id},
+        room=f"interview_{assignment_id}_candidate",
+    )
+ 
+ 
+@sio.on("interview_violation")
+async def interview_violation(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+    if not user or user.get("role") != "TemporaryCandidate":
+        return
+
+    assignment_id = assignment["assignment_id"]
+    payload = data or {}
+    violation_type = str(payload.get("type") or "INTERVIEW_EVENT")[:80]
+    message = str(payload.get("message") or "Interview monitoring event")[:500]
+
+    event_time = _utc_iso()
+    event = {
+        "violation_id": f"{assignment_id}-{int(datetime.utcnow().timestamp() * 1000)}",
+        "assignment_id": assignment_id,
+        "candidate_id": assignment.get("candidate_id"),
+        "type": violation_type,
+        "message": message,
+        "timestamp": event_time,
+        "status": "NEW",
+    }
+
+    db = get_db()
+    await db.interview_assignments.update_one(
+        {"assignment_id": assignment_id},
+        {"$push": {"interview_violations": {"$each": [event], "$slice": -300}}},
+    )
+    await sio.emit(
+        "interview_violation_alert",
+        {"assignment_id": assignment_id, "violation": event},
+        room=f"interview_{assignment_id}_interviewer",
+    )
+
+@sio.on("interview_webrtc_offer")
+async def interview_webrtc_offer(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user or user.get("role") != "TemporaryCandidate":
+        return
+ 
+    assignment_id = assignment["assignment_id"]
+    payload = dict(data or {})
+    payload["assignment_id"] = assignment_id
+ 
+    await sio.emit(
+        "interview_webrtc_offer",
+        payload,
+        room=f"interview_{assignment_id}_interviewer",
+    )
+ 
+ 
+@sio.on("interview_webrtc_answer")
+async def interview_webrtc_answer(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user or user.get("role") not in ("Interviewer", "Admin"):
+        return
+ 
+    assignment_id = assignment["assignment_id"]
+    payload = dict(data or {})
+    payload["assignment_id"] = assignment_id
+ 
+    await sio.emit(
+        "interview_webrtc_answer",
+        payload,
+        room=f"interview_{assignment_id}_candidate",
+    )
+ 
+ 
+@sio.on("interview_webrtc_ice")
+async def interview_webrtc_ice(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+ 
+    if not user:
+        return
+ 
+    assignment_id = assignment["assignment_id"]
+    payload = dict(data or {})
+    payload["assignment_id"] = assignment_id
+ 
+    if user.get("role") == "TemporaryCandidate":
+        target = f"interview_{assignment_id}_interviewer"
+    else:
+        target = f"interview_{assignment_id}_candidate"
+ 
+    await sio.emit("interview_webrtc_ice", payload, room=target)
+ 
+
+ 
+ 
+# ============================================================
+
+
+
+
+# NATIVE_INTERVIEW_MEDIA_V1: separate authenticated signaling channel.
+async def _native_participant(sid, data):
+    user, assignment = await _authorize_interview_socket(sid, data)
+    if not user or user.get("role") not in {"TemporaryCandidate", "Interviewer"}:
+        return None, None, None
+    db = get_db()
+    interview = await db.interviews.find_one({"interview_id": assignment["interview_id"]})
+    if not interview or interview.get("interview_mode") != "NATIVE_LIVE":
+        return None, None, None
+    role = "candidate" if user["role"] == "TemporaryCandidate" else "interviewer"
+    return assignment, role, f"native_{assignment['assignment_id']}_{role}"
+
+@sio.on("native_call_join")
+async def native_call_join(sid, data):
+    assignment, role, room = await _native_participant(sid, data)
+    if not assignment: return {"success": False}
+    await sio.enter_room(sid, room)
+    if role == "candidate":
+        restrictions = assignment.get("native_media_restrictions") or {}
+        for media in ("audio", "video"):
+            await sio.emit("native_call_control", {"assignment_id": assignment["assignment_id"], "media": media, "enabled": not restrictions.get(media, False)}, room=sid)
+    return {"success": True}
+
+async def _native_relay(sid, data, event, sender):
+    assignment, role, room = await _native_participant(sid, data)
+    if not assignment or role != sender: return
+    payload = {"assignment_id": assignment["assignment_id"]}
+    if event in {"native_call_offer", "native_call_answer"}:
+        description = (data or {}).get("description")
+        if not isinstance(description, dict) or len(str(description)) > 100000: return
+        payload["description"] = description
+    elif event == "native_call_ice":
+        candidate = (data or {}).get("candidate")
+        if not isinstance(candidate, dict) or len(str(candidate)) > 5000: return
+        payload["candidate"] = candidate
+    elif event == "native_call_state":
+        payload.update({"audio": (data or {}).get("audio") is True, "video": (data or {}).get("video") is True})
+    target = "interviewer" if role == "candidate" else "candidate"
+    await sio.emit(event, payload, room=f"native_{assignment['assignment_id']}_{target}")
+
+@sio.on("native_call_ready")
+async def native_call_ready(sid, data):
+    assignment, role, _ = await _native_participant(sid, data)
+    if assignment and role == "interviewer":
+        await sio.emit("native_call_ready", {"assignment_id": assignment["assignment_id"]}, room=f"native_{assignment['assignment_id']}_candidate")
+
+@sio.on("native_call_offer")
+async def native_call_offer(sid, data):
+    await _native_relay(sid, data, "native_call_offer", "candidate")
+
+@sio.on("native_call_answer")
+async def native_call_answer(sid, data):
+    await _native_relay(sid, data, "native_call_answer", "interviewer")
+
+@sio.on("native_call_ice")
+async def native_call_ice(sid, data):
+    assignment, role, _ = await _native_participant(sid, data)
+    if assignment: await _native_relay(sid, data, "native_call_ice", role)
+
+@sio.on("native_call_state")
+async def native_call_state(sid, data):
+    await _native_relay(sid, data, "native_call_state", "candidate")
+
+@sio.on("native_call_control")
+async def native_call_control(sid, data):
+    assignment, role, _ = await _native_participant(sid, data)
+    if not assignment or role != "interviewer": return
+    media = (data or {}).get("media")
+    enabled = (data or {}).get("enabled")
+    if media not in {"video", "audio"} or not isinstance(enabled, bool): return
+    db = get_db()
+    await db.interview_assignments.update_one({"_id": assignment["_id"]}, {"$set": {f"native_media_restrictions.{media}": not enabled}})
+    await sio.emit("native_call_control", {"assignment_id": assignment["assignment_id"], "media": media, "enabled": enabled}, room=f"native_{assignment['assignment_id']}_candidate")

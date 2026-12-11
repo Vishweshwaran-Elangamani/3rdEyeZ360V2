@@ -1,4 +1,5 @@
-﻿import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import NativeInterviewCall from "../../components/interview/NativeInterviewCall";
 import FloatingCameraPreview from "../../components/candidate/FloatingCameraPreview";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
@@ -771,8 +772,14 @@ export default function ActiveExam({
   const browserOpenedRef = useRef(false);
   const lastNavigatedUrlRef = useRef(null);
   const returningRef = useRef(false);
-  const sessionIdRef = useRef(null);
-  const entryGrantedRef = useRef(false);
+  const initialSessionId = assessment?.activesessionid || assessment?.active_session_id || null;
+  const initialAssessmentStatus = String(
+    assessment?.assessmentstatus || assessment?.assessment_status || assessment?.status || ""
+  ).trim().toUpperCase();
+  const sessionIdRef = useRef(initialSessionId);
+  const entryGrantedRef = useRef(
+    Boolean(initialSessionId) && ["ACTIVE", "PAUSED"].includes(initialAssessmentStatus)
+  );
   const intentionalExitRef = useRef(false);
   const entryRequestRef = useRef(null);
   const heartbeatFailureRef = useRef(false);
@@ -1068,8 +1075,16 @@ try {
     lastNavigatedUrlRef.current = null;
   }, []);
 
+  const isTemporaryInterview = String(assessmentId || "")
+  .startsWith("INTASM-IASN-");
+
+// INTERVIEW_THRESHOLD_GUARD_V3
   const exitForViolationThreshold = useCallback(
     async (payload = {}) => {
+    if (isTemporaryInterview) {
+      console.info("[INTERVIEW] Threshold reached. Interview continues.");
+      return;
+    }
       if (thresholdExitRef.current || completedRef.current) return;
 
       thresholdExitRef.current = true;
@@ -1145,6 +1160,7 @@ try {
     });
   }, [exitForViolationThreshold, progressiveWarning, violationCount, violationLimit]);
   const scheduleDisqualificationExit = useCallback((payload) => {
+    if (isTemporaryInterview) return;
     if (removalRedirectTimerRef.current) {
       window.clearTimeout(removalRedirectTimerRef.current);
     }
@@ -1235,7 +1251,7 @@ try {
         );
       });
 
-      if (thresholdPayload) {
+      if (thresholdPayload && !isTemporaryInterview) {
         const removalCount = Number(thresholdPayload?.violation_count || thresholdPayload?.violationcount || 0);
         const removalLimit = Number(thresholdPayload?.allowed_limit || thresholdPayload?.allowedlimit || 0);
         setProgressiveWarning({
@@ -1272,6 +1288,7 @@ try {
     setProgressiveWarning(null);
   }, [warningSecondsLeft]);
   const presentViolationRemoval = useCallback((payload = {}) => {
+    if (isTemporaryInterview) return;
     if (removalNoticeRef.current || thresholdExitRef.current || completedRef.current) return;
     removalNoticeRef.current = true;
     const count = Number(pick(payload?.violationcount, payload?.violation_count, payload?.assessment?.violationcount, payload?.assessment?.violation_count, violationCount, 0) || 0);
@@ -1306,6 +1323,8 @@ try {
     }
   }, [assessmentId, accessToken]);
 
+  const nativeLive = String(normalizedExam?.interview_mode || liveExam?.interview_mode || exam?.interview_mode || "").toUpperCase() === "NATIVE_LIVE";
+  const nativeAssignmentId = String(assessmentId || "").replace(/^INTASM-/, "");
   const allowedSites = useMemo(
     () =>
       normalizeSites(
@@ -1525,7 +1544,12 @@ clearWaitingSession();
 
   const showBrowserForActiveState = useCallback(async () => {
     if (!window.electronAPI || completedRef.current || violationsOpen || identityBlocked || progressiveWarning?.level === "REMOVAL") return false;
-    const shown = await safeElectron(() => window.electronAPI.showBrowser(), "Failed to show secured browser.", { silent: true });
+    // BROWSER_ATTACH_RETRY_V2
+    let shown = await safeElectron(() => window.electronAPI.showBrowser(), "Failed to show secured browser.", { silent: true });
+    if (!shown) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+      shown = await safeElectron(() => window.electronAPI.showBrowser(), "Failed to show secured browser.", { silent: true });
+    }
     if (!shown) return false;
     const resized = await safeElectron(() => resizeBrowserToArea(), "Failed to resize BrowserView", { silent: false });
     if (!resized) return false;
@@ -1590,7 +1614,7 @@ clearWaitingSession();
 
     const ensureBrowserOpen = async () => {
       if (!window.electronAPI || completedRef.current || browserOpenedRef.current) return;
-      if (!allowedSites.length) return;
+      if (nativeLive || !allowedSites.length) return;
 
       if (!isExamRunning) {
         setStatusMsg("Precheck complete. Waiting for the examiner to start the exam.");
@@ -1648,6 +1672,7 @@ clearWaitingSession();
     return () => { cancelled = true; };
   }, [
     allowedSites,
+    nativeLive,
     isExamRunning,
     isPaused,
     identityBlocked,
@@ -1774,7 +1799,10 @@ clearWaitingSession();
   useEffect(() => {
     if (!entryGrantedRef.current || !sessionIdRef.current || !assessmentId || !accessToken) return;
     let cancelled = false;
+    // INTERVIEW_STALE_HEARTBEAT_GUARD_V1
+    let sessionInvalidated = false;
     const sendHeartbeat = async () => {
+      if (sessionInvalidated) return;
       if (cancelled || !entryGrantedRef.current || !sessionIdRef.current) return;
       try {
         await axios.post(
@@ -1785,6 +1813,16 @@ clearWaitingSession();
       } catch (error) {
         if (cancelled) return;
         const statusCode = error?.response?.status;
+        if (statusCode === 409 && String(assessmentId).startsWith("INTASM-IASN-")) {
+          sessionInvalidated = true;
+          heartbeatFailureRef.current = true;
+          entryGrantedRef.current = false;
+          sessionIdRef.current = null;
+          setStatusMsg("Your interview session has disconnected. Please complete PreCheck and wait for the interviewer to allow re-entry.");
+          await cleanupExamShell();
+          await onReturnToDashboard?.();
+          return;
+        }
         if (statusCode === 409 && !heartbeatFailureRef.current) {
           // A locked assessment returns 409 to heartbeat. Do not immediately
           // clean up and navigate because that closes the native removal alert
@@ -1970,7 +2008,7 @@ setPauseLocked(false);
       }
       if (assessmentStatusValue === "ACTIVE") {
         setPauseLocked(false);
-        await showBrowserForActiveState();
+        if (!nativeLive) await showBrowserForActiveState();
       }
     } catch (error) {
       console.log("ActiveExam status check failed", error);
@@ -2111,6 +2149,9 @@ setPauseLocked(false);
   useEffect(() => {
     return () => {
       if (completedRef.current || intentionalExitRef.current || !entryGrantedRef.current || !assessmentId || !accessToken) return;
+      // A temporary React unmount is not proof of a candidate exit.
+      // Explicit Logout and Return-to-Dashboard still call reportInterruption.
+      if (String(assessmentId).startsWith("INTASM-IASN-")) return;
       const sessionId = sessionIdRef.current;
       fetch(`${API}/api/assessments/${assessmentId}/interrupt`, {
         method: "POST",
@@ -2341,6 +2382,7 @@ setPauseLocked(false);
             transition: "background 0.5s ease, border-color 0.5s ease",
           }}
         >
+          {nativeLive && <NativeInterviewCall assignmentId={nativeAssignmentId} role="candidate" paused={isPaused} />}
           {/* Identity mismatch overlay. The native browser remains hidden until identity is restored. */}
           {identityBlocked ? (
             <div role="alert" aria-live="assertive" style={{ position: "absolute", inset: 0, background: t.overlay, backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 110, textAlign: "center", padding: 28, animation: "fadeIn 0.3s ease" }}>
@@ -2464,7 +2506,7 @@ setPauseLocked(false);
           ) : null}
 
           {/* No allowed websites empty state */}
-          {!allowedSites.length ? (
+          {!nativeLive && !allowedSites.length ? (
             <div
               style={{
                 position: "absolute",

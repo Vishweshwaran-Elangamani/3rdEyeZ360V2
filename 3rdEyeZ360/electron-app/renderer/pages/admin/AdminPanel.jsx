@@ -15,6 +15,8 @@ const TABS = [
   "Dashboard",
   "Candidates",
   "Examiners",
+  "Interviewers",
+  "Temporary Candidates",
   "Project Management",
   "Exams",
   "Audit Logs",
@@ -1579,6 +1581,14 @@ export default function AdminPanel() {
       await loadUsers("Examiner");
       return;
     }
+    if (tab === "Interviewers") {
+      await loadUsers("Interviewer");
+      return;
+    }
+    if (tab === "Temporary Candidates") {
+      await loadUsers("TemporaryCandidate");
+      return;
+    }
     if (tab === "Project Management") return;
     if (tab === "Exams") {
       await loadExams();
@@ -1677,6 +1687,16 @@ export default function AdminPanel() {
     [headers],
   );
 
+  const roleForTab = (selectedTab = tab) => {
+    if (selectedTab === "Examiners") return "Examiner";
+    if (selectedTab === "Interviewers") return "Interviewer";
+    if (selectedTab === "Temporary Candidates") return "TemporaryCandidate";
+    return "Candidate";
+  };
+
+  const userLabelForTab = (selectedTab = tab) =>
+    selectedTab === "Temporary Candidates" ? "Temporary Candidate" : roleForTab(selectedTab);
+
   const createUser = async () => {
     setCreating(true);
     setCreateError("");
@@ -1712,26 +1732,32 @@ export default function AdminPanel() {
     try {
       const fullName =
         `${newUser.first_name.trim()} ${newUser.last_name.trim()}`.trim();
-      const res = await axios.post(
-        `${API}/api/users`,
-        {
-          name: fullName,
-          email: newUser.email.trim().toLowerCase(),
-          role: newUser.role,
-        },
-        { headers },
-      );
+      const isTemporaryCandidate = newUser.role === "TemporaryCandidate";
+      const endpoint = isTemporaryCandidate
+        ? `${API}/api/users/temporary-candidates`
+        : `${API}/api/users`;
+      const payload = isTemporaryCandidate
+        ? {
+            name: fullName,
+            email: newUser.email.trim().toLowerCase(),
+          }
+        : {
+            name: fullName,
+            email: newUser.email.trim().toLowerCase(),
+            role: newUser.role,
+          };
+      const res = await axios.post(endpoint, payload, { headers });
 
       setCreateSuccess(res.data?.message || "User created successfully.");
       setNewUser({
         first_name: "",
         last_name: "",
         email: "",
-        role: tab === "Examiners" ? "Examiner" : "Candidate",
+        role: roleForTab(),
       });
 
       await loadStats();
-      await loadUsers(tab === "Examiners" ? "Examiner" : "Candidate");
+      await loadUsers(roleForTab());
 
       setTimeout(() => {
         setShowCreate(false);
@@ -1844,7 +1870,7 @@ export default function AdminPanel() {
       });
 
       await loadStats();
-      await loadUsers(tab === "Examiners" ? "Examiner" : "Candidate");
+      await loadUsers(roleForTab());
 
       setBulkProgress(100);
       setBulkProgressStage("Bulk upload completed");
@@ -2379,7 +2405,7 @@ export default function AdminPanel() {
                 transition: "all 0.2s ease",
               }}
             >
-              {TAB_ICONS[tabName]}
+              {TAB_ICONS[tabName] || TAB_ICONS.Candidates}
               {tabName}
             </button>
           );
@@ -2929,7 +2955,7 @@ export default function AdminPanel() {
           )}
 
           {/* ---------------- Candidates / Examiners (CARDS) ---------------- */}
-          {(tab === "Candidates" || tab === "Examiners") && (
+          {(["Candidates", "Examiners", "Interviewers", "Temporary Candidates"].includes(tab)) && (
             <div>
               <div
                 style={{
@@ -3025,7 +3051,7 @@ export default function AdminPanel() {
                         first_name: "",
                         last_name: "",
                         email: "",
-                        role: tab === "Examiners" ? "Examiner" : "Candidate",
+                        role: roleForTab(),
                       });
                     }}
                     style={{ padding: "10px 18px" }}
@@ -3043,7 +3069,7 @@ export default function AdminPanel() {
                       <line x1="12" y1="5" x2="12" y2="19" />
                       <line x1="5" y1="12" x2="19" y2="12" />
                     </svg>
-                    Create {tab === "Examiners" ? "Examiner" : "Candidate"}
+                    Create {userLabelForTab()}
                   </GradientButton>
                 </div>
               </div>
@@ -3673,7 +3699,7 @@ export default function AdminPanel() {
         </div>
       </div>
 
-      {(tab === "Candidates" || tab === "Examiners") && filtered.length > 0 && (
+      {(["Candidates", "Examiners", "Interviewers", "Temporary Candidates"].includes(tab)) && filtered.length > 0 && (
         <div
           className="admin-fixed-pagination-shell"
           style={{

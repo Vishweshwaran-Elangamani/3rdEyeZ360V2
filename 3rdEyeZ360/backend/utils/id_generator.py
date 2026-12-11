@@ -60,3 +60,10 @@ async def generateexamid() -> str:
 
 async def generateassessmentid() -> str:
     return await generate_assessment_id()
+
+async def generate_custom_id(collection_name: str, field_name: str, prefix: str, width: int = 6) -> str:
+    db = get_db()
+    pipeline = [{"$match": {field_name: {"$regex": f"^{prefix}-[0-9]+$"}}}, {"$project": {"n": {"$toInt": {"$arrayElemAt": [{"$split": [f"${field_name}", "-"]}, 1]}}}}, {"$sort": {"n": -1}}, {"$limit": 1}]
+    rows = await db[collection_name].aggregate(pipeline).to_list(1)
+    number = (rows[0]["n"] if rows else 0) + 1
+    return f"{prefix}-{number:0{width}d}"

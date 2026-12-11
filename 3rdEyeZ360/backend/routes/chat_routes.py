@@ -31,10 +31,23 @@ from services.chat_attachment_service import (
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
+def normalize_interview_chat_role(user: dict) -> dict:
+    normalized_user = dict(user or {})
+    role = normalized_user.get("role")
+
+    if role == "TemporaryCandidate":
+        normalized_user["role"] = "Candidate"
+    elif role == "Interviewer":
+        normalized_user["role"] = "Examiner"
+
+    return normalized_user
+
 chat_user = require_role(
     "Examiner",
+    "Interviewer",
     "Admin",
     "Candidate",
+    "TemporaryCandidate",
 )
 
 
@@ -69,6 +82,8 @@ async def private_chat_history(
     limit: int = Query(default=50, ge=1, le=100),
     current_user: dict = Depends(chat_user),
 ):
+    # INTERVIEW_CHAT_ROLE_NORMALIZED
+    current_user = normalize_interview_chat_role(current_user)
     messages = await get_history(
         db=get_db(),
         user=current_user,

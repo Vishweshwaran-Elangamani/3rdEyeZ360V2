@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Relevantz Technology Services, Inc.
+﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
 # All Rights Reserved Worldwide.
 #
 # File      : user_routes.py
@@ -39,7 +39,12 @@ from controllers.user_controller import (
     send_password_setup_email,
 )
 from middleware.auth import require_role
+from services.temporary_candidate_service import create_temporary_candidate
 
+
+class TemporaryCandidateCreateRequest(BaseModel):
+    name: str
+    email: EmailStr
 router = APIRouter(prefix="/api/users", tags=["Users"])
 
 
@@ -171,9 +176,11 @@ def _validate_bulk_rows(rows: list[dict]) -> list[dict]:
 @router.get("")
 async def list_users(
     role: str | None = None,
-    current_user=Depends(require_role("Admin", "Examiner")),
+    current_user=Depends(require_role("Admin", "Examiner", "Interviewer")),
 ):
     if current_user["role"] == "Examiner" and role != "Candidate":
+        raise HTTPException(status_code=403, detail="Examiners can only list Candidates")
+    if current_user["role"] == "Interviewer" and role != "TemporaryCandidate":
         raise HTTPException(status_code=403, detail="Access denied")
 
     return await get_all_users(role)
@@ -222,7 +229,7 @@ async def create_bulk_users(
 @router.get("/{user_id}")
 async def get_user(
     user_id: str,
-    current_user=Depends(require_role("Admin", "Examiner")),
+    current_user=Depends(require_role("Admin", "Examiner", "Interviewer")),
 ):
     user = await get_user_by_id(user_id)
     if not user:
@@ -264,3 +271,8 @@ async def send_password_email_route(
     current_user=Depends(require_role("Admin")),
 ):
     return await send_password_setup_email(user_id)
+
+@router.post("/temporary-candidates")
+async def create_temporary_candidate_route(req: TemporaryCandidateCreateRequest, current_user=Depends(require_role("Admin"))):
+    return await create_temporary_candidate(req.name, req.email)
+

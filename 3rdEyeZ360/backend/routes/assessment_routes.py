@@ -576,7 +576,7 @@ def _detection_policy(detection_type: str, detail: str, count: int) -> dict:
 
 
 @router.post("/detect")
-async def detect_assessment_activity(body: DetectionBody, current_user=Depends(requirerole("Candidate", "Examiner", "Admin"))):
+async def detect_assessment_activity(body: DetectionBody, current_user=Depends(requirerole("Candidate", "TemporaryCandidate", "Examiner", "Interviewer", "Admin"))):
     db = getdb()
 
     assessment_id = _detection_body_value(body, "assessmentid", "assessment_id")
@@ -643,6 +643,24 @@ async def detect_assessment_activity(body: DetectionBody, current_user=Depends(r
         }
 
     now = datetime.utcnow()
+    # INTERVIEW_DETECTION_STABILITY_V2
+    previous_counter = await db.detection_counters.find_one({
+        "assessmentid": assessment_id, "candidateid": candidate_id,
+        "examid": exam_id,
+        "detectionkey": f"{_safe_key(detection_type)}:{_safe_key(detail)}",
+    }) or {}
+    previous_seen = previous_counter.get("lastseenat") or previous_counter.get("last_seen_at")
+    is_interview_detection = (
+        str(assessment.get("source_type") or "").upper() == "INTERVIEW"
+        or str(assessment_id).startswith("INTASM-IASN-")
+    )
+    if isinstance(previous_seen, datetime) and (now - previous_seen).total_seconds() > 2.5:
+        await db.detection_counters.update_one(
+            {"assessmentid": assessment_id, "candidateid": candidate_id,
+             "examid": exam_id,
+             "detectionkey": f"{_safe_key(detection_type)}:{_safe_key(detail)}"},
+            {"$set": {"count": 0}},
+        )
     detection_key = f"{_safe_key(detection_type)}:{_safe_key(detail)}"
     counter_filter = {"assessmentid": assessment_id, "candidateid": candidate_id, "examid": exam_id, "detectionkey": detection_key}
 
@@ -680,6 +698,36 @@ async def detect_assessment_activity(body: DetectionBody, current_user=Depends(r
     counter = await db.detection_counters.find_one(counter_filter)
     count = int((counter or {}).get("count", 1))
     policy = _detection_policy(detection_type, detail, count)
+    if is_interview_detection:
+        key = _safe_key(detail or detection_type)
+        minimum_confidence = {
+            "multiple_faces": 0.78, "multiple_face": 0.78,
+            "phone_detected": 0.68, "mobile_phone": 0.68, "cell_phone": 0.68,
+            "looking_left": 0.76, "looking_right": 0.76, "looking_down": 0.78,
+            "head_looking_left": 0.76, "head_looking_right": 0.76, "head_looking_down": 0.78,
+            "eye_gaze_left": 0.80, "eye_gaze_right": 0.80, "eye_gaze_down": 0.82,
+            "eyes_closed": 0.82, "face_missing": 0.70,
+            "background_speech": 0.80, "candidate_continuity_review": 0.85,
+        }.get(key, 0.70)
+        confirmations = {
+            "multiple_faces": 4, "multiple_face": 4,
+            "phone_detected": 3, "mobile_phone": 3, "cell_phone": 3,
+            "face_missing": 5, "eyes_closed": 4,
+            "looking_left": 4, "looking_right": 4, "looking_down": 5,
+            "head_looking_left": 4, "head_looking_right": 4, "head_looking_down": 5,
+            "eye_gaze_left": 5, "eye_gaze_right": 5, "eye_gaze_down": 5,
+            "background_speech": 3, "candidate_continuity_review": 5,
+        }.get(key, 3)
+        if confidence < minimum_confidence or count < confirmations:
+            policy = {"action": "observe", "severity": "none", "toast": False, "warning": False, "violation": False}
+        else:
+            stable_count = count - confirmations + 1
+            serious_interview = key in {"multiple_faces", "multiple_face", "phone_detected", "mobile_phone", "cell_phone"}
+            violation_now = (stable_count == 3 or stable_count % 12 == 0) if serious_interview else (stable_count == 8 or stable_count % 20 == 0)
+            notify_now = stable_count == 1 or violation_now
+            policy = {"action": "violation" if violation_now else "warning",
+                      "severity": "high" if serious_interview else "medium",
+                      "toast": notify_now, "warning": notify_now, "violation": violation_now}
 
     event_doc = {
         "eventid": f"DET-{uuid.uuid4().hex.upper()}",
@@ -881,61 +929,95 @@ async def detect_assessment_activity(body: DetectionBody, current_user=Depends(r
         default=10,
     )
     threshold_reached = False
-
-    # The threshold belongs to the selected exam. Only a newly persisted
-    # violation can trigger the automatic lock. Warnings never count toward it.
+    interview_threshold_event = False
+    is_interview_assessment = (
+        str(updated.get("source_type") or "").upper() == "INTERVIEW"
+        or str(assessment_id).startswith("INTASM-IASN-")
+        or str(updated.get("source_assignment_id") or "").startswith("IASN-")
+    )
+    # INTERVIEW_THRESHOLD_REVIEW_V1
+    # Exams retain automatic LOCKED behavior. Interviews remain ACTIVE until
+    # the assigned Interviewer explicitly decides to continue or terminate.
     if policy["violation"] and violation_count >= violation_threshold:
         current_status = _normalize_status(
             updated.get("status") or updated.get("assessmentstatus")
         )
-        already_threshold_locked = _bool_value(
-            updated,
-            "thresholdreached",
-            "threshold_reached",
-            default=False,
-        )
-
         if current_status not in {"COMPLETED", "TERMINATED"}:
-            threshold_update = {
-                "status": "LOCKED",
-                "assessmentstatus": "LOCKED",
-                "assessment_status": "LOCKED",
-                "thresholdreached": True,
-                "threshold_reached": True,
-                "thresholdreachedat": now,
-                "threshold_reached_at": now,
-                "thresholdviolationcount": violation_count,
-                "threshold_violation_count": violation_count,
-                "violationthreshold": violation_threshold,
-                "violation_threshold": violation_threshold,
-                "requiresreentryapproval": True,
-                "requires_reentry_approval": True,
-                "reentryapprovalconsumed": False,
-                "reentry_approval_consumed": False,
-                "activesessionid": None,
-                "active_session_id": None,
-                "lastheartbeatat": None,
-                "last_heartbeat_at": None,
-                "interruptedat": now,
-                "interrupted_at": now,
-                "interruptionreason": "Violation threshold reached",
-                "interruption_reason": "Violation threshold reached",
-                "interruptionsource": "VIOLATION_THRESHOLD",
-                "interruption_source": "VIOLATION_THRESHOLD",
-                "exittime": now,
-                "exit_time": now,
-                "attendance_left_at": now,
-                "attendanceleftat": now,
-                "updatedat": now,
-                "updated_at": now,
-            }
-            await db.assessments.update_one(
-                _assessment_query(assessment_id),
-                {"$set": threshold_update},
-            )
-            updated = await _get_assessment_doc(db, assessment_id)
-            threshold_reached = not already_threshold_locked
-
+            if is_interview_assessment:
+                already_pending = _bool_value(
+                    updated,
+                    "interviewthresholdreviewpending",
+                    "interview_threshold_review_pending",
+                    default=False,
+                )
+                interview_update = {
+                    "status": "ACTIVE",
+                    "assessmentstatus": "ACTIVE",
+                    "assessment_status": "ACTIVE",
+                    "interviewthresholdreached": True,
+                    "interview_threshold_reached": True,
+                    "interviewthresholdreviewpending": True,
+                    "interview_threshold_review_pending": True,
+                    "interviewerdecision": "PENDING",
+                    "interviewer_decision": "PENDING",
+                    "thresholdreachedat": now,
+                    "threshold_reached_at": now,
+                    "thresholdviolationcount": violation_count,
+                    "threshold_violation_count": violation_count,
+                    "violationthreshold": violation_threshold,
+                    "violation_threshold": violation_threshold,
+                    "requiresreentryapproval": False,
+                    "requires_reentry_approval": False,
+                    "updatedat": now,
+                    "updated_at": now,
+                }
+                await db.assessments.update_one(
+                    _assessment_query(assessment_id), {"$set": interview_update}
+                )
+                updated = await _get_assessment_doc(db, assessment_id)
+                interview_threshold_event = not already_pending
+            else:
+                already_threshold_locked = _bool_value(
+                    updated, "thresholdreached", "threshold_reached", default=False
+                )
+                threshold_update = {
+                    "status": "LOCKED",
+                    "assessmentstatus": "LOCKED",
+                    "assessment_status": "LOCKED",
+                    "thresholdreached": True,
+                    "threshold_reached": True,
+                    "thresholdreachedat": now,
+                    "threshold_reached_at": now,
+                    "thresholdviolationcount": violation_count,
+                    "threshold_violation_count": violation_count,
+                    "violationthreshold": violation_threshold,
+                    "violation_threshold": violation_threshold,
+                    "requiresreentryapproval": True,
+                    "requires_reentry_approval": True,
+                    "reentryapprovalconsumed": False,
+                    "reentry_approval_consumed": False,
+                    "activesessionid": None,
+                    "active_session_id": None,
+                    "lastheartbeatat": None,
+                    "last_heartbeat_at": None,
+                    "interruptedat": now,
+                    "interrupted_at": now,
+                    "interruptionreason": "Violation threshold reached",
+                    "interruption_reason": "Violation threshold reached",
+                    "interruptionsource": "VIOLATION_THRESHOLD",
+                    "interruption_source": "VIOLATION_THRESHOLD",
+                    "exittime": now,
+                    "exit_time": now,
+                    "attendance_left_at": now,
+                    "attendanceleftat": now,
+                    "updatedat": now,
+                    "updated_at": now,
+                }
+                await db.assessments.update_one(
+                    _assessment_query(assessment_id), {"$set": threshold_update}
+                )
+                updated = await _get_assessment_doc(db, assessment_id)
+                threshold_reached = not already_threshold_locked
     payload = _merge_exam_into_assessment(updated, exam)
     payload["warningcount"] = warning_count
     payload["warning_count"] = warning_count
@@ -952,6 +1034,10 @@ async def detect_assessment_activity(body: DetectionBody, current_user=Depends(r
         default=False,
     )
     payload["threshold_reached"] = payload["thresholdreached"]
+    payload["interviewthresholdreached"] = _bool_value(updated, "interviewthresholdreached", "interview_threshold_reached", default=False)
+    payload["interview_threshold_reached"] = payload["interviewthresholdreached"]
+    payload["interviewthresholdreviewpending"] = _bool_value(updated, "interviewthresholdreviewpending", "interview_threshold_review_pending", default=False)
+    payload["interview_threshold_review_pending"] = payload["interviewthresholdreviewpending"]
 
     socket_payload = {
         "assessmentid": assessment_id,
@@ -1004,6 +1090,16 @@ async def detect_assessment_activity(body: DetectionBody, current_user=Depends(r
         await emit_assessment_event("warning_created", socket_payload)
     if policy["violation"]:
         await emit_assessment_event("violation_created", socket_payload)
+    if interview_threshold_event:
+        await emit_assessment_event("interview_threshold_reached", {
+            **socket_payload,
+            "action": "INTERVIEW_THRESHOLD_REVIEW",
+            "status": "ACTIVE",
+            "interview_threshold_reached": True,
+            "interview_threshold_review_pending": True,
+            "reason": "Violation threshold reached; interviewer review required",
+        })
+        await emit_assessment_event("assessment_updated", payload)
     if threshold_reached:
         threshold_payload = {
             **socket_payload,
@@ -1078,7 +1174,7 @@ async def _identity_reference_image_payload(bucket: str, object_name: str) -> di
 async def store_identity_reference(
     assessment_id: str,
     body: IdentityReferenceBody,
-    current_user=Depends(requirerole("Candidate")),
+    current_user=Depends(requirerole("Candidate", "TemporaryCandidate")),
 ):
     """Store a validated precheck image in the existing evidence bucket."""
     db = getdb()
@@ -1181,7 +1277,7 @@ async def store_identity_reference(
 @router.get("/{assessment_id}/identity-reference")
 async def get_identity_reference(
     assessment_id: str,
-    current_user=Depends(requirerole("Candidate", "Examiner", "Admin")),
+    current_user=Depends(requirerole("Candidate", "TemporaryCandidate", "Examiner", "Admin")),
 ):
     """Return the validated identity-reference image to an authorized exam session."""
     db = getdb()
@@ -1193,7 +1289,7 @@ async def get_identity_reference(
     role = current_user.get("role")
     candidate_id = assessment.get("candidateid") or assessment.get("candidate_id")
     examiner_id = assessment.get("examinerid") or assessment.get("examiner_id")
-    if role == "Candidate" and str(user_id) != str(candidate_id):
+    if role in {"Candidate", "TemporaryCandidate"} and str(user_id) != str(candidate_id):
         raise HTTPException(status_code=403, detail="Access denied")
     if role == "Examiner" and str(user_id) != str(examiner_id):
         raise HTTPException(status_code=403, detail="Access denied")
@@ -1241,7 +1337,7 @@ async def get_identity_reference(
     }
 
 @router.get("/{assessment_id}")
-async def get_assessment(assessment_id: str, current_user=Depends(requirerole("Candidate", "Examiner", "Admin"))):
+async def get_assessment(assessment_id: str, current_user=Depends(requirerole("Candidate", "TemporaryCandidate", "Examiner", "Interviewer", "Admin"))):
     db = getdb()
     assessment = await _get_assessment_doc(db, assessment_id)
     if not assessment:
@@ -1291,11 +1387,56 @@ async def get_assessment(assessment_id: str, current_user=Depends(requirerole("C
 
 
 @router.post("/{assessment_id}/enter")
-async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, current_user=Depends(requirerole("Candidate"))):
+async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, current_user=Depends(requirerole("Candidate", "TemporaryCandidate"))):
     db = getdb()
     assessment = await _get_assessment_doc(db, assessment_id)
     if not assessment:
         raise HTTPException(status_code=404, detail="Assessment not found")
+
+    # TEMPORARY_INTERVIEW_ENTRY_BYPASS_V2
+    # TemporaryCandidate interview sessions are controlled by the Interviewer.
+    # Do not send the TemporaryCandidate through Candidate re-entry approval.
+    is_temporary_interview = (
+        current_user.get("role") == "TemporaryCandidate"
+        and (
+            str(assessment.get("source_type") or "").upper() == "INTERVIEW"
+            or str(assessment_id).startswith("INTASM-IASN-")
+            or str(
+                assessment.get("source_assignment_id") or ""
+            ).startswith("IASN-")
+        )
+    )
+
+    if is_temporary_interview:
+        assignment_id = assessment.get("source_assignment_id") or str(assessment_id).removeprefix("INTASM-")
+        assignment = await db.interview_assignments.find_one({"assignment_id": assignment_id})
+        if not assignment or str(assignment.get("candidate_id")) != str(current_user.get("userid") or current_user.get("user_id")):
+            raise HTTPException(403, "Interview admission denied")
+        if str(assignment.get("interview_status") or "").upper() not in {"STARTED", "PAUSED"}:
+            raise HTTPException(403, "Waiting for interviewer to start")
+        if assignment.get("admission_status") != "APPROVED":
+            raise HTTPException(403, "Waiting for interviewer entry approval")
+        await db.assessments.update_one(
+            _assessment_query(assessment_id),
+            {
+                "$set": {
+                    "requiresreentryapproval": False,
+                    "requires_reentry_approval": False,
+                    "reentryapprovalconsumed": True,
+                    "reentry_approval_consumed": True,
+          
+                    "interrupted_at": None,
+                    "interruptedat": None,
+                    "interruption_reason": None,
+                    "interruptionreason": None,
+                }
+            },
+        )
+
+        assessment = await _get_assessment_doc(
+            db,
+            assessment_id
+        )
 
     user_id = current_user.get("userid") or current_user.get("user_id")
     candidate_id = assessment.get("candidateid") or assessment.get("candidate_id")
@@ -1320,7 +1461,7 @@ async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, curren
     session_id = body.sessionid or f"SES-{uuid.uuid4().hex.upper()}"
     has_entered = _has_entered(assessment)
 
-    if exam_status != "RUNNING":
+    if exam_status != "RUNNING" and not (is_temporary_interview and exam_status == "PAUSED"):
         if not body.fromwaitingroom:
             raise HTTPException(status_code=400, detail="The exam is not running")
         if has_entered or _requires_reentry(assessment):
@@ -1353,14 +1494,91 @@ async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, curren
     waiting_registered_at = _waiting_registered_at(assessment)
     valid_waiting_session = body.fromwaitingroom and bool(waiting_session_id) and bool(waiting_registered_at) and bool(body.sessionid) and str(waiting_session_id) == str(body.sessionid)
 
+    # TEMPORARY_INTERVIEW_DIRECT_ENTRY_V3
+    # Interviewer controls TemporaryCandidate entry. Waiting, late-entry,
+    # and Candidate re-entry approval are not applicable to this role.
+    if is_temporary_interview:
+        temporary_update = {
+            "status": "ACTIVE",
+            "assessmentstatus": "ACTIVE",
+            "assessment_status": "ACTIVE",
+
+            "hasenteredexam": True,
+            "has_entered_exam": True,
+
+            "requiresreentryapproval": False,
+            "requires_reentry_approval": False,
+            "reentryapprovalconsumed": True,
+            "reentry_approval_consumed": True,
+
+            "activesessionid": session_id,
+            "active_session_id": session_id,
+            "lastheartbeatat": now,
+            "last_heartbeat_at": now,
+
+            "waitingsessionid": None,
+            "waiting_session_id": None,
+            "waitingregisteredat": None,
+            "waiting_registered_at": None,
+
+            "interruptedat": None,
+            "interrupted_at": None,
+            "interruptionreason": None,
+            "interruption_reason": None,
+            "interruptionsource": None,
+            "interruption_source": None,
+
+            "activetime": now,
+            "active_time": now,
+            "attendance_recorded": True,
+            "attendancerecorded": True,
+            "attendance_joined_at": now,
+            "attendancejoinedat": now,
+
+            "updatedat": now,
+            "updated_at": now,
+        }
+
+        consumed = await db.interview_assignments.update_one(
+            {"assignment_id": assignment_id, "admission_status": "APPROVED"},
+            {"$set": {"admission_status": "ADMITTED"}, "$inc": {"admission_generation": 1}},
+        )
+        if consumed.modified_count != 1:
+            raise HTTPException(409, "Admission approval already used or revoked")
+        await db.assessments.update_one(_assessment_query(assessment_id), {"$set": temporary_update})
+        if _has_entered(assessment):
+            await db.interview_assignments.update_one({"assignment_id": assignment_id}, {"$inc": {"successful_reentry_count": 1}})
+        updated = await _get_assessment_doc(
+            db,
+            assessment_id,
+        )
+
+        payload = _merge_exam_into_assessment(
+            updated,
+            exam,
+        )
+
+        await emit_assessment_event(
+            "assessment_updated",
+            payload,
+        )
+
+        return {
+            "success": True,
+            "waiting": False,
+            "temporary_interview": True,
+            "sessionid": session_id,
+            "session_id": session_id,
+            "assessment": payload,
+        }
     if not has_entered:
         late_entry_approved = current_status in {"LATEENTRYAPPROVED", "LATEENTRY_APPROVED"}
-        if not valid_waiting_session and not late_entry_approved:
+        if not valid_waiting_session and not late_entry_approved and not is_temporary_interview:
             raise HTTPException(status_code=403, detail="The candidate was not registered in the waiting room. Late-entry permission is required.")
     else:
-        if current_status not in {"REENTRYAPPROVED", "REENTRY_APPROVED"}:
+        if current_status not in {"REENTRYAPPROVED", "REENTRY_APPROVED"} and not is_temporary_interview:
             raise HTTPException(status_code=403, detail="Examiner re-entry approval is required before entering this assessment.")
-        if _approval_consumed(assessment):
+        if _approval_consumed(assessment) and not is_temporary_interview:
             raise HTTPException(status_code=403, detail="This re-entry approval has already been used. Submit a new re-entry request.")
 
     count = int(assessment.get("reentrycount", assessment.get("re_entry_count", 0)) or 0)
@@ -1441,7 +1659,7 @@ async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, curren
 
 
 @router.post("/{assessment_id}/heartbeat")
-async def heartbeat(assessment_id: str, body: HeartbeatBody, current_user=Depends(requirerole("Candidate"))):
+async def heartbeat(assessment_id: str, body: HeartbeatBody, current_user=Depends(requirerole("Candidate", "TemporaryCandidate"))):
     db = getdb()
     assessment = await _get_assessment_doc(db, assessment_id)
     if not assessment:
@@ -1463,7 +1681,7 @@ async def heartbeat(assessment_id: str, body: HeartbeatBody, current_user=Depend
 
 
 @router.post("/{assessment_id}/interrupt")
-async def interrupt(assessment_id: str, body: InterruptAssessmentBody, current_user=Depends(requirerole("Candidate"))):
+async def interrupt(assessment_id: str, body: InterruptAssessmentBody, current_user=Depends(requirerole("Candidate", "TemporaryCandidate"))):
     db = getdb()
     assessment = await _get_assessment_doc(db, assessment_id)
     if not assessment:
@@ -1479,7 +1697,29 @@ async def interrupt(assessment_id: str, body: InterruptAssessmentBody, current_u
     if body.sessionid and _session_id(assessment) and body.sessionid != _session_id(assessment):
         return {"success": True, "status": status}
 
-    await _mark_reentry_required(db, assessment_id, body.reason or "Candidate left the secured assessment session", body.source or "CLIENT_EXIT")
+    is_temporary_interview = (
+        current_user.get("role") == "TemporaryCandidate"
+        and (
+            str(assessment.get("source_type") or "").upper() == "INTERVIEW"
+            or str(assessment_id).startswith("INTASM-IASN-")
+            or str(
+                assessment.get("source_assignment_id") or ""
+            ).startswith("IASN-")
+        )
+    )
+
+    if is_temporary_interview:
+        assignment_id = assessment.get("source_assignment_id") or str(assessment_id).removeprefix("INTASM-")
+        await db.interview_assignments.update_one({"assignment_id": assignment_id, "admission_status": "ADMITTED"}, {"$set": {"admission_status": "DISCONNECTED", "admission_requested_at": datetime.utcnow()}})
+        await db.assessments.update_one(_assessment_query(assessment_id), {"$set": {"activesessionid": None, "active_session_id": None, "lastheartbeatat": None, "last_heartbeat_at": None}})
+        return {"success": True, "status": status, "temporary_interview": True, "admission_status": "DISCONNECTED"}
+
+    await _mark_reentry_required(
+        db,
+        assessment_id,
+        body.reason or "Candidate left the secured assessment session",
+        body.source or "CLIENT_EXIT",
+    )
     updated = await _get_assessment_doc(db, assessment_id)
     exam = await _get_exam_doc(db, updated.get("examid") or updated.get("exam_id"))
     payload = _merge_exam_into_assessment(updated, exam)
@@ -1488,7 +1728,7 @@ async def interrupt(assessment_id: str, body: InterruptAssessmentBody, current_u
 
 
 @router.patch("/{assessment_id}/status")
-async def update_assessment_status(assessment_id: str, body: dict, current_user=Depends(requirerole("Candidate", "Examiner", "Admin"))):
+async def update_assessment_status(assessment_id: str, body: dict, current_user=Depends(requirerole("Candidate", "TemporaryCandidate", "Examiner", "Interviewer", "Admin"))):
     db = getdb()
     assessment = await _get_assessment_doc(db, assessment_id)
     if not assessment:
@@ -1537,7 +1777,7 @@ async def update_assessment_status(assessment_id: str, body: dict, current_user=
 
 
 @router.post("/{assessment_id}/action")
-async def assessment_action(assessment_id: str, body: dict, current_user=Depends(requirerole("Examiner", "Admin"))):
+async def assessment_action(assessment_id: str, body: dict, current_user=Depends(requirerole("Examiner", "Interviewer", "Admin"))):
     db = getdb()
     assessment = await _get_assessment_doc(db, assessment_id)
     if not assessment:
@@ -1577,7 +1817,7 @@ async def assessment_action(assessment_id: str, body: dict, current_user=Depends
             raise HTTPException(status_code=409, detail=f"Only an active assessment can be paused; current status is {current_status or 'UNKNOWN'}")
         update.update({"status": "PAUSED", "assessmentstatus": "PAUSED", "assessment_status": "PAUSED"})
     else:
-        if exam_status != "RUNNING":
+        if exam_status != "RUNNING" and not (is_temporary_interview and exam_status == "PAUSED"):
             raise HTTPException(status_code=400, detail="Exam must be RUNNING to resume assessment")
         if current_status == "ACTIVE":
             raise HTTPException(status_code=409, detail="Assessment is already active")

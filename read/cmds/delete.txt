@@ -1,0 +1,162 @@
+ D:\3rdEyeZ360V2\3rdEyeZ360> docker exec thirdeye_mongodb mongosh samp_db --quiet --eval "printjson(db.users.deleteOne({email: 'macminiadminteam@gmail.com', role: 'TemporaryCandidate'}))"
+
+
+
+ cd D:\3rdEyeZ360V2\3rdEyeZ360
+
+$reset = @'
+const assessmentId = "INTASM-IASN-0000007";
+const examId = "INTEX-IASN-0000007";
+
+print("Before reset:");
+printjson(
+  db.assessments.findOne(
+    {
+      $or: [
+        { assessmentid: assessmentId },
+        { assessment_id: assessmentId }
+      ]
+    },
+    {
+      _id: 0,
+      status: 1,
+      warningcount: 1,
+      warning_count: 1,
+      violationcount: 1,
+      violation_count: 1,
+      interviewthresholdreached: 1,
+      interviewthresholdreviewpending: 1
+    }
+  )
+);
+
+db.warnings.deleteMany({
+  $or: [
+    { assessmentid: assessmentId },
+    { assessment_id: assessmentId }
+  ]
+});
+
+db.violations.deleteMany({
+  $or: [
+    { assessmentid: assessmentId },
+    { assessment_id: assessmentId }
+  ]
+});
+
+db.detection_counters.deleteMany({
+  $or: [
+    { assessmentid: assessmentId },
+    { assessment_id: assessmentId }
+  ]
+});
+
+db.assessments.updateOne(
+  {
+    $or: [
+      { assessmentid: assessmentId },
+      { assessment_id: assessmentId }
+    ]
+  },
+  {
+    $set: {
+      status: "ACTIVE",
+      assessmentstatus: "ACTIVE",
+      assessment_status: "ACTIVE",
+
+      warningcount: 0,
+      warning_count: 0,
+      violationcount: 0,
+      violation_count: 0,
+
+      thresholdreached: false,
+      threshold_reached: false,
+      thresholdreachedat: null,
+      threshold_reached_at: null,
+      thresholdviolationcount: 0,
+      threshold_violation_count: 0,
+
+      interviewthresholdreached: false,
+      interview_threshold_reached: false,
+      interviewthresholdreviewpending: false,
+      interview_threshold_review_pending: false,
+
+      interviewerdecision: "",
+      interviewer_decision: "",
+
+      requiresreentryapproval: false,
+      requires_reentry_approval: false,
+
+      interruptedat: null,
+      interrupted_at: null,
+      interruptionreason: null,
+      interruption_reason: null,
+
+      finalstatus: "",
+      final_status: "",
+      isfinalized: false,
+      is_finalized: false
+    },
+    $unset: {
+      finalizedat: "",
+      finalized_at: "",
+      finalizedreason: "",
+      finalized_reason: ""
+    }
+  }
+);
+
+print("After reset:");
+printjson(
+  db.assessments.findOne(
+    {
+      $or: [
+        { assessmentid: assessmentId },
+        { assessment_id: assessmentId }
+      ]
+    },
+    {
+      _id: 0,
+      status: 1,
+      warningcount: 1,
+      warning_count: 1,
+      violationcount: 1,
+      violation_count: 1,
+      interviewthresholdreached: 1,
+      interviewthresholdreviewpending: 1
+    }
+  )
+);
+
+print("Remaining warnings:");
+print(
+  db.warnings.countDocuments({
+    $or: [
+      { assessmentid: assessmentId },
+      { assessment_id: assessmentId }
+    ]
+  })
+);
+
+print("Remaining violations:");
+print(
+  db.violations.countDocuments({
+    $or: [
+      { assessmentid: assessmentId },
+      { assessment_id: assessmentId }
+    ]
+  })
+);
+
+print("Remaining detection counters:");
+print(
+  db.detection_counters.countDocuments({
+    $or: [
+      { assessmentid: assessmentId },
+      { assessment_id: assessmentId }
+    ]
+  })
+);
+'@
+
+$reset | docker compose exec -T mongodb mongosh samp_db --quiet

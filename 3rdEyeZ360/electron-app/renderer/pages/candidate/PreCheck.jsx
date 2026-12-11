@@ -624,9 +624,9 @@ function formatStatus(status) {
     status === undefined ||
     status === null ||
     String(status).trim() === "" ||
-    String(status).trim() === "â€”"
+    String(status).trim() === "Ã¢â‚¬â€"
   ) {
-    return "â€”";
+    return "Ã¢â‚¬â€";
   }
 
   const statusLabels = {
@@ -782,7 +782,7 @@ function toIdentityImageSource(payload) {
 const IDENTITY_STABLE_FRAMES = 3;
 const VOICE_PARAGRAPH = "I confirm that I am the registered candidate completing this assessment without assistance.";
 function readToken(){for(const k of ["access_token","accessToken","token","authToken"]){const v=localStorage.getItem(k)||sessionStorage.getItem(k);if(v)return v;}return null;}
-export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }) {
+export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack, reuseExistingSetup = false, interviewAssignmentId = null, interviewProfilePictureUrl = "" }) {
   const { theme, toggleTheme } = useTheme();
   const t = THEMES[theme];
   const videoRef = useRef(null);
@@ -819,14 +819,14 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
     () => ({
       name: exam?.name || "Upcoming Exam",
       assessmentid:
-        exam?.assessmentid || exam?.assessmentId || exam?.assessment_id || "â€”",
-      examid: exam?.examid || exam?.examId || exam?.exam_id || "â€”",
-      durationminutes: exam?.durationminutes || "â€”",
-      date: exam?.date || "â€”",
-      starttime: exam?.starttime || "â€”",
-      endtime: exam?.endtime || "â€”",
-      status: exam?.status || "â€”",
-      examstatus: exam?.examstatus || "â€”",
+        exam?.assessmentid || exam?.assessmentId || exam?.assessment_id || "Ã¢â‚¬â€",
+      examid: exam?.examid || exam?.examId || exam?.exam_id || "Ã¢â‚¬â€",
+      durationminutes: exam?.durationminutes || "Ã¢â‚¬â€",
+      date: exam?.date || "Ã¢â‚¬â€",
+      starttime: exam?.starttime || "Ã¢â‚¬â€",
+      endtime: exam?.endtime || "Ã¢â‚¬â€",
+      status: exam?.status || "Ã¢â‚¬â€",
+      examstatus: exam?.examstatus || "Ã¢â‚¬â€",
       allowedwebsites: Array.isArray(exam?.allowedwebsites)
         ? exam.allowedwebsites
         : [],
@@ -838,9 +838,34 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
   );
 
   const loadExistingIdentityReference = useCallback(async () => {
+    if (interviewAssignmentId) {
+      if (!interviewProfilePictureUrl) {
+        setIdentityReferenceLoading(false);
+        return null;
+      }
+ 
+      const reference = {
+        referencePhoto: interviewProfilePictureUrl,
+        photoCapturedAt: null,
+        referenceId: null,
+        referenceObject: null,
+        referenceBucket: null,
+        status: "VALIDATED",
+        validation: null,
+        reused: true,
+      };
+ 
+      setIdentityReference(reference);
+      setIdentityReferenceReused(true);
+      setIdentityState("passed");
+      setIdentityMessage("Interview identity photo already registered. Existing photo will be reused.");
+      setIdentityReferenceLoading(false);
+      return reference;
+    }
+ 
     const assessmentId = examView.assessmentid;
     const token = accessToken || readToken();
-    if (!assessmentId || assessmentId === "—" || !token) {
+    if (!assessmentId || assessmentId === "â€”" || !token) {
       setIdentityReferenceLoading(false);
       return null;
     }
@@ -878,7 +903,7 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
     } finally {
       if (mountedRef.current) setIdentityReferenceLoading(false);
     }
-  }, [accessToken, examView.assessmentid]);
+  }, [accessToken, examView.assessmentid, interviewAssignmentId, interviewProfilePictureUrl]);
 
   const clearTimers = useCallback(() => {
     if (healthTimerRef.current) { clearInterval(healthTimerRef.current); healthTimerRef.current=null; }
@@ -958,21 +983,11 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
     const video = videoRef.current;
 
     const camera = Boolean(
-      videoTrack &&
-        videoTrack.readyState === "live" &&
-        videoTrack.enabled &&
-        !videoTrack.muted &&
-        video &&
-        video.videoWidth > 0 &&
-        video.videoHeight > 0 &&
-        hasVisibleCameraFrame(),
+      videoTrack && videoTrack.readyState === "live" && videoTrack.enabled && video && video.videoWidth > 0 && video.videoHeight > 0,
     );
 
     const microphone = Boolean(
-      audioTrack &&
-        audioTrack.readyState === "live" &&
-        audioTrack.enabled &&
-        !audioTrack.muted,
+      audioTrack && audioTrack.readyState === "live" && audioTrack.enabled,
     );
 
     return { camera, microphone };
@@ -1005,20 +1020,10 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
       setChecks((previous) => ({
         ...previous,
         camera: Boolean(
-          videoTrack &&
-            videoTrack.readyState === "live" &&
-            videoTrack.enabled &&
-            !videoTrack.muted &&
-            video &&
-            video.videoWidth > 0 &&
-            video.videoHeight > 0 &&
-            hasVisibleCameraFrame(),
+          videoTrack && videoTrack.readyState === "live" && videoTrack.enabled && video && video.videoWidth > 0 && video.videoHeight > 0,
         ),
         microphone: Boolean(
-          audioTrack &&
-            audioTrack.readyState === "live" &&
-            audioTrack.enabled &&
-            !audioTrack.muted,
+          audioTrack && audioTrack.readyState === "live" && audioTrack.enabled,
         ),
       }));
     };
@@ -1122,7 +1127,7 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
 
   const allPassed = Object.values(checks).every((value) => value === true);
   const voiceBypassed = import.meta.env.DEV && voiceEnabled === false;
-  const voiceComplete = voiceBypassed || voiceState === "passed";
+  const voiceComplete = reuseExistingSetup || voiceBypassed || voiceState === "passed";
   const identityComplete = identityReference?.status === "VALIDATED";
   const canContinue = allPassed && identityComplete && voiceComplete && !running;
 
@@ -1259,35 +1264,70 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
         throw new Error("Authenticated session token was not provided to PreCheck.");
       }
 
-      const assessmentId = examView.assessmentid;
       const capturedAt = new Date().toISOString();
-      const storedResponse = await fetch(
-        `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            image_b64: image,
-            captured_at: capturedAt,
-            validation: result,
-          }),
-        },
-      );
-
-      const stored = await storedResponse.json().catch(() => ({}));
-      if (
-        !storedResponse.ok ||
-        String(stored?.status || "").toUpperCase() !== "VALIDATED"
-      ) {
-        throw new Error(
-          stored?.detail || stored?.message || "Photo storage failed.",
-        );
-      }
-
-      const storedReferencePhoto = toIdentityImageSource(stored) || image;
+        let stored = {};
+        let storedReferencePhoto = image;
+ 
+        if (interviewAssignmentId) {
+          const interviewImageUrl = String(image).startsWith("data:")
+            ? image
+            : `data:image/jpeg;base64,${image}`;
+ 
+          const storedResponse = await fetch(
+            `http://127.0.0.1:3000/api/interviews/assignments/${encodeURIComponent(interviewAssignmentId)}/profile`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                image_url: interviewImageUrl,
+                valid: true,
+                face_count: Number(result?.face_count ?? result?.count ?? 0),
+                issues: Array.isArray(result?.issues) ? result.issues : [],
+                suggestions: Array.isArray(result?.suggestions) ? result.suggestions : [],
+              }),
+            },
+          );
+ 
+          stored = await storedResponse.json().catch(() => ({}));
+ 
+          if (!storedResponse.ok) {
+            throw new Error(stored?.detail || stored?.message || "Interview profile photo storage failed.");
+          }
+ 
+          storedReferencePhoto = interviewImageUrl;
+        } else {
+          const assessmentId = examView.assessmentid;
+ 
+          const storedResponse = await fetch(
+            `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                image_b64: image,
+                captured_at: capturedAt,
+                validation: result,
+              }),
+            },
+          );
+ 
+          stored = await storedResponse.json().catch(() => ({}));
+ 
+          if (
+            !storedResponse.ok ||
+            String(stored?.status || "").toUpperCase() !== "VALIDATED"
+          ) {
+            throw new Error(stored?.detail || stored?.message || "Photo storage failed.");
+          }
+ 
+          storedReferencePhoto = toIdentityImageSource(stored) || image;
+        }
       setIdentityReferenceReused(stored?.existing === true);
       setIdentityReference({
         referencePhoto: storedReferencePhoto,
@@ -1488,7 +1528,7 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
     }
 
     onPass({
-      referencePhoto: identityReference.referencePhoto,
+      referencePhoto: identityReference?.referencePhoto || null,
       photoCapturedAt: identityReference.photoCapturedAt,
       identityReference,
       voiceSample: voiceBypassed ? null : voiceSample,
@@ -1686,7 +1726,7 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
                 lineHeight: 1,
               }}
             >
-              Step 1 of 2 Â· Verify Setup
+              Step 1 of 2 Ã‚Â· Verify Setup
             </span>
           </div>
         </div>
@@ -2144,7 +2184,7 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
                 <button
                   type="button"
                   onClick={handleContinue}
-                  disabled={running}
+                  disabled={!canContinue}
                   aria-disabled={!canContinue}
                   className="cta-shine"
                   style={{
@@ -2294,7 +2334,7 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
                     <InfoRow label="Date" value={examView.date} t={t} />
                     <InfoRow
                       label="Window"
-                      value={`${examView.starttime} â€” ${examView.endtime}`}
+                      value={`${examView.starttime} Ã¢â‚¬â€ ${examView.endtime}`}
                       t={t}
                     />
                     <InfoRow
@@ -2584,7 +2624,9 @@ export default function PreCheck({ exam, accessToken, onPass, onLogout, onBack }
           </div>
         </div>
       </div>
-      {identityOpen&&<div role="dialog" aria-modal="true" style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.82)",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}><div style={{width:"min(760px,96vw)",background:t.cardSurface,border:`1px solid ${t.borderStrong}`,borderRadius:22,padding:20}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}><div><b style={{fontSize:18}}>Automatic identity capture</b><div style={{fontSize:12,color:t.textMuted}}>Follow the live suggestion. Capture is automatic.</div></div><button type="button" onClick={closeIdentityModal}>Ã—</button></div><div style={{position:"relative",aspectRatio:"16/9",overflow:"hidden",borderRadius:16,background:"#000"}}><video ref={modalVideoRef} autoPlay muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",transform:"scaleX(-1)"}}/><div style={{position:"absolute",left:"50%",top:"50%",width:"34%",height:"72%",transform:"translate(-50%,-50%)",borderRadius:"50%",border:`4px solid ${identityState==="adjust"||identityState==="error"?t.danger:t.warning}`,boxShadow:"0 0 0 999px rgba(0,0,0,.28)"}}/><div style={{position:"absolute",left:16,right:16,bottom:16,padding:12,borderRadius:12,background:"rgba(0,0,0,.75)",color:"white",textAlign:"center",fontWeight:700}}>{identityState==="storing"?"Verifying and storing photo...":identityMessage}</div></div></div></div>}
+      {identityOpen&&<div role="dialog" aria-modal="true" style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.82)",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}><div style={{width:"min(760px,96vw)",background:t.cardSurface,border:`1px solid ${t.borderStrong}`,borderRadius:22,padding:20}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:12}}><div><b style={{fontSize:18}}>Automatic identity capture</b><div style={{fontSize:12,color:t.textMuted}}>Follow the live suggestion. Capture is automatic.</div></div><button type="button" onClick={closeIdentityModal}>Ãƒâ€”</button></div><div style={{position:"relative",aspectRatio:"16/9",overflow:"hidden",borderRadius:16,background:"#000"}}><video ref={modalVideoRef} autoPlay muted playsInline style={{width:"100%",height:"100%",objectFit:"cover",transform:"scaleX(-1)"}}/><div style={{position:"absolute",left:"50%",top:"50%",width:"34%",height:"72%",transform:"translate(-50%,-50%)",borderRadius:"50%",border:`4px solid ${identityState==="adjust"||identityState==="error"?t.danger:t.warning}`,boxShadow:"0 0 0 999px rgba(0,0,0,.28)"}}/><div style={{position:"absolute",left:16,right:16,bottom:16,padding:12,borderRadius:12,background:"rgba(0,0,0,.75)",color:"white",textAlign:"center",fontWeight:700}}>{identityState==="storing"?"Verifying and storing photo...":identityMessage}</div></div></div></div>}
     </div>
   );
 }
+
+

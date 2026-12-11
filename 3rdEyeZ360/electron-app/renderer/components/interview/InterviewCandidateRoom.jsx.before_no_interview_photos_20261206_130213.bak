@@ -1,0 +1,1038 @@
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PreCheck from "../../pages/candidate/PreCheck";
+import useAuthStore from "../../store/authStore";
+import { getSocket } from "../../hooks/useSocket";
+
+const FACE_VALIDATION_API = "http://127.0.0.1:5001/detect/face/reference/validate";
+const page = { minHeight:"100vh", boxSizing:"border-box", background:"#081121", color:"#eef4ff", padding:24, fontFamily:"Inter,Segoe UI,sans-serif" };
+const panel = { background:"#101e36", border:"1px solid #31496d", borderRadius:16, padding:20 };
+const primary = { padding:"12px 18px", border:0, borderRadius:10, background:"linear-gradient(100deg,#3978ed,#8657ed)", color:"white", fontWeight:800, cursor:"pointer" };
+const secondary = { padding:"11px 16px", border:"1px solid #405577", borderRadius:10, background:"#172944", color:"white", fontWeight:700, cursor:"pointer" };
+
+function getInterviewAllowedWebsites(assignment) {
+    const interview = assignment?.interview || {};
+    const configured =
+        interview.allowed_websites ||
+        interview.allowedWebsites ||
+        assignment?.allowed_websites ||
+        assignment?.allowedWebsites ||
+        [];
+ 
+    const values = Array.isArray(configured)
+        ? configured
+        : configured ? [configured] : [];
+ 
+    const websites = values.map(item => {
+        if (typeof item === "string") return item;
+        return item?.url || item?.site_link || item?.website || item?.value || "";
+    }).map(value => String(value).trim()).filter(Boolean);
+ 
+    if (!websites.length) {
+        const fallback = interview.site_link || assignment?.site_link;
+        if (fallback) websites.push(String(fallback).trim());
+    }
+ 
+    return [...new Set(websites)];
+}
+ 
+export default function InterviewCandidateRoom({ assignment, onExit }) {
+  const { accessToken, logout } = useAuthStore();
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+const browserAreaRef = useRef(null);
+const browserOpenedRef = useRef(false);
+const browserOpeningRef = useRef(false);
+  const streamRef = useRef(null);
+  const peerRef = useRef(null);
+  const socketRef = useRef(null);
+  const pendingIceRef = useRef([]);
+  const violationCooldownRef = useRef({});
+  const fullscreenEnteredRef = useRef(false);
+  const phaseRef = useRef("PRECHECK");
+  const [phase, setPhaseState] = useState("PRECHECK");
+  const [cameraReady, setCameraReady] = useState(false);
+  const [microphoneReady, setMicrophoneReady] = useState(false);
+  const [socketReady, setSocketReady] = useState(false);
+  const [message, setMessage] = useState("Run the device checks before continuing.");
+  const [error, setError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [paused, setPaused] = useState(false);
+const [browserOpened, setBrowserOpened] = useState(false);
+const [browserError, setBrowserError] = useState("");
+const allowedInterviewWebsites = useMemo(
+    () => getInterviewAllowedWebsites(assignment),
+    [assignment]
+);
+
+  const assignmentId = assignment.assignment_id;
+  const setPhase = value => { phaseRef.current = value; setPhaseState(value); };
+ 
+const resizeInterviewBrowser = useCallback(async () => {
+    const area = browserAreaRef.current;
+    if (!area || !window.electronAPI?.resizeBrowser) return false;
+ 
+    const rect = area.getBoundingClientRect();
+    const bounds = {
+        x: Math.max(0, Math.round(rect.left)),
+        y: Math.max(0, Math.round(rect.top)),
+        width: Math.max(1, Math.round(rect.width)),
+        height: Math.max(1, Math.round(rect.height))
+    };
+ 
+    if (bounds.width <= 1 || bounds.height <= 1) return false;
+ 
+    try {
+        const result = await window.electronAPI.resizeBrowser(bounds);
+        return !result || result.success !== false;
+    } catch (e) {
+        console.error("[INTERVIEW BROWSER] Resize failed:", e);
+        return false;
+    }
+}, []);
+ 
+const openInterviewBrowser = useCallback(async () => {
+    if (browserOpenedRef.current || browserOpeningRef.current) return;
+ 
+    const api = window.electronAPI;
+ 
+    if (!api) {
+        setBrowserError("Electron bridge is unavailable. Launch the application through Electron.");
+        console.error("[INTERVIEW BROWSER] Electron API missing.");
+        return;
+    }
+ 
+    const requiredMethods = [
+        "openBrowser",
+        "navigateBrowser",
+        "showBrowser",
+        "restoreBrowser"
+    ];
+ 
+    const missing = requiredMethods.filter(
+        method => typeof api[method] !== "function"
+    );
+ 
+    if (missing.length) {
+        setBrowserError("Electron browser bridge missing: " + missing.join(", "));
+        console.error("[INTERVIEW BROWSER] Missing methods:", missing);
+        return;
+    }
+ 
+    if (!allowedInterviewWebsites.length) {
+        setBrowserError("No allowed website is configured for this interview.");
+        return;
+    }
+ 
+    browserOpeningRef.current = true;
+    setBrowserError("");
+ 
+    let browserCreated = false;
+ 
+    const checkResult = (result, message) => {
+        if (result?.success === false) {
+            throw new Error(result.error || message);
+        }
+    };
+ 
+    try {
+        await new Promise(resolve =>
+            requestAnimationFrame(() =>
+                requestAnimationFrame(resolve)
+            )
+        );
+ 
+        const rect = browserAreaRef.current?.getBoundingClientRect();
+ 
+        if (!rect || rect.width <= 1 || rect.height <= 1) {
+            throw new Error("Interview browser area is not ready.");
+        }
+ 
+        const bounds = {
+            x: Math.max(0, Math.round(rect.left)),
+            y: Math.max(0, Math.round(rect.top)),
+            width: Math.max(1, Math.round(rect.width)),
+            height: Math.max(1, Math.round(rect.height))
+        };
+ 
+        if (typeof api.enableLockdown === "function") {
+            checkResult(
+                await api.enableLockdown(),
+                "Failed to enable interview lockdown."
+            );
+        }
+ 
+        if (typeof api.setClosable === "function") {
+            checkResult(
+                await api.setClosable(false),
+                "Failed to protect the interview window."
+            );
+        }
+ 
+        console.log("[INTERVIEW BROWSER] Opening", {
+            assignmentId,
+            allowedWebsites: allowedInterviewWebsites,
+            bounds
+        });
+ 
+        const opened = await api.openBrowser({
+            allowedWebsites: allowedInterviewWebsites,
+            bounds
+        });
+ 
+        checkResult(opened, "Failed to open secured interview browser.");
+        browserCreated = true;
+ 
+        const firstWebsite = allowedInterviewWebsites[0];
+ 
+        console.log("[INTERVIEW BROWSER] Navigating:", firstWebsite);
+ 
+        const navigated = await api.navigateBrowser(firstWebsite);
+ 
+        checkResult(
+            navigated,
+            "Browser opened, but navigation to the permitted website failed."
+        );
+ 
+        checkResult(
+            await api.showBrowser(),
+            "Failed to show secured interview browser."
+        );
+ 
+        await resizeInterviewBrowser();
+ 
+        checkResult(
+            await api.restoreBrowser(),
+            "Failed to restore secured interview browser."
+        );
+ 
+        if (typeof api.focusBrowser === "function") {
+            checkResult(
+                await api.focusBrowser(),
+                "Failed to focus secured interview browser."
+            );
+        }
+ 
+        browserOpenedRef.current = true;
+        setBrowserOpened(true);
+        setBrowserError("");
+ 
+        console.log("[INTERVIEW BROWSER] Successfully opened:", firstWebsite);
+ 
+    } catch (e) {
+        console.error("[INTERVIEW BROWSER] Launch failed:", e);
+ 
+        setBrowserError(
+            e?.message || "Unable to launch secured interview browser."
+        );
+ 
+        browserOpenedRef.current = false;
+        setBrowserOpened(false);
+ 
+        if (browserCreated) {
+            try {
+                await api.closeBrowser?.();
+            } catch (closeError) {
+                console.error("[INTERVIEW BROWSER] Close failed:", closeError);
+            }
+        }
+ 
+        try {
+            await api.disableLockdown?.();
+        } catch (lockError) {
+            console.error("[INTERVIEW BROWSER] Lockdown cleanup failed:", lockError);
+        }
+ 
+    } finally {
+        browserOpeningRef.current = false;
+    }
+}, [assignmentId, allowedInterviewWebsites, resizeInterviewBrowser]);
+ 
+useEffect(() => {
+    if (phase === "LIVE") {
+        void openInterviewBrowser();
+    }
+}, [phase, openInterviewBrowser]);
+ 
+useEffect(() => {
+    if (!browserOpened || !browserOpenedRef.current || phase !== "LIVE") {
+        return undefined;
+    }
+ 
+    const sync = async () => {
+        if (paused) {
+            await window.electronAPI?.hideBrowser?.();
+        } else {
+            await window.electronAPI?.showBrowser?.();
+            await resizeInterviewBrowser();
+            await window.electronAPI?.restoreBrowser?.();
+        }
+    };
+ 
+    void sync();
+ 
+    return undefined;
+}, [browserOpened, phase, paused, resizeInterviewBrowser]);
+ 
+useEffect(() => {
+    if (!browserOpened || !browserOpenedRef.current) return undefined;
+ 
+    const area = browserAreaRef.current;
+    if (!area) return undefined;
+ 
+    let frame = null;
+ 
+    const resize = () => {
+        if (frame) cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+            if (browserOpenedRef.current) void resizeInterviewBrowser();
+        });
+    };
+ 
+    const observer = typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(resize)
+        : null;
+ 
+    observer?.observe(area);
+    window.addEventListener("resize", resize);
+ 
+    return () => {
+        observer?.disconnect();
+        window.removeEventListener("resize", resize);
+        if (frame) cancelAnimationFrame(frame);
+    };
+}, [browserOpened, resizeInterviewBrowser]);
+ 
+useEffect(() => {
+    if (phase !== "ENDED" || !browserOpenedRef.current) return;
+ 
+    browserOpenedRef.current = false;
+    setBrowserOpened(false);
+    void window.electronAPI?.closeBrowser?.();
+}, [phase]);
+
+  const stopPeer = useCallback(() => {
+    if (peerRef.current) {
+      peerRef.current.onicecandidate = null;
+      peerRef.current.close();
+      peerRef.current = null;
+    }
+    pendingIceRef.current = [];
+  }, []);
+
+  const captureEvidence = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || !video.videoWidth) return "";
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = Math.max(1, Math.round(320 * video.videoHeight / video.videoWidth));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.38);
+  }, []);
+
+  const reportViolation = useCallback((type, messageText, includeEvidence = true) => {
+    const socket = socketRef.current || getSocket();
+    if (!socket || !socket.connected || phaseRef.current !== "LIVE") return;
+    const now = Date.now();
+    const last = violationCooldownRef.current[type] || 0;
+    if (now - last < 15000) return;
+    violationCooldownRef.current[type] = now;
+    socket.emit("interview_violation", {
+      assignment_id: assignmentId,
+      type,
+      message: messageText,
+      timestamp: new Date().toISOString(),
+      evidence_data_url: includeEvidence ? captureEvidence() : ""
+    });
+  }, [assignmentId, captureEvidence]);
+
+  const startDeviceCheck = async () => {
+    setError("");
+    setMessage("Requesting camera and microphone access...");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("This runtime does not provide camera and microphone access.");
+      const media = await navigator.mediaDevices.getUserMedia({
+        video:{width:{ideal:1280},height:{ideal:720},facingMode:"user"},
+        audio:{echoCancellation:true,noiseSuppression:true}
+      });
+      streamRef.current = media;
+      const videoOk = media.getVideoTracks().some(t => t.readyState === "live");
+      const audioOk = media.getAudioTracks().some(t => t.readyState === "live");
+      setCameraReady(videoOk);
+      setMicrophoneReady(audioOk);
+      if (!videoOk || !audioOk) throw new Error("Both a working camera and microphone are required.");
+      if (videoRef.current) {
+        videoRef.current.srcObject = media;
+        await videoRef.current.play();
+      }
+      setMessage("Camera and microphone checks passed.");
+    } catch (e) {
+      if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+      setCameraReady(false);
+      setMicrophoneReady(false);
+      setError(e.name === "NotAllowedError"
+        ? "Camera or microphone permission was denied. Enable both permissions in Windows and retry."
+        : (e.message || "Unable to start camera and microphone."));
+      setMessage("Device check did not pass.");
+    }
+  };
+
+  const joinWaitingRoom = async () => {
+    if (!cameraReady || !microphoneReady || !consent) return;
+    setError("");
+    setMessage("Starting your interview camera and microphone...");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera and microphone access is unavailable.");
+      if (!streamRef.current || !streamRef.current.getTracks().some(track => track.readyState === "live")) {
+        const media = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+          audio: { echoCancellation: true, noiseSuppression: true }
+        });
+        streamRef.current = media;
+      }
+      const media = streamRef.current;
+      const videoOk = media.getVideoTracks().some(track => track.readyState === "live");
+      const audioOk = media.getAudioTracks().some(track => track.readyState === "live");
+      if (!videoOk || !audioOk) throw new Error("Both camera and microphone must remain available.");
+      setCameraReady(true);
+      setMicrophoneReady(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = media;
+        await videoRef.current.play();
+      }
+      try { await document.documentElement.requestFullscreen?.(); } catch (_) {}
+      const socket = getSocket();
+      if (!socket) throw new Error("The authenticated application socket is unavailable. Reload and retry.");
+      socketRef.current = socket;
+      const join = () => {
+        setPhase("WAITING");
+setMessage("You are in the waiting room. Keep your camera and microphone enabled.");
+ 
+socket.timeout(10000).emit(
+    "join_interview",
+    { assignment_id: assignmentId },
+    (ackError, ack) => {
+        if (ackError) {
+            setError("The interview server did not acknowledge your waiting-room entry. Please retry.");
+            setPhase("PRECHECK");
+            return;
+        }
+ 
+        if (!ack?.success) {
+            setError(ack?.error || "The server rejected your interview waiting-room entry.");
+            setPhase("PRECHECK");
+            return;
+        }
+ 
+        socket.emit("interview_camera_ready", {
+            assignment_id: assignmentId,
+            camera: true,
+            microphone: true
+        });
+ 
+        setSocketReady(true);
+    }
+);
+      };
+      if (socket.connected) join();
+      else {
+        socket.once("connect", join);
+        socket.connect();
+      }
+    } catch (e) {
+      setError(e.message || "Unable to enter the interview waiting room.");
+      setMessage("Camera and microphone could not be started.");
+    }
+  };
+
+  const handleStarted = data => {
+    if (data?.assignment_id !== assignmentId) return;
+    setPhase("LIVE");
+    setMessage("The interviewer has started your interview.");
+  };
+
+  const handleRequest = async data => {
+    if (data?.assignment_id !== assignmentId || !streamRef.current || phaseRef.current === "ENDED") return;
+    try {
+      stopPeer();
+      const pc = new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+      peerRef.current = pc;
+      streamRef.current.getTracks().forEach(track => pc.addTrack(track, streamRef.current));
+      pc.onicecandidate = event => {
+        if (event.candidate) socketRef.current?.emit("interview_webrtc_ice", {
+          assignment_id:assignmentId,candidate:event.candidate.toJSON()
+        });
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") setMessage("Live camera connection established.");
+        if (["failed","disconnected"].includes(pc.connectionState)) setMessage("Video connection interrupted. Reconnecting may be required.");
+      };
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socketRef.current?.emit("interview_webrtc_offer", {
+        assignment_id:assignmentId,offer:pc.localDescription.toJSON()
+      });
+      setMessage("Sending live camera stream to interviewer...");
+    } catch (e) { setError("Could not start live video: " + (e.message || e)); }
+  };
+
+  const handleAnswer = async data => {
+    if (data?.assignment_id !== assignmentId || !data.answer || !peerRef.current) return;
+    try {
+      await peerRef.current.setRemoteDescription(new RTCSessionDescription(data.answer));
+      for (const candidate of pendingIceRef.current) await peerRef.current.addIceCandidate(candidate);
+      pendingIceRef.current = [];
+    } catch (e) { setError("Could not complete video negotiation: " + e.message); }
+  };
+
+  const handleIce = async data => {
+    if (data?.assignment_id !== assignmentId || !data.candidate) return;
+    const candidate = new RTCIceCandidate(data.candidate);
+    if (peerRef.current?.remoteDescription) {
+      try { await peerRef.current.addIceCandidate(candidate); } catch (_) {}
+    } else pendingIceRef.current.push(candidate);
+  };
+
+  const handleControl = data => {
+    if (data?.assignment_id !== assignmentId) return;
+    const tracks = streamRef.current?.getTracks() || [];
+    if (data.action === "pause") {
+      tracks.forEach(track => { track.enabled = false; });
+      setPaused(true);
+      setMessage("The interviewer paused the interview.");
+    } else if (data.action === "resume") {
+      tracks.forEach(track => { track.enabled = true; });
+      setPaused(false);
+      setMessage("The interviewer resumed the interview.");
+    } else if (data.action === "terminate") {
+      setPhase("ENDED");
+      setMessage("The interviewer ended this interview.");
+      tracks.forEach(track => track.stop());
+      stopPeer();
+    }
+  };
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return undefined;
+ 
+    socketRef.current = socket;
+ 
+    const handleSocketConnect = () => {
+        const currentPhase = phaseRef.current;
+ 
+        if (currentPhase !== "WAITING" && currentPhase !== "LIVE") {
+            return;
+        }
+ 
+        socket.emit("join_interview", {
+            assignment_id: assignmentId
+        });
+ 
+        socket.emit("interview_camera_ready", {
+            assignment_id: assignmentId,
+            camera: true,
+            microphone: true
+        });
+    };
+ 
+    socket.on("connect", handleSocketConnect);
+    socket.on("interview_started", handleStarted);
+    socket.on("interview_webrtc_request", handleRequest);
+    socket.on("interview_webrtc_answer", handleAnswer);
+    socket.on("interview_webrtc_ice", handleIce);
+    socket.on("interview_control_command", handleControl);
+ 
+    return () => {
+        socket.off("connect", handleSocketConnect);
+        socket.off("interview_started", handleStarted);
+        socket.off("interview_webrtc_request", handleRequest);
+        socket.off("interview_webrtc_answer", handleAnswer);
+        socket.off("interview_webrtc_ice", handleIce);
+        socket.off("interview_control_command", handleControl);
+    };
+}, [assignmentId]);
+
+  useEffect(() => {
+    if (phase !== "LIVE") return undefined;
+    const onVisibility = () => {
+      if (document.hidden) reportViolation("TAB_HIDDEN", "Interview window or tab became hidden.");
+    };
+    const onBlur = () => reportViolation("WINDOW_FOCUS_LOST", "Interview window lost focus.");
+    const onFullscreen = () => {
+      if (document.fullscreenElement) fullscreenEnteredRef.current = true;
+      else if (fullscreenEnteredRef.current) reportViolation("FULLSCREEN_EXIT", "Interview left fullscreen mode.");
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+    };
+  }, [phase, reportViolation]);
+
+  useEffect(() => {
+    if (phase !== "LIVE") return undefined;
+    let busy = false;
+    const timer = window.setInterval(async () => {
+      if (busy || !videoRef.current || videoRef.current.readyState < 2) return;
+      busy = true;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = Math.max(1, Math.round(640 * videoRef.current.videoHeight / videoRef.current.videoWidth));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(videoRef.current,0,0,canvas.width,canvas.height);
+        const frame = canvas.toDataURL("image/jpeg",0.55);
+        const response = await fetch(FACE_VALIDATION_API,{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({frame})
+        });
+        if (!response.ok) return;
+        const result = await response.json().catch(()=>({}));
+        const detail = String(result?.detail || "").toLowerCase();
+        if (result?.accepted === false && detail && detail !== "reference_face_ok") {
+          reportViolation("IDENTITY_FACE_CHECK", result?.candidate_action || result?.message || "Reference face validation failed.");
+        }
+      } catch (_) {
+        // A detector outage is not recorded as candidate misconduct.
+      } finally { busy = false; }
+    },5000);
+    return () => clearInterval(timer);
+  }, [phase, reportViolation]);
+
+  useEffect(() => {
+    if (phase !== "LIVE") return undefined;
+    const tracks = streamRef.current?.getTracks() || [];
+    const onEnded = event => reportViolation(
+      event.target.kind === "audio" ? "MICROPHONE_STOPPED" : "CAMERA_STOPPED",
+      `${event.target.kind} device stopped during the interview.`,
+      false
+    );
+    tracks.forEach(track => track.addEventListener("ended",onEnded));
+    return () => tracks.forEach(track => track.removeEventListener("ended",onEnded));
+  }, [phase, reportViolation]);
+
+  useEffect(() => () => {
+    stopPeer();
+    if (streamRef.current) streamRef.current.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (document.fullscreenElement) document.exitFullscreen?.().catch?.(()=>{});
+  }, [stopPeer]);
+
+  const exit = () => {
+    stopPeer();
+ 
+    if (browserOpenedRef.current) {
+        browserOpenedRef.current = false;
+        setBrowserOpened(false);
+        void window.electronAPI?.closeBrowser?.();
+    }
+ 
+    if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+    }
+ 
+    streamRef.current = null;
+    onExit();
+};
+
+  if (phase === "PRECHECK") {
+    return (
+      <PreCheck
+        interviewAssignmentId={assignmentId}
+        interviewProfilePictureUrl={assignment.profile_picture_url || ""}
+        exam={{
+          name: assignment.interview?.name || "Interview",
+          date: assignment.scheduled_start_at || "",
+          starttime: assignment.scheduled_start_at || "",
+          endtime: assignment.scheduled_end_at || "",
+          status: assignment.interview_status || "SCHEDULED",
+          examstatus: "INTERVIEW"
+        }}
+        accessToken={accessToken}
+        reuseExistingSetup={true}
+        onPass={() => {
+          setCameraReady(true);
+          setMicrophoneReady(true);
+          setMessage("Existing profile setup retained. Device checks passed. Continue to the interview instructions.");
+          setPhase("INSTRUCTIONS");
+        }}
+        onBack={onExit}
+        onLogout={logout}
+      />
+    );
+  }
+  return (
+    <main style={{
+        ...page,
+        minHeight: "100vh",
+        boxSizing: "border-box",
+        padding: 16
+    }}>
+        <div style={{
+            width: "100%",
+            maxWidth: 1800,
+            margin: "0 auto"
+        }}>
+            <header style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 12,
+                marginBottom: 16
+            }}>
+                <div>
+                    <div style={{
+                        color: "#7ea8ff",
+                        fontSize: 12,
+                        fontWeight: 800,
+                        letterSpacing: 2
+                    }}>
+                        3RDEYEZ360 · INTERVIEW
+                    </div>
+                    <h1 style={{ margin: "6px 0" }}>
+                        {assignment.interview?.name || "Your Interview"}
+                    </h1>
+                    <div style={{ color: "#9eacc7", fontSize: 13 }}>
+                        Assignment: {assignmentId}
+                    </div>
+                </div>
+
+                <div style={{
+                    padding: "9px 15px",
+                    borderRadius: 20,
+                    background: phase === "LIVE" ? "#124b3b" : "#243452",
+                    color: phase === "LIVE" ? "#5ee0b0" : "#cbd8ef",
+                    fontWeight: 800,
+                    fontSize: 12
+                }}>
+                    {phase === "LIVE" ? "● INTERVIEW LIVE" : phase}
+                </div>
+            </header>
+
+            <div style={{
+                display: "grid",
+                gridTemplateColumns: "minmax(0, 1fr) minmax(280px, 340px)",
+                gap: 16,
+                alignItems: "start"
+            }}>
+                {/* MAIN SECURED BROWSER WORKSPACE */}
+                <section style={{
+                    ...panel,
+                    minWidth: 0,
+                    padding: 14
+                }}>
+                    <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>
+                        Secured Interview Browser
+                    </h2>
+
+                    {phase === "LIVE" ? (
+                        <div
+                            ref={browserAreaRef}
+                            style={{
+                                position: "relative",
+                                width: "100%",
+                                height: "calc(100vh - 175px)",
+                                minHeight: 430,
+                                border: "1px solid #405b82",
+                                borderRadius: 12,
+                                background: "#07101e",
+                                overflow: "hidden"
+                            }}
+                        >
+                            {!browserOpened && (
+                                <div style={{
+                                    position: "absolute",
+                                    inset: 0,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    color: "#aab8d0",
+                                    padding: 20,
+                                    textAlign: "center"
+                                }}>
+                                    {browserError || "Opening secured interview browser..."}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div style={{
+                            minHeight: 300,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexDirection: "column",
+                            gap: 12,
+                            color: "#aab8d0",
+                            textAlign: "center",
+                            background: "#07101e",
+                            borderRadius: 12,
+                            padding: 20
+                        }}>
+                            <h3 style={{ color: "#7ea8ff" }}>
+                                {phase === "WAITING"
+                                    ? "Waiting for interviewer"
+                                    : phase === "PRECHECK"
+                                        ? "Complete your device precheck"
+                                        : phase === "INSTRUCTIONS"
+                                            ? "Review the interview instructions"
+                                            : "Interview ended"}
+                            </h3>
+                            <p>{message}</p>
+                        </div>
+                    )}
+                </section>
+
+                {/* RIGHT SIDEBAR */}
+                <aside style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 14,
+                    minWidth: 0
+                }}>
+                    <section style={panel}>
+                        <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>
+                            Candidate
+                        </h2>
+
+                        <div style={{
+                            display: "flex",
+                            gap: 12,
+                            alignItems: "center"
+                        }}>
+                            {assignment.profile_picture_url && (
+                                <img
+                                    src={assignment.profile_picture_url}
+                                    alt="Candidate profile"
+                                    style={{
+                                        width: 58,
+                                        height: 58,
+                                        borderRadius: 12,
+                                        objectFit: "cover",
+                                        border: "2px solid #6687ff"
+                                    }}
+                                />
+                            )}
+
+                            <div style={{
+                                color: "#cbd8ef",
+                                lineHeight: 1.6,
+                                minWidth: 0,
+                                overflowWrap: "anywhere"
+                            }}>
+                                <div>
+                                    <b>
+                                        {assignment.candidate?.name ||
+                                         assignment.candidate?.full_name ||
+                                         "Candidate"}
+                                    </b>
+                                </div>
+                                <div style={{ fontSize: 12, color: "#9eacc7" }}>
+                                    {assignment.candidate?.email || "Email unavailable"}
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section style={panel}>
+                        <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>
+                            Live Camera
+                        </h2>
+
+                        <video
+                            ref={videoRef}
+                            autoPlay
+                            muted
+                            playsInline
+                            style={{
+                                width: "100%",
+                                aspectRatio: "4/3",
+                                objectFit: "cover",
+                                background: "#030914",
+                                borderRadius: 12,
+                                transform: "scaleX(-1)"
+                            }}
+                        />
+                        <canvas ref={canvasRef} style={{ display: "none" }} />
+
+                        <div style={{
+                            color: cameraReady ? "#5ee0b0" : "#ffd27a",
+                            fontSize: 12,
+                            marginTop: 9
+                        }}>
+                            Camera: {cameraReady ? "Ready" : "Not checked"}
+                        </div>
+                        <div style={{
+                            color: microphoneReady ? "#5ee0b0" : "#ffd27a",
+                            fontSize: 12,
+                            marginTop: 5
+                        }}>
+                            Microphone: {microphoneReady ? "Ready" : "Not checked"}
+                        </div>
+                        <div style={{
+                            color: socketReady ? "#5ee0b0" : "#ffd27a",
+                            fontSize: 12,
+                            marginTop: 5
+                        }}>
+                            Connection: {socketReady ? "Connected" : "Connecting"}
+                        </div>
+                    </section>
+
+                    <section style={panel}>
+                        <h2 style={{ margin: "0 0 12px", fontSize: 17 }}>
+                            {phase === "PRECHECK"
+                                ? "Device precheck"
+                                : phase === "INSTRUCTIONS"
+                                    ? "Interview instructions"
+                                    : phase === "WAITING"
+                                        ? "Waiting room"
+                                        : phase === "LIVE"
+                                            ? "Interview status"
+                                            : "Interview ended"}
+                        </h2>
+
+                        <div style={{
+                            padding: 12,
+                            borderRadius: 10,
+                            background: "#152d4c",
+                            lineHeight: 1.5,
+                            fontSize: 13
+                        }}>
+                            {message}
+                        </div>
+
+                        {phase === "PRECHECK" && (
+                            <>
+                                <button
+                                    style={{ ...primary, width: "100%", marginTop: 12 }}
+                                    onClick={startDeviceCheck}
+                                >
+                                    Run camera and microphone check
+                                </button>
+
+                                {cameraReady && microphoneReady && (
+                                    <button
+                                        style={{ ...primary, width: "100%", marginTop: 10 }}
+                                        onClick={() => setPhase("INSTRUCTIONS")}
+                                    >
+                                        Continue
+                                    </button>
+                                )}
+                            </>
+                        )}
+
+                        {phase === "INSTRUCTIONS" && (
+                            <>
+                                <ol style={{
+                                    paddingLeft: 20,
+                                    lineHeight: 1.7,
+                                    color: "#cbd8ef",
+                                    fontSize: 13
+                                }}>
+                                    <li>Remain in a quiet, well-lit environment.</li>
+                                    <li>Keep your face visible and camera and microphone enabled.</li>
+                                    <li>Do not switch tabs or leave the interview window.</li>
+                                    <li>Wait until the interviewer starts.</li>
+                                </ol>
+
+                                <label style={{
+                                    display: "flex",
+                                    gap: 9,
+                                    alignItems: "start",
+                                    lineHeight: 1.5,
+                                    margin: "14px 0",
+                                    fontSize: 13
+                                }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={consent}
+                                        onChange={e => setConsent(e.target.checked)}
+                                    />
+                                    I have read and agree to follow these interview instructions.
+                                </label>
+
+                                <button
+                                    style={{ ...primary, width: "100%" }}
+                                    disabled={!consent}
+                                    onClick={joinWaitingRoom}
+                                >
+                                    Join interview waiting room
+                                </button>
+                            </>
+                        )}
+
+                        {phase === "WAITING" && (
+                            <h3 style={{
+                                color: "#7ea8ff",
+                                fontSize: 14,
+                                lineHeight: 1.5
+                            }}>
+                                Please wait. The interviewer will start your interview.
+                            </h3>
+                        )}
+
+                        {phase === "LIVE" && (
+                            <>
+                                <p style={{
+                                    color: "#5ee0b0",
+                                    fontWeight: 800
+                                }}>
+                                    Your interview is live.
+                                </p>
+
+                                {paused && (
+                                    <p style={{ color: "#ffd27a" }}>
+                                        Interview paused by interviewer.
+                                    </p>
+                                )}
+                            </>
+                        )}
+
+                        {phase === "ENDED" && (
+                            <p>The interview has ended. You may return to your dashboard.</p>
+                        )}
+
+                        {error && (
+                            <div style={{
+                                marginTop: 12,
+                                color: "#ffb6c2",
+                                overflowWrap: "anywhere"
+                            }}>
+                                {error}
+                            </div>
+                        )}
+
+                        {browserError && (
+                            <div style={{
+                                marginTop: 10,
+                                color: "#ffb6c2",
+                                fontSize: 12,
+                                overflowWrap: "anywhere"
+                            }}>
+                                Browser: {browserError}
+                            </div>
+                        )}
+
+                        <button
+                            style={{ ...secondary, width: "100%", marginTop: 16 }}
+                            onClick={exit}
+                        >
+                            Return to interviews
+                        </button>
+                    </section>
+                </aside>
+            </div>
+        </div>
+    </main>
+);
+}
+
+
+
+

@@ -41,8 +41,8 @@ MODEL_POINTS = np.array(
 # LEFT / RIGHT CONFIGURATION
 # -----------------------------------------------------------------------------
 # Only yaw is used for left/right detection.
-YAW_SOFT_THRESHOLD_DEGREES = 18.0
-YAW_STRONG_THRESHOLD_DEGREES = 30.0
+YAW_SOFT_THRESHOLD_DEGREES = 24.0
+YAW_STRONG_THRESHOLD_DEGREES = 38.0
 
 # Normal tilt or reading posture slightly increases the allowed yaw threshold.
 ROLL_COMPENSATION_START_DEGREES = 10.0
@@ -59,7 +59,7 @@ FLIP_YAW_DIRECTION = False
 ENABLE_LOOKING_DOWN_DETECTION = True
 
 # Learn the candidate's natural reading/camera posture before evaluating down.
-NEUTRAL_CALIBRATION_FRAMES = 5
+NEUTRAL_CALIBRATION_FRAMES = 12
 
 # Looking down must differ clearly from the candidate's calibrated neutral pose.
 DOWN_PITCH_CHANGE_THRESHOLD_DEGREES = 12.0
@@ -69,14 +69,14 @@ DOWN_GEOMETRY_CHANGE_STRONG = 0.115
 
 # The down condition must remain for multiple frames.
 # At an 800 ms capture interval, 2 frames avoids brief reading/keyboard movement.
-DOWN_CONFIRMATION_FRAMES = 2
+DOWN_CONFIRMATION_FRAMES = 4
 
 # Neutral baseline adapts very slowly after calibration.
 NEUTRAL_BASELINE_UPDATE_ALPHA = 0.02
 
 
 # Angle smoothing remains responsive while reducing landmark jitter.
-ANGLE_SMOOTHING_ALPHA = 0.82
+ANGLE_SMOOTHING_ALPHA = 0.65
 
 
 _smoothed_yaw = None

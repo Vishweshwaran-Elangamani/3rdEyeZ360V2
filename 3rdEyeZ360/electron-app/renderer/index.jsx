@@ -10,6 +10,8 @@ import Instructions from "./pages/candidate/Instructions";
 import WaitScreen from "./pages/candidate/WaitScreen";
 import ActiveExam from "./pages/candidate/ActiveExam";
 import ExaminerDashboard from "./pages/examiner/ExaminerDashboard";
+import InterviewerDashboard from "./pages/interviewer/InterviewerDashboard";
+import TemporaryCandidateDashboard from "./pages/temporary-candidate/TemporaryCandidateDashboard";
 import AdminPanel from "./pages/admin/AdminPanel";
 import useAuthStore from "./store/authStore";
 import useExamStore from "./store/examStore";
@@ -996,6 +998,22 @@ const handleLogout = useCallback(async () => {
       return;
     }
 
+    if (role === "INTERVIEWER") {
+      setScreen("interviewer");
+      screenRef.current = "interviewer";
+      setBootstrapping(false);
+      bootstrapDoneRef.current = true;
+      return;
+    }
+
+    if (role === "TEMPORARYCANDIDATE") {
+      setScreen("temporary-candidate");
+      screenRef.current = "temporary-candidate";
+      setBootstrapping(false);
+      bootstrapDoneRef.current = true;
+      return;
+    }
+
     if (role === "EXAMINER") {
       setScreen("examiner");
       screenRef.current = "examiner";
@@ -1058,6 +1076,46 @@ const handleLogout = useCallback(async () => {
           bootstrapDoneRef.current = true;
         }
 
+        return;
+      }
+
+      if (role === "INTERVIEWER") {
+        if (!cancelled) {
+          setScreen("interviewer");
+          screenRef.current = "interviewer";
+          setBootstrapping(false);
+          bootstrapDoneRef.current = true;
+        }
+        return;
+      }
+
+      if (role === "TEMPORARYCANDIDATE") {
+        if (!cancelled) {
+          setScreen("temporary-candidate");
+          screenRef.current = "temporary-candidate";
+          setBootstrapping(false);
+          bootstrapDoneRef.current = true;
+        }
+        return;
+      }
+
+      if (role === "INTERVIEWER") {
+        if (!cancelled) {
+          setScreen("interviewer");
+          screenRef.current = "interviewer";
+          setBootstrapping(false);
+          bootstrapDoneRef.current = true;
+        }
+        return;
+      }
+
+      if (role === "TEMPORARYCANDIDATE") {
+        if (!cancelled) {
+          setScreen("temporary-candidate");
+          screenRef.current = "temporary-candidate";
+          setBootstrapping(false);
+          bootstrapDoneRef.current = true;
+        }
         return;
       }
 
@@ -1362,6 +1420,8 @@ if (
   if (screen === "login") return <Login onLogin={handleLogin} />;
   if (screen === "admin") return <AdminPanel />;
   if (screen === "examiner") return <ExaminerDashboard />;
+  if (screen === "interviewer") return <InterviewerDashboard />;
+  if (screen === "temporary-candidate") return <TemporaryCandidateDashboard />;
   if (screen === "candidate-dashboard") {
     return <CandidateDashboard onEnterExam={handleEnterExam} onLogout={handleLogout} />;
   }

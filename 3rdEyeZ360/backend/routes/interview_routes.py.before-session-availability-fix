@@ -1,0 +1,164 @@
+﻿from datetime import datetime, timezone
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from config.database import get_db
+from middleware.auth import require_role
+from models.interview import InterviewCreate, CandidateAssignmentRequest, SessionSelection, ProfilePictureValidation, InterviewStatusUpdate
+from utils.id_generator import generate_custom_id
+
+router=APIRouter(prefix="/api/interviews", tags=["Interviews"])
+def now(): return datetime.now(timezone.utc)
+def clean(d):
+    if not d: return d
+    d=dict(d); d.pop("_id",None)
+    return d
+async def owned_assignment(db, assignment_id, user, interviewer=False):
+    a=await db.interview_assignments.find_one({"assignment_id":assignment_id})
+    if not a: raise HTTPException(404,"Interview assignment not found")
+    field="interviewer_id" if interviewer else "candidate_id"
+    if a.get(field)!=user["user_id"]: raise HTTPException(403,"This interview is not assigned to you")
+    return a
+
+@router.post("")
+async def create_interview(data: InterviewCreate, user=Depends(require_role("Interviewer"))):
+    db=get_db(); iid=await generate_custom_id("interviews","interview_id","INT",6)
+    doc={"interview_id":iid,"name":data.name.strip(),"description":data.description,"site_link":str(data.site_link) if data.site_link else "",
+         "session_type":data.session_type,"duration_minutes":data.duration_minutes,"instructions":data.instructions,
+         "interviewer_id":user["user_id"],"status":"PUBLISHED","created_at":now(),"updated_at":now()}
+    await db.interviews.insert_one(doc)
+    sessions=[]
+    for item in data.sessions:
+        sid=await generate_custom_id("interview_sessions","session_id","ISES",7)
+        s={"session_id":sid,"interview_id":iid,"start_at":item.start_at,"end_at":item.end_at,"capacity":item.capacity,
+           "reserved_count":0,"status":"AVAILABLE"}; await db.interview_sessions.insert_one(s); sessions.append(clean(s))
+    return {"interview":clean(doc),"sessions":sessions}
+
+@router.get("/mine")
+async def my_interviews(user=Depends(require_role("Interviewer"))):
+    db=get_db(); rows=await db.interviews.find({"interviewer_id":user["user_id"]}).sort("created_at",-1).to_list(500)
+    out=[]
+    for row in rows:
+        iid=row["interview_id"]
+        row=clean(row); row["candidate_count"]=await db.interview_assignments.count_documents({"interview_id":iid})
+        row["setup_completed_count"]=await db.interview_assignments.count_documents({"interview_id":iid,"profile_setup_status":"COMPLETED"})
+        out.append(row)
+    return out
+
+@router.post("/{interview_id}/assign")
+async def assign(interview_id: str, data: CandidateAssignmentRequest, user=Depends(require_role("Interviewer"))):
+    db=get_db(); interview=await db.interviews.find_one({"interview_id":interview_id,"interviewer_id":user["user_id"]})
+    if not interview: raise HTTPException(404,"Interview not found")
+    created=[]
+    for cid in dict.fromkeys(data.candidate_ids):
+        candidate=await db.users.find_one({"user_id":cid,"role":"TemporaryCandidate","status":"Active"})
+        if not candidate: raise HTTPException(400,f"Invalid temporary candidate: {cid}")
+        if await db.interview_assignments.find_one({"interview_id":interview_id,"candidate_id":cid}): continue
+        aid=await generate_custom_id("interview_assignments","assignment_id","IASN",7)
+        doc={"assignment_id":aid,"interview_id":interview_id,"interviewer_id":user["user_id"],"candidate_id":cid,
+             "profile_setup_status":"PENDING","profile_picture_url":"","selected_session_id":None,
+             "interview_status":"ASSIGNED","created_at":now(),"updated_at":now()}
+        await db.interview_assignments.insert_one(doc); created.append(clean(doc))
+    return {"created":created,"count":len(created)}
+
+@router.get("/{interview_id}/candidates")
+async def candidates(interview_id: str, user=Depends(require_role("Interviewer"))):
+    db=get_db(); interview=await db.interviews.find_one({"interview_id":interview_id,"interviewer_id":user["user_id"]})
+    if not interview: raise HTTPException(404,"Interview not found")
+    rows=await db.interview_assignments.find({"interview_id":interview_id}).to_list(500); out=[]
+    for a in rows:
+        c=await db.users.find_one({"user_id":a["candidate_id"]}); a=clean(a); a["candidate"]=clean(c); out.append(a)
+    return out
+
+@router.get("/schedule/today")
+async def today(user=Depends(require_role("Interviewer"))):
+    db=get_db(); start=now().replace(hour=0,minute=0,second=0,microsecond=0); end=start.replace(hour=23,minute=59,second=59)
+    rows=await db.interview_assignments.find({"interviewer_id":user["user_id"],"scheduled_start_at":{"$gte":start,"$lte":end}}).sort("scheduled_start_at",1).to_list(500)
+    out=[]
+    for a in rows:
+        a=clean(a); a["candidate"]=clean(await db.users.find_one({"user_id":a["candidate_id"]})); a["interview"]=clean(await db.interviews.find_one({"interview_id":a["interview_id"]})); out.append(a)
+    return out
+
+@router.get("/candidate/mine")
+async def candidate_mine(user=Depends(require_role("TemporaryCandidate"))):
+    db=get_db(); rows=await db.interview_assignments.find({"candidate_id":user["user_id"]}).sort("created_at",-1).to_list(100); out=[]
+    for a in rows:
+        a=clean(a); a["interview"]=clean(await db.interviews.find_one({"interview_id":a["interview_id"]}));
+        a["sessions"]=[clean(x) for x in await db.interview_sessions.find({"interview_id":a["interview_id"],"status":"AVAILABLE"}).sort("start_at",1).to_list(100)]; out.append(a)
+    return out
+
+@router.post("/assignments/{assignment_id}/profile")
+async def save_profile(assignment_id: str, data: ProfilePictureValidation, user=Depends(require_role("TemporaryCandidate"))):
+    db=get_db(); await owned_assignment(db,assignment_id,user)
+    if not data.valid or data.face_count!=1: raise HTTPException(400,"A clear image containing exactly one face is required")
+    await db.interview_assignments.update_one({"assignment_id":assignment_id},{"$set":{"profile_picture_url":data.image_url,"profile_validation":data.model_dump(),"profile_setup_status":"PICTURE_VALIDATED","updated_at":now()}})
+    return {"message":"Profile picture accepted"}
+
+@router.post("/assignments/{assignment_id}/session")
+async def choose_session(assignment_id: str, data: SessionSelection, user=Depends(require_role("TemporaryCandidate"))):
+    db=get_db(); a=await owned_assignment(db,assignment_id,user)
+    if a.get("selected_session_id"): raise HTTPException(409,"Your interview session is already fixed")
+    session=await db.interview_sessions.find_one_and_update({"session_id":data.session_id,"interview_id":a["interview_id"],"status":"AVAILABLE","$expr":{"$lt":["$reserved_count","$capacity"]}}, {"$inc":{"reserved_count":1}}, return_document=True)
+    if not session: raise HTTPException(409,"The selected session is no longer available")
+    await db.interview_assignments.update_one({"assignment_id":assignment_id,"selected_session_id":None},{"$set":{"selected_session_id":data.session_id,"scheduled_start_at":session["start_at"],"scheduled_end_at":session["end_at"],"profile_setup_status":"COMPLETED","interview_status":"SCHEDULED","updated_at":now()}})
+    await db.users.update_one({"user_id":user["user_id"]},{"$set":{"profile_setup_status":"COMPLETED"}})
+    return {"message":"Setup completed. Your session is fixed.","session":clean(session)}
+
+@router.post("/assignments/{assignment_id}/status")
+async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(require_role("Interviewer"))):
+    db=get_db(); await owned_assignment(db,assignment_id,user,True)
+    await db.interview_assignments.update_one({"assignment_id":assignment_id},{"$set":{"interview_status":data.status,"updated_at":now(), **({"started_at":now()} if data.status=="STARTED" else {}), **({"completed_at":now()} if data.status=="COMPLETED" else {})}})
+    return {"message":f"Interview status changed to {data.status}"}
+
+
+@router.post("/exam-style")
+async def create_exam_style_interview(payload: dict, user=Depends(require_role("Interviewer"))):
+    """Create an interview from the same complete form and validation payload used by CreateExam."""
+    db = get_db()
+    name = str(payload.get("name") or payload.get("exam_name") or "").strip()
+    if len(name) < 3:
+        raise HTTPException(400, "Interview name must contain at least 3 characters")
+    project_id = str(payload.get("project_id") or "").strip()
+    if not project_id:
+        raise HTTPException(400, "Select Project is required")
+    allowed = payload.get("allowed_websites") or []
+    if not isinstance(allowed, list) or not allowed:
+        raise HTTPException(400, "Add at least one allowed website")
+    exam_type = str(payload.get("exam_type") or "SINGLE_SESSION").upper()
+    session_type = "MULTI_SESSION" if exam_type == "MULTI_SESSION" else "SINGLE_SESSION"
+    iid = await generate_custom_id("interviews", "interview_id", "INT", 6)
+    created = now()
+    doc = {
+        "interview_id": iid, "name": name, "description": payload.get("description", ""),
+        "project_id": project_id, "site_link": allowed[0], "allowed_websites": allowed,
+        "session_type": session_type, "session_stop_mode": payload.get("session_stop_mode", "BOTH"),
+        "duration_minutes": int(payload.get("duration_minutes") or 0),
+        "violation_threshold": int(payload.get("violation_threshold") or 10),
+        "instructions": payload.get("instructions") or payload.get("candidate_instructions") or "",
+        "interviewer_id": user["user_id"], "status": str(payload.get("status") or "Published").upper(),
+        "created_at": created, "updated_at": created
+    }
+    await db.interviews.insert_one(doc)
+    frames = payload.get("timeframes") or []
+    if session_type == "SINGLE_SESSION":
+        frames = [{"date": payload.get("date"), "start_time": payload.get("start_time"), "end_time": payload.get("end_time")} ]
+    sessions = []
+    for frame in frames:
+        date_text = str(frame.get("date") or "").strip()
+        start_text = str(frame.get("start_time") or frame.get("start") or "").strip()
+        end_text = str(frame.get("end_time") or frame.get("end") or "").strip()
+        if not date_text or not start_text or not end_text:
+            continue
+        try:
+            start_at = datetime.fromisoformat(f"{date_text}T{start_text}").replace(tzinfo=timezone.utc)
+            end_at = datetime.fromisoformat(f"{date_text}T{end_text}").replace(tzinfo=timezone.utc)
+        except ValueError:
+            raise HTTPException(400, "Invalid interview date or time")
+        sid = await generate_custom_id("interview_sessions", "session_id", "ISES", 7)
+        session = {"session_id": sid, "interview_id": iid, "start_at": start_at, "end_at": end_at,
+                   "capacity": int(frame.get("capacity") or 1), "reserved_count": 0, "status": "AVAILABLE"}
+        await db.interview_sessions.insert_one(session); sessions.append(clean(session))
+    if not sessions:
+        await db.interviews.delete_one({"interview_id": iid})
+        raise HTTPException(400, "At least one valid interview session is required")
+    return {"interview": clean(doc), "sessions": sessions}
+

@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Relevantz Technology Services, Inc.
+# Copyright (c) 2026 Relevantz Technology Services, Inc.
 # All Rights Reserved Worldwide.
 #
 # File      : auth.py
@@ -30,7 +30,7 @@ security = HTTPBearer(auto_error=False)
 
 
 def extract_role(roles: list) -> str:
-    priority = ["Admin", "Examiner", "Candidate"]
+    priority = ["Admin", "Interviewer", "Examiner", "TemporaryCandidate", "Candidate"]
     lowered = [str(value).lower() for value in (roles or [])]
 
     for role in priority:

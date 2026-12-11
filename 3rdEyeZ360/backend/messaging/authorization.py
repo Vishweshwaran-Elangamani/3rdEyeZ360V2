@@ -88,8 +88,8 @@ async def authorize_conversation(
 
     examiner_id = str(pick(exam, "examinerid", "examiner_id") or "")
 
-    if role in {"Examiner", "Admin"}:
-        if role == "Examiner" and examiner_id != user_id:
+    if role in {"Examiner", "Interviewer", "Admin"}:
+        if role in {"Examiner", "Interviewer"} and examiner_id != user_id:
             raise HTTPException(status_code=403, detail="Exam access denied")
         if conversation_type == PRIVATE:
             if not candidate_id:
@@ -118,7 +118,7 @@ async def authorize_conversation(
             "examinerid": examiner_id,
         }
 
-    if role == "Candidate":
+    if role in {"Candidate", "TemporaryCandidate"}:
         assessment = await find_assessment(db, exam_id, user_id, assessment_id)
         if not assessment:
             raise HTTPException(

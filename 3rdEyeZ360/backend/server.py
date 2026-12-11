@@ -35,6 +35,7 @@ from routes.assessment_routes import router as assessment_router
 from routes.auth_routes import router as auth_router
 from routes.chat_routes import router as chat_router
 from routes.exam_routes import router as exam_router
+from routes.interview_routes import router as interview_router
 from routes.notification_routes import router as notification_router
 from routes.request_routes import router as request_router
 from routes.user_routes import router as user_router
@@ -60,6 +61,7 @@ app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(project_router)
 app.include_router(exam_router)
+app.include_router(interview_router)
 app.include_router(assessment_router)
 app.include_router(chat_router)
 app.include_router(request_router)
