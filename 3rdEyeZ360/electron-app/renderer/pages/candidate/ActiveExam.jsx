@@ -63,7 +63,6 @@ const THEMES = {
     infoBg: "rgba(109,165,255,0.12)",
     glowAccent: "0 8px 32px rgba(91,140,255,0.28), 0 0 60px rgba(160,101,255,0.15)",
     overlay: "rgba(3, 5, 10, 0.88)",
-    // Timer palette â€” soft, non-glaring
     timerPillBg: "rgba(20, 24, 38, 0.55)",
     timerPillBorder: "rgba(255, 255, 255, 0.08)",
     timerConsumed: "rgba(255, 255, 255, 0.09)",
@@ -112,7 +111,6 @@ const THEMES = {
     infoBg: "rgba(37,99,235,0.12)",
     glowAccent: "0 12px 40px rgba(75,96,232,0.25), 0 0 60px rgba(124,58,237,0.15)",
     overlay: "rgba(15, 20, 36, 0.85)",
-    // Timer palette â€” soft, print-friendly
     timerPillBg: "rgba(255, 255, 255, 0.75)",
     timerPillBorder: "rgba(20, 28, 60, 0.10)",
     timerConsumed: "rgba(20, 28, 60, 0.10)",
@@ -156,11 +154,6 @@ function useTheme() {
 
 /* ============= Timer Pill (curved vertical rectangle with tick marks) ============= */
 
-/**
- * Precompute N tick positions clockwise around the inside perimeter of a
- * rounded rectangle. Each tick returns { x, y, nx, ny } where (nx, ny) is a
- * unit vector pointing INWARD (perpendicular to the edge).
- */
 function computeTicks(W, H, R, N) {
   const straightTop = W - 2 * R;
   const straightSide = H - 2 * R;
@@ -176,7 +169,6 @@ function computeTicks(W, H, R, N) {
       nx = 0,
       ny = 0;
 
-    // Segments, clockwise, starting at (R, 0) â€” top-left corner point
     if (d < straightTop) {
       x = R + d;
       y = 0;
@@ -232,12 +224,11 @@ function computeTicks(W, H, R, N) {
 function TimerPill({ remainingMs, totalMs, theme }) {
   const t = THEMES[theme];
 
-  // Pill geometry â€” bigger, since it now lives in the sidebar as a focal element
   const W = 130;
   const H = 160;
   const R = 34;
-  const N = 60; // number of tick marks around the pill
-  const inset = 6; // gap between edge and tick start
+  const N = 60;
+  const inset = 6;
   const tickLen = 9;
 
   const ticks = useMemo(() => computeTicks(W, H, R, N), []);
@@ -247,28 +238,22 @@ function TimerPill({ remainingMs, totalMs, theme }) {
   const pctRemaining = Math.min(1, remaining / total);
   const pctElapsed = 1 - pctRemaining;
 
-  // Number of ticks still "alive"
   const remainingTicks =
     totalMs > 0 ? Math.max(0, Math.min(N, Math.ceil(pctRemaining * N))) : N;
   const consumed = N - remainingTicks;
 
-  // Color band for the currently-remaining ticks (soft, non-glaring)
-  //   0..60% elapsed  â†’ soft green
-  //  60..90% elapsed  â†’ soft warm yellow
-  //  90..100% elapsed â†’ soft red
   let liveColor;
   if (pctElapsed < 0.6) liveColor = t.timerGreen;
   else if (pctElapsed < 0.9) liveColor = t.timerYellow;
   else liveColor = t.timerRed;
 
-  // Break the remaining time into H:MM (main) and SS (secondary)
   const totalSecs = Math.max(0, Math.floor(remaining / 1000));
   const h = Math.floor(totalSecs / 3600);
   const m = Math.floor((totalSecs % 3600) / 60);
   const s = totalSecs % 60;
 
-  const mainText = totalMs > 0 ? `${h}:${String(m).padStart(2, "0")}` : "â€”:â€”";
-  const secText = totalMs > 0 ? String(s).padStart(2, "0") : "â€”";
+  const mainText = totalMs > 0 ? `${h}:${String(m).padStart(2, "0")}` : "—:—";
+  const secText = totalMs > 0 ? String(s).padStart(2, "0") : "—";
 
   return (
     <div
@@ -290,7 +275,6 @@ function TimerPill({ remainingMs, totalMs, theme }) {
         viewBox={`0 0 ${W} ${H}`}
         style={{ position: "absolute", inset: 0, overflow: "visible" }}
       >
-        {/* Pill background */}
         <rect
           x={0.5}
           y={0.5}
@@ -304,7 +288,6 @@ function TimerPill({ remainingMs, totalMs, theme }) {
           style={{ transition: "fill 0.6s ease, stroke 0.6s ease" }}
         />
 
-        {/* Tick marks around the inside perimeter */}
         {ticks.map((tk, i) => {
           const isRemaining = i >= consumed;
           const stroke = isRemaining ? liveColor : t.timerConsumed;
@@ -330,7 +313,6 @@ function TimerPill({ remainingMs, totalMs, theme }) {
         })}
       </svg>
 
-      {/* Text stack â€” main H:MM on top (elongated), seconds below (small) */}
       <div
         style={{
           position: "relative",
@@ -501,9 +483,9 @@ function formatStatus(status) {
     status === undefined ||
     status === null ||
     String(status).trim() === "" ||
-    String(status).trim() === "â€”"
+    String(status).trim() === "—"
   ) {
-    return "â€”";
+    return "—";
   }
 
   const labels = {
@@ -580,12 +562,14 @@ function normalizeExam(raw) {
     candidateid: pick(raw.candidateid, raw.candidate_id),
     name: pick(raw.name, raw.examname, raw.exam_name, "Exam"),
     description: pick(raw.description, raw.examdescription, raw.exam_description, ""),
-    date: pick(raw.date, raw.examdate, raw.exam_date, "â€”"),
-    starttime: pick(raw.starttime, raw.start_time, raw.examstarttime, raw.exam_start_time, "â€”"),
-    endtime: pick(raw.endtime, raw.end_time, raw.examendtime, raw.exam_end_time, "â€”"),
+    date: pick(raw.date, raw.examdate, raw.exam_date, "—"),
+    starttime: pick(raw.starttime, raw.start_time, raw.examstarttime, raw.exam_start_time, "—"),
+    endtime: pick(raw.endtime, raw.end_time, raw.examendtime, raw.exam_end_time, "—"),
     durationminutes: Number(pick(raw.durationminutes, raw.duration_minutes, 0) || 0),
     timeextensionminutes: Number(pick(raw.timeextensionminutes, raw.time_extension_minutes, 0) || 0),
+    startedat: pick(raw.startedat, raw.started_at),
     sessiondeadlineat: pick(raw.sessiondeadlineat, raw.session_deadline_at),
+    pausedremainingseconds: pick(raw.pausedremainingseconds, raw.paused_remaining_seconds),
     instructions: pick(raw.instructions, ""),
     allowedwebsites: normalizeSites(raw.allowedwebsites, raw.allowed_websites),
     allowedapplications: Array.isArray(pick(raw.allowedapplications, raw.allowed_applications))
@@ -601,7 +585,6 @@ function normalizeExam(raw) {
 }
 function normalizeAssessment(raw) {
   if (!raw) return null;
-  // Assessment lifecycle aliases must win over a stale generic status field.
   const status = toUpper(pick(raw.assessmentstatus, raw.assessment_status, raw.status, ""));
   const finalstatus = toUpper(pick(raw.finalstatus, raw.final_status, ""));
   const examstatus = toUpper(pick(raw.examstatus, raw.exam_status, raw.runtimestatus, raw.status_exam, ""));
@@ -613,12 +596,14 @@ function normalizeAssessment(raw) {
     examinerid: pick(raw.examinerid, raw.examiner_id),
     name: pick(raw.name, raw.examname, raw.exam_name, "Upcoming Exam"),
     description: pick(raw.description, raw.examdescription, raw.exam_description, ""),
-    date: pick(raw.date, raw.examdate, raw.exam_date, "â€”"),
-    starttime: pick(raw.starttime, raw.start_time, raw.examstarttime, raw.exam_start_time, "â€”"),
-    endtime: pick(raw.endtime, raw.end_time, raw.examendtime, raw.exam_end_time, "â€”"),
+    date: pick(raw.date, raw.examdate, raw.exam_date, "—"),
+    starttime: pick(raw.starttime, raw.start_time, raw.examstarttime, raw.exam_start_time, "—"),
+    endtime: pick(raw.endtime, raw.end_time, raw.examendtime, raw.exam_end_time, "—"),
     durationminutes: Number(pick(raw.durationminutes, raw.duration_minutes, 0) || 0),
     timeextensionminutes: Number(pick(raw.timeextensionminutes, raw.time_extension_minutes, 0) || 0),
+    startedat: pick(raw.startedat, raw.started_at),
     sessiondeadlineat: pick(raw.sessiondeadlineat, raw.session_deadline_at),
+    pausedremainingseconds: pick(raw.pausedremainingseconds, raw.paused_remaining_seconds),
     instructions: pick(raw.instructions, ""),
     allowedwebsites: normalizeSites(raw.allowedwebsites, raw.allowed_websites),
     allowedapplications: Array.isArray(pick(raw.allowedapplications, raw.allowed_applications))
@@ -811,7 +796,6 @@ export default function ActiveExam({
     };
   }, []);
 
-  // Stopwatch countdown starts when secured candidate entry is granted.
   const timerStartedAtRef = useRef(null);
   const { accessToken, user } = useAuthStore();
   const waitingSessionId = useExamStore((state) => state.waitingSessionId);
@@ -955,8 +939,6 @@ export default function ActiveExam({
     }
 
     if (monitoringStartedRef.current) {
-      // WaitScreen may already own the shared capture. Calling startCapture again
-      // updates the existing renderer session from basic to full monitoring.
       console.log("[MONITORING] Updating active monitoring to full exam mode.", {
         assessmentId,
         candidateId,
@@ -976,9 +958,6 @@ export default function ActiveExam({
         monitoringMode: "full",
         monitoring_mode: "full",
         reason,
-        // Identity comparison is optional and parallel to all existing
-        // detectors. Only the access-controlled MinIO reference metadata is
-        // forwarded; the large Base64 image is not attached to every frame.
         precheck: precheckMetadata,
         identityComparisonEnabled: precheckMetadata.completed,
         identity_comparison_enabled: precheckMetadata.completed,
@@ -1009,7 +988,6 @@ export default function ActiveExam({
   ]);
 
   useEffect(() => {
-    // Restore the original candidate entry time after refresh or remount.
     if (!assessmentId || timerStartedAtRef.current) return;
 
     const storageKey = getAssessmentTimerStorageKey(assessmentId);
@@ -1047,24 +1025,22 @@ export default function ActiveExam({
 
     return () => {
       cancelled = true;
-      // Keep the shared camera alive during internal React page transitions.
-      // Explicit exit flows call cleanupExamShell() for the real shutdown.
     };
   }, [socket, examId, assessmentId, candidateId]);
 
   const cleanupExamShell = useCallback(async () => {
     monitoringStartedRef.current = false;
     try {
-  stopCandidateWebRTC();
-} catch (error) {
-  console.log("stopCandidateWebRTC failed", error);
-}
+      stopCandidateWebRTC();
+    } catch (error) {
+      console.log("stopCandidateWebRTC failed", error);
+    }
 
-try {
-  stopCameraStream();
-} catch (error) {
-  console.log("stopCameraStream failed", error);
-}
+    try {
+      stopCameraStream();
+    } catch (error) {
+      console.log("stopCameraStream failed", error);
+    }
 
     try { await window.electronAPI?.stopCapture?.(); } catch (error) { console.log("stopCapture failed", error); }
     try { await window.electronAPI?.closeBrowser?.(); } catch (error) { console.log("closeBrowser failed", error); }
@@ -1076,15 +1052,14 @@ try {
   }, []);
 
   const isTemporaryInterview = String(assessmentId || "")
-  .startsWith("INTASM-IASN-");
+    .startsWith("INTASM-IASN-");
 
-// INTERVIEW_THRESHOLD_GUARD_V3
   const exitForViolationThreshold = useCallback(
     async (payload = {}) => {
-    if (isTemporaryInterview) {
-      console.info("[INTERVIEW] Threshold reached. Interview continues.");
-      return;
-    }
+      if (isTemporaryInterview) {
+        console.info("[INTERVIEW] Threshold reached. Interview continues.");
+        return;
+      }
       if (thresholdExitRef.current || completedRef.current) return;
 
       thresholdExitRef.current = true;
@@ -1144,7 +1119,7 @@ try {
         await onReturnToDashboard?.();
       }
     },
-    [cleanupExamShell, clearWaitingSession, onReturnToDashboard],
+    [cleanupExamShell, clearWaitingSession, onReturnToDashboard, isTemporaryInterview],
   );
 
   const confirmDisqualificationExit = useCallback(async () => {
@@ -1168,7 +1143,7 @@ try {
       removalRedirectTimerRef.current = null;
       void exitForViolationThreshold(payload);
     }, 12000);
-  }, [exitForViolationThreshold]);
+  }, [exitForViolationThreshold, isTemporaryInterview]);
   useEffect(() => () => {
     if (removalRedirectTimerRef.current) {
       window.clearTimeout(removalRedirectTimerRef.current);
@@ -1276,7 +1251,7 @@ try {
         console.error(error);
       }
     };
-  }, [exitForViolationThreshold, loadCandidateViolations, scheduleDisqualificationExit]);
+  }, [exitForViolationThreshold, loadCandidateViolations, scheduleDisqualificationExit, isTemporaryInterview]);
 
   useEffect(() => {
     if (!progressiveWarning || warningSecondsLeft <= 0) return undefined;
@@ -1303,7 +1278,7 @@ try {
     setWarningSecondsLeft(0);
     void window.electronAPI?.hideBrowser?.();
     scheduleDisqualificationExit({ ...payload, violation_count: count, allowed_limit: limit });
-  }, [scheduleDisqualificationExit, violationCount, violationLimit]);
+  }, [scheduleDisqualificationExit, violationCount, violationLimit, isTemporaryInterview]);
   const reportInterruption = useCallback(async (reason, source) => {
     if (!entryGrantedRef.current || completedRef.current || intentionalExitRef.current || !assessmentId || !accessToken) {
       return;
@@ -1341,8 +1316,6 @@ try {
   }, [allowedSites, activeTab]);
   useEffect(() => {
     return () => {
-      // Do not stop camera/WebRTC from this generic component cleanup.
-      // cleanupExamShell() handles genuine assessment exits.
       window.electronAPI?.closeBrowser?.().catch?.(() => {});
     };
   }, []);
@@ -1357,10 +1330,10 @@ try {
   );
 
   const activeUrl = allowedSites[activeTab] || allowedSites[0] || null;
-  const assessmentStatus = liveAssessment?.status || normalizedAssessment?.status || merged.status || "â€”";
-  const examStatus = liveExam?.examstatus || liveExam?.status || merged.examstatus || "â€”";
+  const assessmentStatus = liveAssessment?.status || normalizedAssessment?.status || merged.status || "—";
+  const examStatus = liveExam?.examstatus || liveExam?.status || merged.examstatus || "—";
   const isExamRunning = canonicalStatus(examStatus) === "RUNNING";
-  const isPaused = pauseLocked || canonicalStatus(assessmentStatus) === "PAUSED";
+  const isPaused = pauseLocked || canonicalStatus(assessmentStatus) === "PAUSED" || canonicalStatus(examStatus) === "PAUSED";
 
   const safeElectron = useCallback(async (runner, fallbackMessage, options = {}) => {
     const { silent = false } = options;
@@ -1377,8 +1350,6 @@ try {
       return false;
     }
   }, []);
-
-
 
   const obtainEntryPermission = useCallback(async () => {
     if (!isExamRunning || completedRef.current || intentionalExitRef.current) {
@@ -1428,8 +1399,6 @@ try {
         entryGrantedRef.current = true;
         intentionalExitRef.current = false;
         heartbeatFailureRef.current = false;
-        // Persist the first successful candidate-entry time. Never overwrite it
-        // during refresh, remount, pause, resume, or repeated /enter calls.
         if (!timerStartedAtRef.current) {
           const storageKey = getAssessmentTimerStorageKey(assessmentId);
           let startedAt = Date.now();
@@ -1451,7 +1420,7 @@ try {
           timerStartedAtRef.current = startedAt;
           setNow(Date.now());
         }
-clearWaitingSession();
+        clearWaitingSession();
         if (response.data?.exam) {
           setLiveExam(normalizeExam(response.data.exam));
         }
@@ -1501,11 +1470,9 @@ clearWaitingSession();
     cleanupExamShell,
     onReturnToDashboard,
     startAiMonitoring,
+    examId,
   ]);
 
-  // Establish the ACTIVE backend session as soon as the active workspace mounts.
-  // Previously this was only attempted while opening an allowed website, so the
-  // camera could be live while the persisted assessment remained READY.
   useEffect(() => {
     if (!isExamRunning || !assessmentId || !accessToken) return;
     if (entryGrantedRef.current || entryRequestRef.current) return;
@@ -1544,7 +1511,6 @@ clearWaitingSession();
 
   const showBrowserForActiveState = useCallback(async () => {
     if (!window.electronAPI || completedRef.current || violationsOpen || identityBlocked || progressiveWarning?.level === "REMOVAL") return false;
-    // BROWSER_ATTACH_RETRY_V2
     let shown = await safeElectron(() => window.electronAPI.showBrowser(), "Failed to show secured browser.", { silent: true });
     if (!shown) {
       await new Promise((resolve) => window.setTimeout(resolve, 250));
@@ -1554,8 +1520,6 @@ clearWaitingSession();
     const resized = await safeElectron(() => resizeBrowserToArea(), "Failed to resize BrowserView", { silent: false });
     if (!resized) return false;
     await safeElectron(() => window.electronAPI.restoreBrowser(), "Failed to restore secured browser.", { silent: true });
-    // Routine status polling, Socket.IO updates, and resize synchronization must
-    // never steal keyboard focus from the embedded React chat composer.
     return true;
   }, [resizeBrowserToArea, safeElectron, violationsOpen, identityBlocked, progressiveWarning?.level]);
 
@@ -1624,11 +1588,6 @@ clearWaitingSession();
 
       const entryAllowed = await obtainEntryPermission();
 
-      /*
-       * A cancelled React effect only means this particular effect instance
-       * became stale. It does not mean that the assessment is ending.
-       * Never shut down the shared camera/WebRTC connection for cancellation.
-       */
       if (cancelled || completedRef.current) {
         return;
       }
@@ -1758,11 +1717,8 @@ clearWaitingSession();
     };
   }, [isPaused, identityBlocked, violationsOpen, resizeBrowserToArea]);
 
-
-
   const finishExam = useCallback(async () => {
     if (completedRef.current) return;
-    // Remove the persisted timer only when the assessment genuinely finishes.
     try {
       const storageKey = getAssessmentTimerStorageKey(assessmentId);
       if (storageKey) localStorage.removeItem(storageKey);
@@ -1777,7 +1733,7 @@ clearWaitingSession();
     monitoringStartedRef.current = false;
     await cleanupExamShell();
     onComplete?.();
-  }, [cleanupExamShell, onComplete]);
+  }, [cleanupExamShell, onComplete, assessmentId]);
 
   const returnToDashboardSafe = useCallback(async () => {
     if (completedRef.current || returningRef.current || returning) return;
@@ -1799,7 +1755,6 @@ clearWaitingSession();
   useEffect(() => {
     if (!entryGrantedRef.current || !sessionIdRef.current || !assessmentId || !accessToken) return;
     let cancelled = false;
-    // INTERVIEW_STALE_HEARTBEAT_GUARD_V1
     let sessionInvalidated = false;
     const sendHeartbeat = async () => {
       if (sessionInvalidated) return;
@@ -1824,10 +1779,6 @@ clearWaitingSession();
           return;
         }
         if (statusCode === 409 && !heartbeatFailureRef.current) {
-          // A locked assessment returns 409 to heartbeat. Do not immediately
-          // clean up and navigate because that closes the native removal alert
-          // before the candidate can read it. Route through the same 6.5-second
-          // violation-removal notice used by detection, polling, and Socket.IO.
           heartbeatFailureRef.current = true;
           presentViolationRemoval({
             ...(error?.response?.data || {}),
@@ -1916,7 +1867,7 @@ clearWaitingSession();
         return;
       }
       if (action === "PAUSE") {
-setPauseLocked(true);
+        setPauseLocked(true);
         setLiveAssessment((prev) => ({ ...(prev || {}), status: "PAUSED", assessmentstatus: "PAUSED" }));
         setStatusMsg("Your assessment has been paused by the examiner.");
         setBrowserError("");
@@ -1924,7 +1875,7 @@ setPauseLocked(true);
         return;
       }
       if (action === "RESUME") {
-setPauseLocked(false);
+        setPauseLocked(false);
         setLiveAssessment((prev) => ({ ...(prev || {}), status: "ACTIVE", assessmentstatus: "ACTIVE" }));
         setStatusMsg("Your assessment has been resumed.");
         setBrowserError("");
@@ -2000,7 +1951,7 @@ setPauseLocked(false);
         setBrowserError("");
         return;
       }
-      if (assessmentStatusValue === "PAUSED") {
+      if (assessmentStatusValue === "PAUSED" || examStatusValue === "PAUSED") {
         setPauseLocked(true);
         setBrowserError("");
         await hideBrowserForPause();
@@ -2016,7 +1967,7 @@ setPauseLocked(false);
     } finally {
       setChecking(false);
     }
-  }, [examId, assessmentId, accessToken, finishExam, hideBrowserForPause, showBrowserForActiveState, presentViolationRemoval]);
+  }, [examId, assessmentId, accessToken, finishExam, hideBrowserForPause, showBrowserForActiveState, presentViolationRemoval, nativeLive]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2064,13 +2015,13 @@ setPauseLocked(false);
       }
     };
 
-      const onViolationDismissed = async (payload) => {
-        const payloadAssessmentId = pick(payload?.assessmentid, payload?.assessment_id, payload?.assessment?.assessmentid, payload?.assessment?.assessment_id);
-        if (payloadAssessmentId && String(payloadAssessmentId) !== String(assessmentId)) return;
-        await loadCandidateViolations({ silent: true });
-        if (payload?.assessment) await onAssessmentUpdated(payload.assessment);
-        setStatusMsg("A reviewed violation was dismissed and your violation count was updated.");
-      };
+    const onViolationDismissed = async (payload) => {
+      const payloadAssessmentId = pick(payload?.assessmentid, payload?.assessment_id, payload?.assessment?.assessmentid, payload?.assessment?.assessment_id);
+      if (payloadAssessmentId && String(payloadAssessmentId) !== String(assessmentId)) return;
+      await loadCandidateViolations({ silent: true });
+      if (payload?.assessment) await onAssessmentUpdated(payload.assessment);
+      setStatusMsg("A reviewed violation was dismissed and your violation count was updated.");
+    };
     socket.on("exam_updated", onExamUpdated);
     socket.on("assessment_updated", onAssessmentUpdated);
     socket.on("violation_dismissed", onViolationDismissed);
@@ -2082,10 +2033,11 @@ setPauseLocked(false);
       socket.off("request_reviewed", onAssessmentUpdated);
     };
   }, [socket, examId, assessmentId, finishExam, hideBrowserForPause, showBrowserForActiveState, presentViolationRemoval, loadCandidateViolations]);
+
   const baseDurationMinutes = Number(merged.durationminutes || normalizedExam?.durationminutes || 0);
   const extensionMinutes = Number(pick(liveExam?.timeextensionminutes, liveExam?.time_extension_minutes, normalizedExam?.timeextensionminutes, 0) || 0);
   const durationMinutes = Math.max(0, baseDurationMinutes + extensionMinutes);
-  const totalMs = durationMinutes > 0 ? durationMinutes * 60 * 1000 : 0;
+  const baseTotalMs = durationMinutes > 0 ? durationMinutes * 60 * 1000 : 0;
   const deadlineValue = pick(
     liveExam?.sessiondeadlineat,
     liveExam?.session_deadline_at,
@@ -2095,23 +2047,54 @@ setPauseLocked(false);
     liveAssessment?.session_deadline_at,
   );
   const authoritativeDeadlineMs = parseServerDateMs(deadlineValue);
-  // The shared exam-session deadline is authoritative. Candidate entry time is
-  // retained only as a legacy fallback when an older exam has no deadline.
+  const startedAtMs = parseServerDateMs(
+    pick(liveExam?.startedat, liveExam?.started_at, normalizedExam?.startedat, normalizedExam?.started_at)
+  );
+  const pausedRemainingRaw = pick(
+    liveExam?.pausedremainingseconds,
+    liveExam?.paused_remaining_seconds,
+    normalizedExam?.pausedremainingseconds,
+    normalizedExam?.paused_remaining_seconds,
+  );
+  const hasPausedRemaining =
+    pausedRemainingRaw !== undefined &&
+    pausedRemainingRaw !== null &&
+    pausedRemainingRaw !== "" &&
+    Number.isFinite(Number(pausedRemainingRaw));
+
+  useEffect(() => {
+    if (!isExamRunning || authoritativeDeadlineMs > 0 || baseTotalMs <= 0 || timerStartedAtRef.current) {
+      return;
+    }
+    const fallbackStart = startedAtMs > 0 ? startedAtMs : Date.now();
+    timerStartedAtRef.current = fallbackStart;
+    const storageKey = getAssessmentTimerStorageKey(assessmentId);
+    if (storageKey) {
+      try {
+        localStorage.setItem(storageKey, String(fallbackStart));
+      } catch {}
+    }
+    setNow(Date.now());
+  }, [isExamRunning, authoritativeDeadlineMs, baseTotalMs, startedAtMs, assessmentId]);
+
   const elapsedMs = timerStartedAtRef.current
     ? Math.max(0, now - timerStartedAtRef.current)
     : 0;
-  const remainingMs = authoritativeDeadlineMs > 0
-    ? Math.max(0, authoritativeDeadlineMs - now)
-    : totalMs > 0
-      ? timerStartedAtRef.current
-        ? Math.max(0, totalMs - elapsedMs)
-        : totalMs
-      : 0;
+  const remainingMs = isPaused && hasPausedRemaining
+    ? Math.max(0, Number(pausedRemainingRaw) * 1000)
+    : authoritativeDeadlineMs > 0
+      ? Math.max(0, authoritativeDeadlineMs - now)
+      : baseTotalMs > 0
+        ? timerStartedAtRef.current
+          ? Math.max(0, baseTotalMs - elapsedMs)
+          : baseTotalMs
+        : 0;
+  const totalMs = Math.max(baseTotalMs, remainingMs);
 
   const fiveMinuteThresholdMs = 5 * 60 * 1000;
   useEffect(() => {
     if (fiveMinuteAlertShownRef.current || totalMs <= fiveMinuteThresholdMs) return;
-    if (!timerStartedAtRef.current || remainingMs <= 0 || remainingMs > fiveMinuteThresholdMs) return;
+    if ((!timerStartedAtRef.current && authoritativeDeadlineMs <= 0) || remainingMs <= 0 || remainingMs > fiveMinuteThresholdMs) return;
     const sessionNumber = Number(pick(merged.sessionnumber, merged.session_number, 1) || 1);
     const key = assessmentId ? `3rdeyez360.five-minute-alert.${assessmentId}.${sessionNumber}` : null;
     try {
@@ -2125,12 +2108,12 @@ setPauseLocked(false);
     }
     fiveMinuteAlertShownRef.current = true;
     setFiveMinuteAlertOpen(true);
-  }, [remainingMs, totalMs, assessmentId, merged.sessionnumber, merged.session_number]);
+  }, [remainingMs, totalMs, authoritativeDeadlineMs, assessmentId, merged.sessionnumber, merged.session_number]);
 
   const stopMode = toUpper(pick(merged.stopmode, merged.stop_mode, "BOTH"));
   const automaticSessionEndEnabled = stopMode === "AUTOMATIC" || stopMode === "BOTH";
   useEffect(() => {
-    if (!automaticSessionEndEnabled || !isExamRunning || totalMs <= 0 || remainingMs > 0) return;
+    if (!automaticSessionEndEnabled || !isExamRunning || isPaused || totalMs <= 0 || remainingMs > 0) return;
     if (!examId || !accessToken || automaticEndRef.current || completedRef.current) return;
     automaticEndRef.current = true;
     const endAtTimerExpiry = async () => {
@@ -2144,13 +2127,11 @@ setPauseLocked(false);
       }
     };
     void endAtTimerExpiry();
-  }, [automaticSessionEndEnabled, isExamRunning, totalMs, remainingMs, examId, accessToken, finishExam]);
+  }, [automaticSessionEndEnabled, isExamRunning, isPaused, totalMs, remainingMs, examId, accessToken, finishExam]);
 
   useEffect(() => {
     return () => {
       if (completedRef.current || intentionalExitRef.current || !entryGrantedRef.current || !assessmentId || !accessToken) return;
-      // A temporary React unmount is not proof of a candidate exit.
-      // Explicit Logout and Return-to-Dashboard still call reportInterruption.
       if (String(assessmentId).startsWith("INTASM-IASN-")) return;
       const sessionId = sessionIdRef.current;
       fetch(`${API}/api/assessments/${assessmentId}/interrupt`, {
@@ -2240,7 +2221,6 @@ setPauseLocked(false);
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-          
           <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.15, minWidth: 0 }}>
             <span
               style={{
@@ -2371,7 +2351,6 @@ setPauseLocked(false);
 
       {/* ============= MAIN BODY ============= */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-        {/* Browser view host */}
         <div
           ref={browserAreaRef}
           style={{
@@ -2383,7 +2362,6 @@ setPauseLocked(false);
           }}
         >
           {nativeLive && <NativeInterviewCall assignmentId={nativeAssignmentId} role="candidate" paused={isPaused} />}
-          {/* Identity mismatch overlay. The native browser remains hidden until identity is restored. */}
           {identityBlocked ? (
             <div role="alert" aria-live="assertive" style={{ position: "absolute", inset: 0, background: t.overlay, backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", zIndex: 110, textAlign: "center", padding: 28, animation: "fadeIn 0.3s ease" }}>
               <div style={{ width: 86, height: 86, borderRadius: 24, background: t.dangerGradient, display: "flex", alignItems: "center", justifyContent: "center", color: "#ffffff", boxShadow: `0 18px 48px ${t.danger}55`, marginBottom: 22 }}>
@@ -2396,7 +2374,6 @@ setPauseLocked(false);
               {identityBlockDetails?.similarity !== undefined && identityBlockDetails?.similarity !== null ? <div style={{ marginTop: 14, color: "rgba(255,255,255,0.5)", fontSize: 10.5, fontFamily: "'JetBrains Mono', monospace" }}>Comparison score: {Number(identityBlockDetails.similarity).toFixed(4)}</div> : null}
             </div>
           ) : null}
-          {/* Pause overlay */}
           {isPaused && !identityBlocked ? (
             <div
               style={{
@@ -2465,15 +2442,16 @@ setPauseLocked(false);
                   letterSpacing: -0.4,
                 }}
               >
-                Assessment Paused
+                {isTemporaryInterview ? "Interview Paused" : "Assessment Paused"}
               </h2>
               <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 14, maxWidth: 380, lineHeight: 1.7, margin: 0 }}>
-                Your examiner has paused the assessment. Website access is locked while paused. Please stay available and wait for the exam to resume.
+                {isTemporaryInterview
+                  ? "Your interviewer has paused the interview. Please stay available and wait for the session to resume."
+                  : "Your examiner has paused the assessment. Website access is locked while paused. Please stay available and wait for the exam to resume."}
               </p>
             </div>
           ) : null}
 
-          {/* Browser error banner */}
           {browserError && !isPaused && !identityBlocked ? (
             <div
               style={{
@@ -2505,7 +2483,6 @@ setPauseLocked(false);
             </div>
           ) : null}
 
-          {/* No allowed websites empty state */}
           {!nativeLive && !allowedSites.length ? (
             <div
               style={{
@@ -2562,7 +2539,6 @@ setPauseLocked(false);
             transition: "background 0.55s ease, border-color 0.5s ease",
           }}
         >
-          {/* ============= SMALL TIMER PILL ============= */}
           <div
             style={{
               height: 142,
@@ -2588,7 +2564,7 @@ setPauseLocked(false);
                 lineHeight: 1,
               }}
             >
-              Time remaining
+              {isPaused ? "Timer paused" : "Time remaining"}
             </div>
 
             <div
@@ -2618,8 +2594,7 @@ setPauseLocked(false);
               </div>
             </div>
           </div>
-{/* Candidate-examiner private chat */}
-          {/* Chat and Allowed Websites switchable workspace */}
+
           <div
             style={{
               flex: 1,
@@ -2662,7 +2637,7 @@ setPauseLocked(false);
                     }}
                   >
                     <span style={{ width: 20, height: 1, background: t.accentGradient }} />
-                    Chat with examiner
+                    {isTemporaryInterview ? "Chat with interviewer" : "Chat with examiner"}
                   </span>
 
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -2708,7 +2683,7 @@ setPauseLocked(false);
                         textAlign: "center",
                       }}
                     >
-                      No allowed websites were configured for this assessment.
+                      No allowed websites were configured for this session.
                     </div>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -2927,36 +2902,6 @@ setPauseLocked(false);
               </>
             )}
           </div>
-          
-          <div
-            // style={{
-            //   padding: "10px 20px",
-            //   borderTop: `1px solid ${t.border}`,
-            //   display: "flex",
-            //   alignItems: "center",
-            //   gap: 8,
-            //   flexShrink: 0,
-            //   background: t.surfaceGlass,
-            // }}
-          >
-            {/* <div
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: "50%",
-                background: isPaused ? t.warning : t.success,
-                boxShadow: `0 0 8px ${isPaused ? t.warning : t.success}`,
-                animation: "pulseDot 1.5s ease-in-out infinite",
-                flexShrink: 0,
-              }}
-            /> */}
-            {/* <span style={{ fontSize: 11, color: t.textSecondary, fontWeight: 600 }}>
-              {isPaused ? "Waiting for resume" : "Secured session live"}
-            </span>
-            <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted, letterSpacing: 0.4 }}>
-              Do not close this window
-            </span> */}
-          </div>
         </div>
       </div>
 
@@ -3107,7 +3052,6 @@ setPauseLocked(false);
           </button>
         </div>
       ) : null}
-      {/* Recovery back-to-dashboard button when terminal */}
       {typeof onReturnToDashboard === "function" &&
       (canonicalStatus(assessmentStatus) === "LOCKED" || canonicalStatus(assessmentStatus) === "TERMINATED") ? (
         <div style={{ position: "fixed", right: 20, bottom: 20, zIndex: 120 }}>
@@ -3148,7 +3092,6 @@ setPauseLocked(false);
           </button>
         </div>
       ) : null}
-
     </div>
   );
 }

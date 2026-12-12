@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from math import radians, sin, cos, asin, sqrt
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
@@ -11,6 +11,7 @@ from models.interview import (
     ProfilePictureValidation,
     InterviewStatusUpdate,
 )
+from sockets.monitoring_socket import emit_exam_event
 from utils.id_generator import generate_custom_id
 
 router = APIRouter(prefix="/api/interviews", tags=["Interviews"])
@@ -21,6 +22,18 @@ ALL_PROJECTS_NAME = "All Projects"
 
 def now():
     return datetime.now(timezone.utc)
+
+
+def utc_naive_now():
+    return datetime.utcnow()
+
+
+def to_naive_utc(value):
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
 
 
 def clean(d):
@@ -432,58 +445,207 @@ async def get_interview_location(
 async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(require_role("Interviewer"))):
     db = get_db()
     previous = await owned_assignment(db, assignment_id, user, True)
-    if data.status == "STARTED" and str(previous.get("interview_status") or "").upper() == "STARTED":
+    prev_status = str(previous.get("interview_status") or "").upper()
+    if data.status == "STARTED" and prev_status == "STARTED":
         return {"message": "Interview already started"}
+
+    utc_now = utc_naive_now()
+    exam_id = f"INTEX-{assignment_id}"
+    assessment_id = f"INTASM-{assignment_id}"
+
+    interview = await db.interviews.find_one({"interview_id": previous.get("interview_id")}) or {}
+    existing_bridge_exam = await db.exams.find_one({"$or": [{"examid": exam_id}, {"exam_id": exam_id}]})
+
+    duration = int(
+        (existing_bridge_exam or {}).get("durationminutes")
+        or (existing_bridge_exam or {}).get("duration_minutes")
+        or interview.get("duration_minutes")
+        or 60
+    )
+    threshold = int(
+        (existing_bridge_exam or {}).get("violationthreshold")
+        or (existing_bridge_exam or {}).get("violation_threshold")
+        or interview.get("violation_threshold")
+        or 10
+    )
+    interview_mode = str(interview.get("interview_mode") or "EXTERNAL").upper()
+    websites = interview.get("allowed_websites") or interview.get("allowedwebsites") or []
+    if not isinstance(websites, list):
+        websites = [websites] if websites else []
+    stop_mode = str(
+        (existing_bridge_exam or {}).get("stopmode")
+        or (existing_bridge_exam or {}).get("stop_mode")
+        or interview.get("session_stop_mode")
+        or "BOTH"
+    ).upper()
+
+    assignment_update = {
+        "interview_status": data.status,
+        "updated_at": now(),
+    }
+
+    bridge_exam_update = {
+        "examid": exam_id,
+        "exam_id": exam_id,
+        "name": interview.get("name") or (existing_bridge_exam or {}).get("name") or "Interview",
+        "description": interview.get("description") or (existing_bridge_exam or {}).get("description") or "",
+        "instructions": interview.get("instructions") or (existing_bridge_exam or {}).get("instructions") or "",
+        "allowedwebsites": websites,
+        "allowed_websites": websites,
+        "interview_mode": interview_mode,
+        "examinerid": previous.get("interviewer_id"),
+        "examiner_id": previous.get("interviewer_id"),
+        "durationminutes": duration,
+        "duration_minutes": duration,
+        "violationthreshold": threshold,
+        "violation_threshold": threshold,
+        "stopmode": stop_mode,
+        "stop_mode": stop_mode,
+        "source_type": "INTERVIEW",
+        "source_assignment_id": assignment_id,
+        "updated_at": utc_now,
+        "updatedat": utc_now,
+    }
+
+    if data.status == "STARTED":
+        existing_extension = int(
+            (existing_bridge_exam or {}).get("timeextensionminutes")
+            or (existing_bridge_exam or {}).get("time_extension_minutes")
+            or previous.get("time_extension_minutes")
+            or 0
+        )
+        if prev_status == "PAUSED":
+            paused_remaining = (
+                (existing_bridge_exam or {}).get("paused_remaining_seconds")
+                if (existing_bridge_exam or {}).get("paused_remaining_seconds") is not None
+                else previous.get("paused_remaining_seconds")
+            )
+            if paused_remaining is not None:
+                session_deadline = utc_now + timedelta(seconds=max(0, int(paused_remaining)))
+            else:
+                existing_deadline = to_naive_utc(
+                    (existing_bridge_exam or {}).get("sessiondeadlineat")
+                    or (existing_bridge_exam or {}).get("session_deadline_at")
+                    or previous.get("session_deadline_at")
+                )
+                session_deadline = existing_deadline or (utc_now + timedelta(minutes=max(1, duration + existing_extension)))
+            started_at = to_naive_utc(
+                (existing_bridge_exam or {}).get("startedat")
+                or (existing_bridge_exam or {}).get("started_at")
+                or previous.get("started_at")
+            ) or utc_now
+        else:
+            started_at = utc_now
+            existing_extension = 0
+            session_deadline = utc_now + timedelta(minutes=max(1, duration))
+            assignment_update["admission_status"] = "APPROVED"
+
+        assignment_update.update(
+            {
+                "started_at": started_at,
+                "session_deadline_at": session_deadline,
+                "time_extension_minutes": existing_extension,
+                "paused_at": None,
+                "paused_remaining_seconds": None,
+            }
+        )
+        bridge_exam_update.update(
+            {
+                "status": "RUNNING",
+                "examstatus": "RUNNING",
+                "exam_status": "RUNNING",
+                "startedat": started_at,
+                "started_at": started_at,
+                "sessiondeadlineat": session_deadline,
+                "session_deadline_at": session_deadline,
+                "timeextensionminutes": existing_extension,
+                "time_extension_minutes": existing_extension,
+                "paused_at": None,
+                "pausedat": None,
+                "paused_remaining_seconds": None,
+                "pausedremainingseconds": None,
+            }
+        )
+    elif data.status == "PAUSED":
+        existing_deadline = to_naive_utc(
+            (existing_bridge_exam or {}).get("sessiondeadlineat")
+            or (existing_bridge_exam or {}).get("session_deadline_at")
+            or previous.get("session_deadline_at")
+        )
+        if existing_deadline is None:
+            started_at = to_naive_utc(
+                (existing_bridge_exam or {}).get("startedat")
+                or (existing_bridge_exam or {}).get("started_at")
+                or previous.get("started_at")
+            )
+            existing_extension = int(
+                (existing_bridge_exam or {}).get("timeextensionminutes")
+                or (existing_bridge_exam or {}).get("time_extension_minutes")
+                or previous.get("time_extension_minutes")
+                or 0
+            )
+            if started_at:
+                existing_deadline = started_at + timedelta(minutes=max(1, duration + existing_extension))
+        remaining_seconds = max(0, int((existing_deadline - utc_now).total_seconds())) if existing_deadline else max(0, duration * 60)
+
+        assignment_update.update(
+            {
+                "paused_at": utc_now,
+                "paused_remaining_seconds": remaining_seconds,
+            }
+        )
+        bridge_exam_update.update(
+            {
+                "status": "PAUSED",
+                "examstatus": "PAUSED",
+                "exam_status": "PAUSED",
+                "paused_at": utc_now,
+                "pausedat": utc_now,
+                "paused_remaining_seconds": remaining_seconds,
+                "pausedremainingseconds": remaining_seconds,
+            }
+        )
+    elif data.status == "COMPLETED":
+        assignment_update.update(
+            {
+                "completed_at": now(),
+                "paused_at": None,
+                "paused_remaining_seconds": None,
+            }
+        )
+        bridge_exam_update.update(
+            {
+                "status": "COMPLETED",
+                "examstatus": "COMPLETED",
+                "exam_status": "COMPLETED",
+                "ended_at": utc_now,
+                "endedat": utc_now,
+                "paused_at": None,
+                "pausedat": None,
+                "paused_remaining_seconds": None,
+                "pausedremainingseconds": None,
+            }
+        )
+
     await db.interview_assignments.update_one(
         {"assignment_id": assignment_id},
-        {
-            "$set": {
-                "interview_status": data.status,
-                "updated_at": now(),
-                **({"started_at": now()} if data.status == "STARTED" else {}),
-                **({"completed_at": now()} if data.status == "COMPLETED" else {}),
-            }
-        },
+        {"$set": assignment_update},
     )
-    if data.status == "STARTED":
-        if str(previous.get("interview_status") or "").upper() != "PAUSED":
-            await db.interview_assignments.update_one(
-                {"assignment_id": assignment_id}, {"$set": {"admission_status": "APPROVED"}}
-            )
-        exam_id = f"INTEX-{assignment_id}"
+
+    if data.status in {"STARTED", "PAUSED", "COMPLETED"}:
         await db.exams.update_one(
             {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
-            {
-                "$set": {
-                    "status": "RUNNING",
-                    "examstatus": "RUNNING",
-                    "exam_status": "RUNNING",
-                    "startedat": now(),
-                    "started_at": now(),
-                }
-            },
+            {"$set": bridge_exam_update, "$setOnInsert": {"created_at": utc_now, "createdat": utc_now}},
+            upsert=True,
         )
+        saved_exam = await db.exams.find_one({"$or": [{"examid": exam_id}, {"exam_id": exam_id}]})
+        if saved_exam:
+            await emit_exam_event("exam_updated", clean(saved_exam))
+
     # INTERVIEW_PAUSE_RESUME_SYNC_V1
     # Pause and resume do not change candidate admission.
     if data.status in {"PAUSED", "STARTED"}:
-        bridge_status = "PAUSED" if data.status == "PAUSED" else "RUNNING"
         assessment_status = "PAUSED" if data.status == "PAUSED" else "ACTIVE"
-
-        exam_id = f"INTEX-{assignment_id}"
-        assessment_id = f"INTASM-{assignment_id}"
-
-        await db.exams.update_one(
-            {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
-            {
-                "$set": {
-                    "status": bridge_status,
-                    "examstatus": bridge_status,
-                    "exam_status": bridge_status,
-                    "updated_at": now(),
-                }
-            },
-        )
-
         await db.assessments.update_one(
             {"$or": [{"assessmentid": assessment_id}, {"assessment_id": assessment_id}]},
             {
@@ -535,7 +697,7 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
         "allowed_websites": allowed,
         "interview_mode": interview_mode,
         "session_type": session_type,
-        "session_stop_mode": payload.get("session_stop_mode", "BOTH"),
+        "session_stop_mode": payload.get("stop_mode") or payload.get("session_stop_mode") or "BOTH",
         "duration_minutes": int(payload.get("duration_minutes") or 0),
         "violation_threshold": int(payload.get("violation_threshold") or 10),
         "instructions": payload.get("instructions") or payload.get("candidate_instructions") or "",
@@ -599,6 +761,7 @@ async def temporary_candidate_flow(
     exam_id = f"INTEX-{assignment_id}"
     assessment_id = f"INTASM-{assignment_id}"
     current_time = now()
+    utc_now = utc_naive_now()
 
     interview_mode = str(interview.get("interview_mode") or "EXTERNAL").upper()
     websites = interview.get("allowed_websites") or interview.get("allowedwebsites") or []
@@ -608,6 +771,7 @@ async def temporary_candidate_flow(
 
     duration = int(interview.get("duration_minutes") or 60)
     threshold = int(interview.get("violation_threshold") or 10)
+    stop_mode = str(interview.get("session_stop_mode") or "BOTH").upper()
     project_id = interview.get("project_id") or assignment.get("project_id")
     project_name = interview.get("project_name") or assignment.get("project_name") or ""
     is_global = bool(
@@ -634,13 +798,18 @@ async def temporary_candidate_flow(
         "status": "SCHEDULED",
         "examstatus": "SCHEDULED",
         "exam_status": "SCHEDULED",
+        "stopmode": stop_mode,
+        "stop_mode": stop_mode,
         "durationminutes": duration,
         "duration_minutes": duration,
+        "timeextensionminutes": 0,
+        "time_extension_minutes": 0,
         "violationthreshold": threshold,
         "violation_threshold": threshold,
         "source_type": "INTERVIEW",
         "source_assignment_id": assignment_id,
-        "updated_at": current_time,
+        "updated_at": utc_now,
+        "updatedat": utc_now,
     }
 
     assessment = {
@@ -675,6 +844,7 @@ async def temporary_candidate_flow(
     }
 
     existing_bridge_exam = await db.exams.find_one({"$or": [{"examid": exam_id}, {"exam_id": exam_id}]})
+    interview_status = str(assignment.get("interview_status") or "").upper()
 
     if existing_bridge_exam:
         existing_status = (
@@ -689,7 +859,7 @@ async def temporary_candidate_flow(
         existing_status = str(existing_status).upper()
         if existing_status == "ACTIVE":
             existing_status = "RUNNING"
-        if str(assignment.get("interview_status") or "").upper() not in {
+        if interview_status not in {
             "STARTED",
             "PAUSED",
             "COMPLETED",
@@ -699,15 +869,84 @@ async def temporary_candidate_flow(
         exam["examstatus"] = existing_status
         exam["exam_status"] = existing_status
 
-        if existing_bridge_exam.get("startedat"):
-            exam["startedat"] = existing_bridge_exam.get("startedat")
+        started_at = to_naive_utc(
+            existing_bridge_exam.get("startedat")
+            or existing_bridge_exam.get("started_at")
+            or assignment.get("started_at")
+        )
+        if started_at:
+            exam["startedat"] = started_at
+            exam["started_at"] = started_at
 
-        if existing_bridge_exam.get("started_at"):
-            exam["started_at"] = existing_bridge_exam.get("started_at")
+        extension_minutes = int(
+            existing_bridge_exam.get("timeextensionminutes")
+            or existing_bridge_exam.get("time_extension_minutes")
+            or assignment.get("time_extension_minutes")
+            or 0
+        )
+        exam["timeextensionminutes"] = extension_minutes
+        exam["time_extension_minutes"] = extension_minutes
+
+        deadline = to_naive_utc(
+            existing_bridge_exam.get("sessiondeadlineat")
+            or existing_bridge_exam.get("session_deadline_at")
+            or assignment.get("session_deadline_at")
+        )
+        if not deadline and existing_status == "RUNNING":
+            base_start = started_at or utc_now
+            deadline = base_start + timedelta(minutes=max(1, duration + extension_minutes))
+            if not started_at:
+                exam["startedat"] = base_start
+                exam["started_at"] = base_start
+        if deadline:
+            exam["sessiondeadlineat"] = deadline
+            exam["session_deadline_at"] = deadline
+
+        paused_at = to_naive_utc(
+            existing_bridge_exam.get("paused_at")
+            or existing_bridge_exam.get("pausedat")
+            or assignment.get("paused_at")
+        )
+        paused_remaining = (
+            existing_bridge_exam.get("paused_remaining_seconds")
+            if existing_bridge_exam.get("paused_remaining_seconds") is not None
+            else existing_bridge_exam.get("pausedremainingseconds")
+            if existing_bridge_exam.get("pausedremainingseconds") is not None
+            else assignment.get("paused_remaining_seconds")
+        )
+        if paused_at:
+            exam["paused_at"] = paused_at
+            exam["pausedat"] = paused_at
+        if paused_remaining is not None:
+            exam["paused_remaining_seconds"] = int(paused_remaining)
+            exam["pausedremainingseconds"] = int(paused_remaining)
+    elif interview_status in {"STARTED", "PAUSED", "COMPLETED"}:
+        mapped_status = "RUNNING" if interview_status == "STARTED" else interview_status
+        started_at = to_naive_utc(assignment.get("started_at")) or utc_now
+        extension_minutes = int(assignment.get("time_extension_minutes") or 0)
+        deadline = to_naive_utc(assignment.get("session_deadline_at")) or (
+            started_at + timedelta(minutes=max(1, duration + extension_minutes))
+        )
+        exam.update(
+            {
+                "status": mapped_status,
+                "examstatus": mapped_status,
+                "exam_status": mapped_status,
+                "startedat": started_at,
+                "started_at": started_at,
+                "sessiondeadlineat": deadline,
+                "session_deadline_at": deadline,
+                "timeextensionminutes": extension_minutes,
+                "time_extension_minutes": extension_minutes,
+            }
+        )
+        if assignment.get("paused_remaining_seconds") is not None:
+            exam["paused_remaining_seconds"] = int(assignment.get("paused_remaining_seconds"))
+            exam["pausedremainingseconds"] = int(assignment.get("paused_remaining_seconds"))
 
     await db.exams.update_one(
         {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
-        {"$set": exam, "$setOnInsert": {"created_at": current_time}},
+        {"$set": exam, "$setOnInsert": {"created_at": utc_now, "createdat": utc_now}},
         upsert=True,
     )
 

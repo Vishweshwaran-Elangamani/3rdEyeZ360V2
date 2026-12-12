@@ -32,7 +32,7 @@
 # 21. assign_candidates_bulk() - Processes assign candidates bulk
 # 22. assign_candidate() - Processes assign candidate
 # --------------------------------------------------------------------
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import asyncio
 import logging
 import uuid
@@ -135,11 +135,20 @@ def _clean_list(value):
     ]
 
 
+def _to_naive_utc(value):
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
 def _duration_seconds(start_value, end_value=None) -> int:
-    if not isinstance(start_value, datetime):
+    start_dt = _to_naive_utc(start_value)
+    if not isinstance(start_dt, datetime):
         return 0
-    effective_end = end_value if isinstance(end_value, datetime) else datetime.utcnow()
-    return max(0, int((effective_end - start_value).total_seconds()))
+    end_dt = _to_naive_utc(end_value) if isinstance(end_value, datetime) else datetime.utcnow()
+    return max(0, int((end_dt - start_dt).total_seconds()))
 
 
 def _validate_violation_threshold(value) -> int:
@@ -161,7 +170,6 @@ def _validate_violation_threshold(value) -> int:
             detail="Violation threshold must be at least 1",
         )
     return threshold
-
 
 
 def _validate_stop_mode(value) -> str:
@@ -294,6 +302,18 @@ def _exam_payload(exam: dict) -> dict:
     deadline = exam.get("sessiondeadlineat", exam.get("session_deadline_at"))
     exam_data["sessiondeadlineat"] = deadline
     exam_data["session_deadline_at"] = deadline
+    started_at = exam.get("startedat", exam.get("started_at"))
+    exam_data["startedat"] = started_at
+    exam_data["started_at"] = started_at
+    paused_at = exam.get("pausedat", exam.get("paused_at"))
+    exam_data["pausedat"] = paused_at
+    exam_data["paused_at"] = paused_at
+    paused_remaining = exam.get(
+        "pausedremainingseconds",
+        exam.get("paused_remaining_seconds"),
+    )
+    exam_data["pausedremainingseconds"] = paused_remaining
+    exam_data["paused_remaining_seconds"] = paused_remaining
 
     violation_threshold = _validate_violation_threshold(
         exam.get(
@@ -500,6 +520,8 @@ def _merge_exam_assessment(
         "effective_duration_minutes": exam_data.get("effective_duration_minutes", 0),
         "sessiondeadlineat": exam_data.get("sessiondeadlineat"),
         "session_deadline_at": exam_data.get("session_deadline_at"),
+        "pausedremainingseconds": exam_data.get("pausedremainingseconds"),
+        "paused_remaining_seconds": exam_data.get("paused_remaining_seconds"),
         "allowedwebsites": (
             assessment_data.get("allowedwebsites")
             or exam_data.get("allowedwebsites")
@@ -701,7 +723,6 @@ async def create_exam(
             status_code=400,
             detail="Exam name is required",
         )
-
 
     if duration_minutes is None:
         raise HTTPException(
@@ -1005,9 +1026,9 @@ async def extend_exam_time(exam_id: str, body: dict, current_user=Depends(requir
     previous = int(exam.get("timeextensionminutes", exam.get("time_extension_minutes", 0)) or 0)
     total = previous + added
     now = datetime.utcnow()
-    deadline = exam.get("sessiondeadlineat", exam.get("session_deadline_at"))
+    deadline = _to_naive_utc(exam.get("sessiondeadlineat", exam.get("session_deadline_at")))
     if not isinstance(deadline, datetime):
-        started = exam.get("startedat", exam.get("started_at"))
+        started = _to_naive_utc(exam.get("startedat", exam.get("started_at")))
         base = int(exam.get("durationminutes", exam.get("duration_minutes", 0)) or 0)
         deadline = started + timedelta(minutes=max(0, base)) if isinstance(started, datetime) else now
     new_deadline = max(deadline, now) + timedelta(minutes=added)
@@ -1016,6 +1037,16 @@ async def extend_exam_time(exam_id: str, body: dict, current_user=Depends(requir
         "session_deadline_at": new_deadline, "sessiondeadlineat": new_deadline,
         "updated_at": now, "updatedat": now,
     }})
+    source_assignment_id = exam.get("source_assignment_id")
+    if source_assignment_id:
+        await db.interview_assignments.update_one(
+            {"assignment_id": source_assignment_id},
+            {"$set": {
+                "time_extension_minutes": total,
+                "session_deadline_at": new_deadline,
+                "updated_at": now,
+            }},
+        )
     await db.audit_logs.insert_one({
         "log_id": f"AUD-{uuid.uuid4().hex[:8].upper()}", "user_id": actor_id, "userid": actor_id,
         "exam_id": exam_id, "examid": exam_id, "action": "ExtendSessionTime",
@@ -1027,6 +1058,7 @@ async def extend_exam_time(exam_id: str, body: dict, current_user=Depends(requir
     payload = _exam_payload(updated)
     await emit_exam_event("exam_updated", payload)
     return {"message": f"Added {added} minute(s)", "exam": payload, **payload}
+
 
 @router.patch("/{exam_id}/reduce-time")
 async def reduce_exam_time(exam_id: str, body: dict, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
@@ -1040,7 +1072,13 @@ async def reduce_exam_time(exam_id: str, body: dict, current_user=Depends(requir
         raise HTTPException(status_code=400, detail="minutes is required")
     reduced = _validate_extension_minutes(raw)
     now = datetime.utcnow()
-    deadline = exam.get("sessiondeadlineat", exam.get("session_deadline_at"))
+    deadline = _to_naive_utc(exam.get("sessiondeadlineat", exam.get("session_deadline_at")))
+    if not isinstance(deadline, datetime):
+        started = _to_naive_utc(exam.get("startedat", exam.get("started_at")))
+        base = int(exam.get("durationminutes", exam.get("duration_minutes", 0)) or 0)
+        previous_ext = int(exam.get("timeextensionminutes", exam.get("time_extension_minutes", 0)) or 0)
+        if isinstance(started, datetime) and base > 0:
+            deadline = started + timedelta(minutes=max(0, base + previous_ext))
     if not isinstance(deadline, datetime):
         raise HTTPException(status_code=409, detail="The current session deadline is unavailable.")
     remaining_seconds = (deadline - now).total_seconds()
@@ -1057,6 +1095,16 @@ async def reduce_exam_time(exam_id: str, body: dict, current_user=Depends(requir
         "session_deadline_at": new_deadline, "sessiondeadlineat": new_deadline,
         "updated_at": now, "updatedat": now,
     }})
+    source_assignment_id = exam.get("source_assignment_id")
+    if source_assignment_id:
+        await db.interview_assignments.update_one(
+            {"assignment_id": source_assignment_id},
+            {"$set": {
+                "time_extension_minutes": net_extension,
+                "session_deadline_at": new_deadline,
+                "updated_at": now,
+            }},
+        )
     await db.audit_logs.insert_one({
         "log_id": f"AUD-{uuid.uuid4().hex[:8].upper()}", "user_id": actor_id, "userid": actor_id,
         "exam_id": exam_id, "examid": exam_id, "action": "ReduceSessionTime",
@@ -1081,7 +1129,7 @@ async def update_stop_mode(exam_id: str, body: dict, current_user=Depends(requir
             status_code=409,
             detail="The ending mode can only be changed while the exam session is running.",
         )
-    deadline = exam.get("sessiondeadlineat", exam.get("session_deadline_at"))
+    deadline = _to_naive_utc(exam.get("sessiondeadlineat", exam.get("session_deadline_at")))
     if isinstance(deadline, datetime) and datetime.utcnow() >= deadline:
         raise HTTPException(
             status_code=409,
@@ -1110,6 +1158,7 @@ async def update_stop_mode(exam_id: str, body: dict, current_user=Depends(requir
     payload = _exam_payload(updated_exam)
     await emit_exam_event("exam_updated", payload)
     return {"message": "Session stop mode updated", "exam": payload, **payload}
+
 
 @router.patch("/{exam_id}/violation-threshold")
 async def update_violation_threshold(
@@ -1156,8 +1205,6 @@ async def update_violation_threshold(
         },
     )
 
-    # Keep the threshold aliases on assessment records synchronized for any
-    # screens that read the assessment directly. Existing counts are untouched.
     await db.assessments.update_many(
         {
             "$or": [
@@ -1250,8 +1297,6 @@ async def start_exam(
                 ]
             },
             {"$set": {
-                # Preserve READY status and the valid waiting-session token. A candidate
-                # already in WaitScreen must use that token when the examiner starts.
                 "requiresreentryapproval": False, "requires_reentry_approval": False,
                 "reentryapprovalconsumed": False, "reentry_approval_consumed": False,
                 "activesessionid": None, "active_session_id": None,
@@ -1272,6 +1317,7 @@ async def start_exam(
     await emit_exam_event("exam_started", payload)
     await emit_exam_event("exam_updated", payload)
     return {"message": "Exam started", "exam": payload, **payload}
+
 
 async def _end_exam_run(db, exam: dict, exam_id: str, actor_id: str, automatic: bool = False):
     multi_session = is_multi_session_exam(exam)
@@ -1361,6 +1407,7 @@ async def auto_end_exam(
         automatic=True,
     )
 
+
 @router.patch("/{exam_id}/stop")
 async def stop_exam(exam_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
@@ -1386,6 +1433,7 @@ async def stop_exam(exam_id: str, current_user=Depends(require_role("Examiner", 
     payload = _exam_payload(updated_exam)
     await emit_exam_event("exam_updated", payload)
     return {"message": "Exam completed permanently", "exam": payload, **payload}
+
 
 def _shared_report_snapshot(exam: dict, assessment: dict, candidate: dict, violations: list[dict]) -> dict:
     start_time = assessment.get("activetime") or assessment.get("active_time") or assessment.get("jointime") or assessment.get("join_time")
@@ -1418,6 +1466,7 @@ def _shared_report_snapshot(exam: dict, assessment: dict, candidate: dict, viola
             ),
         } for item in violations],
     }
+
 
 @router.post("/{exam_id}/assessments/{assessment_id}/share-report")
 async def share_individual_assessment_report(exam_id: str, assessment_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
@@ -1471,8 +1520,6 @@ async def share_individual_assessment_report(exam_id: str, assessment_id: str, c
         "updated_at": now, "updatedat": now,
     }})
     await log_audit(actor_id, "ShareAssessmentReport", "Shared individual assessment report in-app", exam_id, assessment_id, f"share_id={share_id}; channel=IN_APP", candidate_id, {"share_id": share_id, "channel": "IN_APP", "status": "SUCCESS"})
-    # Reuse the existing candidate-targeted assessment socket channel. This lets
-    # an already-open Candidate Dashboard refresh immediately after sharing.
     await emit_assessment_event("assessment_report_shared", {
         "candidate_id": candidate_id,
         "candidateid": candidate_id,
@@ -1495,6 +1542,7 @@ async def share_individual_assessment_report(exam_id: str, assessment_id: str, c
             logger.exception("Shared report notification email failed for %s", candidate_id)
     return {"message": "Report shared securely with the candidate", "share_id": share_id, "shared_at": now, "already_shared": False, "email_sent": email_sent}
 
+
 @router.get("/candidate/shared-reports")
 async def get_candidate_shared_reports(current_user=Depends(require_role("Candidate", "TemporaryCandidate"))):
     db = get_db()
@@ -1511,6 +1559,7 @@ async def get_candidate_shared_reports(current_user=Depends(require_role("Candid
         "viewed_at": row.get("last_viewed_at") or row.get("lastviewedat"),
     } for row in rows]
 
+
 @router.get("/candidate/shared-reports/{share_id}")
 async def get_candidate_shared_report(share_id: str, current_user=Depends(require_role("Candidate", "TemporaryCandidate"))):
     db = get_db()
@@ -1526,6 +1575,7 @@ async def get_candidate_shared_report(share_id: str, current_user=Depends(requir
     await db.shared_assessment_reports.update_one({"_id": row["_id"]}, {"$set": {"last_viewed_at": now, "lastviewedat": now}, "$inc": {"view_count": 1, "viewcount": 1}})
     await log_audit(candidate_id, "ViewSharedAssessmentReport", "Candidate viewed shared assessment report", row.get("exam_id") or row.get("examid"), row.get("assessment_id") or row.get("assessmentid"), f"share_id={share_id}", candidate_id, {"share_id": share_id})
     return {"share_id": share_id, "shared_at": row.get("shared_at") or row.get("sharedat"), "snapshot": row.get("snapshot") or {}}
+
 
 @router.get("/{exam_id}/cumulative-report")
 async def get_exam_cumulative_report(
@@ -1681,6 +1731,7 @@ async def get_exam_cumulative_report(
         "candidates": candidate_rows,
     }
 
+
 @router.get("/{exam_id}/attendance")
 async def get_exam_attendance(exam_id: str, current_user=Depends(require_role("Examiner", "Interviewer", "Admin"))):
     db = get_db()
@@ -1705,7 +1756,6 @@ async def get_exam_attendance(exam_id: str, current_user=Depends(require_role("E
         for number in range(1, session_count + 1)
     ]
 
-    # Historical recovery for records created before immutable attendance fields.
     start_logs = await db.audit_logs.find({
         "$and": [
             {"$or": [{"exam_id": exam_id}, {"examid": exam_id}]},
@@ -1826,6 +1876,7 @@ async def get_exam_attendance(exam_id: str, current_user=Depends(require_role("E
         "sessions": sessions,
         "never_attended_candidates": never_attended,
     }
+
 
 @router.get("/{exam_id}/assessments")
 async def get_exam_assessments(
@@ -2140,8 +2191,6 @@ async def remove_candidates_bulk(
             detail="Select at least one assigned candidate to remove.",
         )
 
-    # Reuse the individual endpoint so access checks, audit logs, events,
-    # assignment cleanup, and removal emails remain identical.
     results = await asyncio.gather(
         *[
             unassign_candidate(
@@ -2606,8 +2655,6 @@ async def assign_candidate(
         }
     )
 
-    # Send the candidate the same fully hydrated assessment shape returned by
-    # /candidate/upcoming, so the live card never renders placeholder values.
     assessment_payload = _merge_exam_assessment(
         exam or {},
         assessment_document,

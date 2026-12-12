@@ -50,6 +50,24 @@ const btn = (t) => ({
   cursor: "pointer",
 });
 
+function parseServerDateMs(value) {
+  if (!value) return 0;
+  if (value instanceof Date) return value.getTime();
+  const text = String(value).trim();
+  if (!text) return 0;
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+  const timestamp = new Date(hasTimezone ? text : `${text}Z`).getTime();
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function formatCountdown(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 function LiveVideo({ stream, status }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -130,6 +148,35 @@ export default function InterviewLiveMonitor({ assignmentId }) {
     [images, setImages] = useState({}),
     [loadingImages, setLoadingImages] = useState({});
 
+  const [clock, setClock] = useState(() => Date.now());
+  const [timeMenuOpen, setTimeMenuOpen] = useState(false);
+  const [addMinutesInput, setAddMinutesInput] = useState("");
+  const [reduceMinutesInput, setReduceMinutesInput] = useState("");
+  const [timeBusy, setTimeBusy] = useState(false);
+  const [timeMessage, setTimeMessage] = useState("");
+  const timeMenuRef = useRef(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!timeMenuOpen) return undefined;
+    const onOutside = (event) => {
+      if (!timeMenuRef.current?.contains(event.target)) setTimeMenuOpen(false);
+    };
+    const onEscape = (event) => {
+      if (event.key === "Escape") setTimeMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [timeMenuOpen]);
+
   const load = useCallback(async () => {
     try {
       const r = await axios.get(
@@ -151,6 +198,8 @@ export default function InterviewLiveMonitor({ assignmentId }) {
 
   const assessment = data?.assessment || {},
     exam = data?.exam || {},
+    assignment = data?.assignment || {},
+    interview = data?.interview || {},
     candidate = data?.candidate || {},
     violations = Array.isArray(data?.violations) ? data.violations : [],
     warnings = Array.isArray(data?.warnings) ? data.warnings : [];
@@ -164,7 +213,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
     candidateId = pick(
       candidate.userid,
       candidate.user_id,
-      data?.assignment?.candidate_id
+      assignment?.candidate_id
     ),
     candidateName = pick(
       candidate.name,
@@ -175,12 +224,138 @@ export default function InterviewLiveMonitor({ assignmentId }) {
     interviewerId = pick(
       user?.userid,
       user?.user_id,
-      data?.assignment?.interviewer_id
+      assignment?.interviewer_id
     );
+
+  useEffect(() => {
+    if (!socket || !examId) return undefined;
+    const onExamUpdated = (payload) => {
+      const updated = payload?.exam || payload;
+      const updatedId = updated?.examid || updated?.exam_id;
+      if (!updatedId || String(updatedId) !== String(examId)) return;
+      setData((previous) =>
+        previous
+          ? { ...previous, exam: { ...(previous.exam || {}), ...updated } }
+          : previous
+      );
+    };
+    socket.on("exam_updated", onExamUpdated);
+    return () => {
+      socket.off("exam_updated", onExamUpdated);
+    };
+  }, [socket, examId]);
+
+  const examStatus = String(
+    pick(exam.status, exam.examstatus, exam.exam_status, assignment.interview_status, "SCHEDULED")
+  ).toUpperCase();
+  const isRunning = examStatus === "RUNNING" || examStatus === "STARTED";
+  const isPaused = examStatus === "PAUSED";
+  const isCompleted = examStatus === "COMPLETED" || examStatus === "TERMINATED";
+
+  const baseDurationMinutes = Number(
+    pick(exam.durationminutes, exam.duration_minutes, interview.duration_minutes, 60) || 60
+  );
+  const extensionMinutes = Number(
+    pick(
+      exam.timeextensionminutes,
+      exam.time_extension_minutes,
+      assignment.time_extension_minutes,
+      0
+    ) || 0
+  );
+  const deadlineMs = parseServerDateMs(
+    pick(
+      exam.sessiondeadlineat,
+      exam.session_deadline_at,
+      assignment.session_deadline_at
+    )
+  );
+  const startedMs = parseServerDateMs(
+    pick(exam.startedat, exam.started_at, assignment.started_at)
+  );
+  const fallbackDeadlineMs =
+    startedMs > 0
+      ? startedMs + Math.max(0, baseDurationMinutes + extensionMinutes) * 60000
+      : 0;
+  const effectiveDeadlineMs = deadlineMs > 0 ? deadlineMs : fallbackDeadlineMs;
+
+  const pausedRemainingRaw = pick(
+    exam.pausedremainingseconds,
+    exam.paused_remaining_seconds,
+    assignment.paused_remaining_seconds
+  );
+  const hasPausedRemaining =
+    pausedRemainingRaw !== undefined &&
+    pausedRemainingRaw !== null &&
+    pausedRemainingRaw !== "" &&
+    Number.isFinite(Number(pausedRemainingRaw));
+
+  const sessionRemainingMs = isCompleted
+    ? 0
+    : isPaused && hasPausedRemaining
+    ? Math.max(0, Number(pausedRemainingRaw) * 1000)
+    : isRunning && effectiveDeadlineMs > 0
+    ? Math.max(0, effectiveDeadlineMs - clock)
+    : Math.max(0, (baseDurationMinutes + extensionMinutes) * 60000);
+
+  const sessionTimerText = formatCountdown(sessionRemainingMs);
+  const isLowTime = isRunning && sessionRemainingMs > 0 && sessionRemainingMs <= 300000;
+
+  const flashTimeMessage = (msg) => {
+    setTimeMessage(msg);
+    window.setTimeout(() => setTimeMessage(""), 4000);
+  };
+
+  const adjustTime = async (direction, rawMinutes) => {
+    if (!isRunning) {
+      flashTimeMessage("Time can only be adjusted while the interview is running.");
+      return;
+    }
+    const value = Number(rawMinutes);
+    if (!Number.isInteger(value) || value < 1) {
+      flashTimeMessage("Enter a positive whole number of minutes.");
+      return;
+    }
+    if (direction === "reduce" && value * 60000 >= sessionRemainingMs) {
+      flashTimeMessage("Cannot reduce more time than currently remaining.");
+      return;
+    }
+    setTimeBusy(true);
+    setError("");
+    try {
+      const endpoint =
+        direction === "add"
+          ? `${API}/api/exams/${examId}/extend-time`
+          : `${API}/api/exams/${examId}/reduce-time`;
+      const response = await axios.patch(endpoint, { minutes: value }, { headers });
+      const updatedExam = response.data?.exam || response.data;
+      if (updatedExam) {
+        setData((previous) =>
+          previous
+            ? { ...previous, exam: { ...(previous.exam || {}), ...updatedExam } }
+            : previous
+        );
+      }
+      flashTimeMessage(
+        direction === "add"
+          ? `Added ${value} minute${value === 1 ? "" : "s"} to the interview.`
+          : `Reduced ${value} minute${value === 1 ? "" : "s"} from the interview.`
+      );
+      setAddMinutesInput("");
+      setReduceMinutesInput("");
+      setTimeMenuOpen(false);
+    } catch (e) {
+      flashTimeMessage(
+        e.response?.data?.detail || e.message || "Unable to adjust interview time."
+      );
+    } finally {
+      setTimeBusy(false);
+    }
+  };
 
   const chatReady = Boolean(data?.exam && data?.assessment && examId && candidateId);
   const nativeLive =
-    String(data?.interview?.interview_mode || exam?.interview_mode || "").toUpperCase() ===
+    String(interview?.interview_mode || exam?.interview_mode || "").toUpperCase() ===
     "NATIVE_LIVE";
   const rtc = useExaminerWebRTC(socket, examId, interviewerId);
   const live = {
@@ -403,6 +578,319 @@ export default function InterviewLiveMonitor({ assignmentId }) {
         </section>
 
         <div style={{ display: "grid", gap: 14 }}>
+          {/* Interview Session Timer + Add/Reduce Time Controls */}
+          <div
+            ref={timeMenuRef}
+            style={{
+              position: "relative",
+              background: C.card,
+              border: `1px solid ${isLowTime ? C.amber : isPaused ? C.amber : C.line}`,
+              borderRadius: 14,
+              padding: "13px 15px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  letterSpacing: 0.7,
+                  textTransform: "uppercase",
+                  color: C.muted,
+                }}
+              >
+                <span>Session Timer</span>
+                <span
+                  style={{
+                    padding: "2px 7px",
+                    borderRadius: 999,
+                    fontSize: 9,
+                    fontWeight: 900,
+                    background: isRunning
+                      ? "rgba(32,201,120,0.16)"
+                      : isPaused
+                      ? "rgba(255,176,32,0.16)"
+                      : "rgba(158,177,202,0.14)",
+                    color: isRunning ? C.green : isPaused ? C.amber : C.muted,
+                  }}
+                >
+                  {isRunning ? "RUNNING" : isPaused ? "PAUSED" : examStatus}
+                </span>
+              </div>
+              <div
+                style={{
+                  marginTop: 5,
+                  fontSize: 24,
+                  fontWeight: 900,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  letterSpacing: 0.5,
+                  color: isLowTime ? C.amber : isPaused ? C.amber : C.text,
+                }}
+              >
+                {sessionTimerText}
+              </div>
+              <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
+                Duration: {baseDurationMinutes} min
+                {extensionMinutes !== 0
+                  ? ` (${extensionMinutes > 0 ? "+" : ""}${extensionMinutes} min)`
+                  : ""}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!isRunning}
+              onClick={() => setTimeMenuOpen((open) => !open)}
+              style={{
+                height: 38,
+                padding: "0 13px",
+                borderRadius: 10,
+                border: `1px solid ${timeMenuOpen ? C.blue : C.line}`,
+                background: isRunning ? "rgba(91,140,255,0.16)" : C.panel,
+                color: isRunning ? "#dbe8ff" : C.muted,
+                fontWeight: 800,
+                fontSize: 12,
+                cursor: isRunning ? "pointer" : "not-allowed",
+                opacity: isRunning ? 1 : 0.55,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 7,
+              }}
+            >
+              <span>Adjust Time</span>
+              <span style={{ fontSize: 14, lineHeight: 1 }}>±</span>
+            </button>
+
+            {timeMessage && (
+              <div
+                style={{
+                  width: "100%",
+                  fontSize: 11.5,
+                  color: C.green,
+                  fontWeight: 700,
+                }}
+              >
+                {timeMessage}
+              </div>
+            )}
+
+            {timeMenuOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 8px)",
+                  right: 0,
+                  zIndex: 120,
+                  width: 268,
+                  padding: 12,
+                  borderRadius: 13,
+                  background: C.panel,
+                  border: `1px solid ${C.line}`,
+                  boxShadow: "0 20px 50px rgba(0,0,0,0.55)",
+                }}
+              >
+                <div
+                  style={{
+                    color: C.text,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    marginBottom: 8,
+                  }}
+                >
+                  Adjust interview session time
+                </div>
+
+                <div
+                  style={{
+                    color: C.muted,
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    letterSpacing: 0.6,
+                    textTransform: "uppercase",
+                    marginBottom: 6,
+                  }}
+                >
+                  Add time
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3,1fr)",
+                    gap: 6,
+                  }}
+                >
+                  {[5, 10, 15].map((m) => (
+                    <button
+                      key={`add-${m}`}
+                      type="button"
+                      disabled={timeBusy}
+                      onClick={() => void adjustTime("add", m)}
+                      style={{
+                        height: 34,
+                        borderRadius: 8,
+                        border: `1px solid ${C.blue}66`,
+                        background: "rgba(91,140,255,0.14)",
+                        color: "#9ec0ff",
+                        cursor: timeBusy ? "wait" : "pointer",
+                        fontWeight: 800,
+                      }}
+                    >
+                      +{m}m
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={addMinutesInput}
+                    disabled={timeBusy}
+                    onChange={(e) => setAddMinutesInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void adjustTime("add", addMinutesInput);
+                    }}
+                    placeholder="Custom min"
+                    style={{
+                      width: 0,
+                      flex: 1,
+                      height: 34,
+                      padding: "0 9px",
+                      borderRadius: 8,
+                      border: `1px solid ${C.line}`,
+                      background: C.bg,
+                      color: C.text,
+                      outline: "none",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={timeBusy || !addMinutesInput}
+                    onClick={() => void adjustTime("add", addMinutesInput)}
+                    style={{
+                      border: 0,
+                      borderRadius: 8,
+                      padding: "0 12px",
+                      background: C.blue,
+                      color: "#fff",
+                      fontWeight: 800,
+                      cursor: timeBusy || !addMinutesInput ? "not-allowed" : "pointer",
+                      opacity: timeBusy || !addMinutesInput ? 0.55 : 1,
+                    }}
+                  >
+                    Add
+                  </button>
+                </div>
+
+                <div style={{ height: 1, background: C.line, margin: "11px 0" }} />
+
+                <div
+                  style={{
+                    color: C.muted,
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    letterSpacing: 0.6,
+                    textTransform: "uppercase",
+                    marginBottom: 6,
+                  }}
+                >
+                  Reduce time
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3,1fr)",
+                    gap: 6,
+                  }}
+                >
+                  {[1, 5, 10].map((m) => {
+                    const tooLarge = m * 60000 >= sessionRemainingMs;
+                    return (
+                      <button
+                        key={`reduce-${m}`}
+                        type="button"
+                        disabled={timeBusy || tooLarge}
+                        onClick={() => void adjustTime("reduce", m)}
+                        style={{
+                          height: 34,
+                          borderRadius: 8,
+                          border: `1px solid ${C.red}66`,
+                          background: "rgba(255,71,87,0.14)",
+                          color: "#ff9aa3",
+                          cursor: timeBusy || tooLarge ? "not-allowed" : "pointer",
+                          opacity: tooLarge ? 0.45 : 1,
+                          fontWeight: 800,
+                        }}
+                      >
+                        -{m}m
+                      </button>
+                    );
+                  })}
+                </div>
+                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={reduceMinutesInput}
+                    disabled={timeBusy}
+                    onChange={(e) => setReduceMinutesInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter")
+                        void adjustTime("reduce", reduceMinutesInput);
+                    }}
+                    placeholder="Custom min"
+                    style={{
+                      width: 0,
+                      flex: 1,
+                      height: 34,
+                      padding: "0 9px",
+                      borderRadius: 8,
+                      border: `1px solid ${C.red}55`,
+                      background: C.bg,
+                      color: C.text,
+                      outline: "none",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={timeBusy || !reduceMinutesInput}
+                    onClick={() => void adjustTime("reduce", reduceMinutesInput)}
+                    style={{
+                      border: 0,
+                      borderRadius: 8,
+                      padding: "0 12px",
+                      background: C.red,
+                      color: "#fff",
+                      fontWeight: 800,
+                      cursor:
+                        timeBusy || !reduceMinutesInput ? "not-allowed" : "pointer",
+                      opacity: timeBusy || !reduceMinutesInput ? 0.55 : 1,
+                    }}
+                  >
+                    Reduce
+                  </button>
+                </div>
+
+                {extensionMinutes !== 0 && (
+                  <div style={{ marginTop: 9, color: C.muted, fontSize: 10.5 }}>
+                    Net adjustment this session:{" "}
+                    {extensionMinutes > 0 ? "+" : ""}
+                    {extensionMinutes} min
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div
             style={{
               display: "grid",
