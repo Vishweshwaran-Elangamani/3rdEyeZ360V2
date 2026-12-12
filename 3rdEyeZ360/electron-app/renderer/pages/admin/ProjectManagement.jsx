@@ -9,6 +9,41 @@ const upper = (value) =>
     .replace(/[^A-Z0-9 _-]/g, "")
     .slice(0, 20);
 
+const ROLE_CONFIG = [
+  {
+    key: "Candidate",
+    label: "Candidates",
+    singular: "candidate",
+    plural: "candidates",
+    shortLabel: "Candidates",
+    countKey: "candidate_count",
+  },
+  {
+    key: "Examiner",
+    label: "Examiners",
+    singular: "examiner",
+    plural: "examiners",
+    shortLabel: "Examiners",
+    countKey: "examiner_count",
+  },
+  {
+    key: "Interviewer",
+    label: "Interviewers",
+    singular: "interviewer",
+    plural: "interviewers",
+    shortLabel: "Interviewers",
+    countKey: "interviewer_count",
+  },
+  {
+    key: "TemporaryCandidate",
+    label: "Temporary Candidates",
+    singular: "temporary candidate",
+    plural: "temporary candidates",
+    shortLabel: "Temp Candidates",
+    countKey: "temporary_candidate_count",
+  },
+];
+
 function Icon({ type, size = 18 }) {
   const paths = {
     folder: (
@@ -261,6 +296,14 @@ export default function ProjectManagement({ colors: t, headers }) {
   const [modal, setModal] = useState(null),
     [projectName, setProjectName] = useState("");
 
+  const activeRole = useMemo(
+    () => ROLE_CONFIG.find((item) => item.key === role) || ROLE_CONFIG[0],
+    [role],
+  );
+
+  const projectSummaryLine = (project) =>
+    `${project?.candidate_count || 0} Candidates · ${project?.examiner_count || 0} Examiners · ${project?.interviewer_count || 0} Interviewers · ${project?.temporary_candidate_count || 0} Temp Candidates`;
+
   const showResult = (title, description, tone = "success") =>
     setModal({ type: "result", title, description, tone });
   const errorText = (error) =>
@@ -431,7 +474,7 @@ export default function ProjectManagement({ colors: t, headers }) {
       },
       {
         title: "Members mapped",
-        description: `${modal.ids.length} ${role.toLowerCase()}${modal.ids.length === 1 ? "" : "s"} mapped to ${selected.project_name}.`,
+        description: `${modal.ids.length} ${modal.ids.length === 1 ? activeRole.singular : activeRole.plural} mapped to ${selected.project_name}.`,
       },
     );
   const showUnmap = () => setModal({ type: "unmap", ids: mappedSelected });
@@ -440,13 +483,13 @@ export default function ProjectManagement({ colors: t, headers }) {
       async () => {
         await axios.delete(
           `${API}/api/projects/${selected.project_id}/members`,
-          { headers, data: { user_ids: modal.ids } },
+          { headers, data: { user_ids: modal.ids, role } },
         );
         await Promise.all([load(), loadMembers()]);
       },
       {
         title: "Members unmapped",
-        description: `${modal.ids.length} ${role.toLowerCase()}${modal.ids.length === 1 ? "" : "s"} removed from ${selected.project_name}.`,
+        description: `${modal.ids.length} ${modal.ids.length === 1 ? activeRole.singular : activeRole.plural} removed from ${selected.project_name}.`,
       },
     );
 
@@ -494,7 +537,8 @@ export default function ProjectManagement({ colors: t, headers }) {
         <div>
           <h2 style={{ margin: 0, fontSize: 23 }}>Project Management</h2>
           <p style={{ color: t.textMuted, margin: "5px 0 0", fontSize: 13 }}>
-            Organize projects and control Candidate and Examiner membership.
+            Organize projects and control Candidate, Examiner, Interviewer, and
+            Temporary Candidate membership.
           </p>
         </div>
         <button
@@ -588,6 +632,7 @@ export default function ProjectManagement({ colors: t, headers }) {
                           borderRadius: 10,
                           display: "grid",
                           placeItems: "center",
+                          flexShrink: 0,
                           color: active ? t.accent : t.textMuted,
                           background: active ? `${t.accent}18` : t.inputBg,
                         }}
@@ -610,10 +655,10 @@ export default function ProjectManagement({ colors: t, headers }) {
                             fontSize: 11,
                             color: t.textMuted,
                             marginTop: 3,
+                            lineHeight: 1.4,
                           }}
                         >
-                          {project.candidate_count} Candidates ·{" "}
-                          {project.examiner_count} Examiners
+                          {projectSummaryLine(project)}
                         </div>
                       </div>
                     </div>
@@ -720,8 +765,7 @@ export default function ProjectManagement({ colors: t, headers }) {
                   <div
                     style={{ color: t.textMuted, fontSize: 12, marginTop: 5 }}
                   >
-                    {selected.candidate_count} Candidates ·{" "}
-                    {selected.examiner_count} Examiners
+                    {projectSummaryLine(selected)}
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
@@ -765,23 +809,21 @@ export default function ProjectManagement({ colors: t, headers }) {
                   padding: "16px 0 12px",
                 }}
               >
-                <div style={{ display: "flex", gap: 8 }}>
-                  {["Candidate", "Examiner"].map((item) => (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {ROLE_CONFIG.map((item) => (
                     <button
-                      key={item}
+                      key={item.key}
                       onClick={() => {
-                        setRole(item);
+                        setRole(item.key);
                         setSearch("");
                         setMemberFilter("mapped");
                         setSelectedIds([]);
                       }}
-                      style={button(role === item)}
+                      style={button(role === item.key)}
                     >
-                      {item}s{" "}
+                      {item.label}{" "}
                       <span style={{ marginLeft: 5, opacity: 0.75 }}>
-                        {item === "Candidate"
-                          ? selected.candidate_count
-                          : selected.examiner_count}
+                        {selected[item.countKey] || 0}
                       </span>
                     </button>
                   ))}
@@ -800,7 +842,7 @@ export default function ProjectManagement({ colors: t, headers }) {
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder={`Search ${role.toLowerCase()}s by name or email`}
+                    placeholder={`Search ${activeRole.plural} by name or email`}
                     style={{
                       boxSizing: "border-box",
                       width: "100%",
@@ -891,8 +933,8 @@ export default function ProjectManagement({ colors: t, headers }) {
                 </div>
                 <div style={{ fontSize: 11.5, color: t.textMuted }}>
                   {memberFilter === "mapped"
-                    ? `Showing ${mappedCount} mapped ${role.toLowerCase()}${mappedCount === 1 ? "" : "s"}`
-                    : `Showing ${unmappedCount} unmapped ${role.toLowerCase()}${unmappedCount === 1 ? "" : "s"}`}
+                    ? `Showing ${mappedCount} mapped ${mappedCount === 1 ? activeRole.singular : activeRole.plural}`
+                    : `Showing ${unmappedCount} unmapped ${unmappedCount === 1 ? activeRole.singular : activeRole.plural}`}
                 </div>
               </div>
               {selectedIds.length > 0 && (
@@ -1122,7 +1164,7 @@ export default function ProjectManagement({ colors: t, headers }) {
                         color: t.textMuted,
                       }}
                     >
-                      No {memberFilter} {role.toLowerCase()}s match the current
+                      No {memberFilter} {activeRole.plural} match the current
                       search.
                     </div>
                   )}
@@ -1223,7 +1265,7 @@ export default function ProjectManagement({ colors: t, headers }) {
       <Modal
         open={modal?.type === "delete"}
         title={`Delete ${modal?.project?.project_name || "project"}?`}
-        description="This action removes the active project and unmaps all Candidates and Examiners currently connected to the project."
+        description="This action removes the active project and unmaps all Candidates, Examiners, Interviewers, and Temporary Candidates currently connected to the project."
         icon="trash"
         tone="danger"
         confirmText="Delete Project"
@@ -1253,7 +1295,7 @@ export default function ProjectManagement({ colors: t, headers }) {
       </Modal>
       <Modal
         open={modal?.type === "map"}
-        title={`Map ${modal?.ids?.length || 0} ${role}${modal?.ids?.length === 1 ? "" : "s"}`}
+        title={`Map ${modal?.ids?.length || 0} ${modal?.ids?.length === 1 ? activeRole.singular : activeRole.plural}`}
         description={`Review current memberships before mapping to ${selected?.project_name}. Existing mappings are preserved.`}
         icon="users"
         confirmText={`Map to ${selected?.project_name || "Project"}`}
@@ -1267,15 +1309,9 @@ export default function ProjectManagement({ colors: t, headers }) {
         >
           {mappingList.map((user) => {
             const userId = uid(user);
-            const currentProjects = projects
-              .filter((project) =>
-                members.some(
-                  (member) =>
-                    member.user_id === userId &&
-                    member.project_id === project.project_id,
-                ),
-              )
-              .map((project) => project.project_name);
+            const currentProjects = (membershipOverview[userId] || [])
+              .filter((membership) => !membership.is_current)
+              .map((membership) => membership.project_name);
             return (
               <div
                 key={userId}
@@ -1300,7 +1336,7 @@ export default function ProjectManagement({ colors: t, headers }) {
       </Modal>
       <Modal
         open={modal?.type === "unmap"}
-        title={`Unmap ${modal?.ids?.length || 0} ${role}${modal?.ids?.length === 1 ? "" : "s"}?`}
+        title={`Unmap ${modal?.ids?.length || 0} ${modal?.ids?.length === 1 ? activeRole.singular : activeRole.plural}?`}
         description={`The selected users will be removed only from ${selected?.project_name}. Their accounts and other project memberships remain unchanged.`}
         icon="warning"
         tone="danger"

@@ -233,9 +233,8 @@ function BackButton({ theme, onClick }) {
 
 /* ============= Wheel Time Picker (iOS-style drum roller) ============= */
 
-// value / onChange use 24-hour "HH:MM". Displays 12-hour + AM/PM wheels.
-const ITEM_H = 40;          // px height of each wheel item
-const VISIBLE = 5;          // visible rows (must be odd)
+const ITEM_H = 40;
+const VISIBLE = 5;
 const PAD = Math.floor(VISIBLE / 2);
 
 function to12h(value24) {
@@ -265,7 +264,6 @@ function Wheel({ items, index, onIndexChange, theme, width }) {
   const scrollTimeout = useRef(null);
   const isProgrammatic = useRef(false);
 
-  // keep scroll position in sync when index changes externally
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -284,7 +282,6 @@ function Wheel({ items, index, onIndexChange, theme, width }) {
     scrollTimeout.current = setTimeout(() => {
       const nearest = Math.round(el.scrollTop / ITEM_H);
       const clamped = Math.max(0, Math.min(items.length - 1, nearest));
-      // snap
       isProgrammatic.current = true;
       el.scrollTo({ top: clamped * ITEM_H, behavior: "smooth" });
       setTimeout(() => { isProgrammatic.current = false; }, 220);
@@ -308,7 +305,6 @@ function Wheel({ items, index, onIndexChange, theme, width }) {
       }}
       className="wheel-scroll"
     >
-      {/* top + bottom padding so first/last items can reach the center band */}
       <div style={{ height: ITEM_H * PAD }} />
       {items.map((it, i) => {
         const dist = Math.abs(i - index);
@@ -352,7 +348,7 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
 
   const parsed = to12h(value) || { h12: 9, mm: 0, period: "AM" };
 
-  const MINUTE_STEP = 5; // each scroll changes minutes by 5
+  const MINUTE_STEP = 5;
   const hours = Array.from({ length: 12 }, (_, i) => ({ key: i + 1, label: String(i + 1).padStart(2, "0"), val: i + 1 }));
   const minutes = Array.from({ length: 60 / MINUTE_STEP }, (_, i) => {
     const v = i * MINUTE_STEP;
@@ -373,7 +369,6 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
     }
   };
 
-  // close on outside click
   useEffect(() => {
     if (!open) return;
     const onDoc = (e) => {
@@ -399,7 +394,6 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
 
   return (
     <div ref={rootRef} style={{ position: "relative" }}>
-      {/* Trigger */}
       <button
         type="button"
         onClick={togglePicker}
@@ -432,7 +426,6 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
         </svg>
       </button>
 
-      {/* Popover */}
       {open && (
         <div
           style={{
@@ -453,7 +446,6 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
           }}
         >
           <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "stretch", gap: 4 }}>
-            {/* center selection band */}
             <div
               style={{
                 position: "absolute",
@@ -468,7 +460,6 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
                 zIndex: 1,
               }}
             />
-            {/* top/bottom fade masks */}
             <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: ITEM_H * PAD, background: `linear-gradient(${t.wheelMask}, ${t.wheelMask}00)`, pointerEvents: "none", zIndex: 2, borderRadius: "12px 12px 0 0" }} />
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: ITEM_H * PAD, background: `linear-gradient(${t.wheelMask}00, ${t.wheelMask})`, pointerEvents: "none", zIndex: 2, borderRadius: "0 0 12px 12px" }} />
 
@@ -514,7 +505,6 @@ function Stepper({ theme, value, min = 1, max = 100, onChange }) {
 
   const bump = (delta) => onChange(clamp((Number(value) || min) + delta));
 
-  // press-and-hold to keep changing
   const startHold = (delta) => {
     bump(delta);
     let speed = 260;
@@ -766,7 +756,6 @@ function DatePicker({ theme, value, onChange, minDate }) {
             width: 268,
           }}
         >
-          {/* Month header */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
             <button type="button" onClick={() => gotoMonth(-1)} style={{ width: 30, height: 30, borderRadius: 8, background: t.surfaceGlass, border: `1px solid ${t.border}`, color: t.textSecondary, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
@@ -779,14 +768,12 @@ function DatePicker({ theme, value, onChange, minDate }) {
             </button>
           </div>
 
-          {/* Weekday labels */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 6 }}>
             {WEEKDAYS.map((w, i) => (
               <div key={i} style={{ textAlign: "center", fontSize: 10.5, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: 0.4 }}>{w}</div>
             ))}
           </div>
 
-          {/* Day grid */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2 }}>
             {cells.map((d, i) => {
               if (!d) return <div key={`e-${i}`} style={{ height: 32 }} />;
@@ -822,7 +809,6 @@ function DatePicker({ theme, value, onChange, minDate }) {
             })}
           </div>
 
-          {/* Footer: Today shortcut */}
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
             <button
               type="button"
@@ -1012,6 +998,7 @@ const intervalsOverlap = (left, right) => {
   if (!left?.date || !right?.date || left.date !== right.date) return false;
   return left.start_time < right.end_time && right.start_time < left.end_time;
 };
+
 /* ============= Field + section helpers ============= */
 
 function Field({ label, error, children, theme, hint }) {
@@ -1080,14 +1067,17 @@ export default function CreateInterview({ onBack, onCreated }) {
   const [websitePreviews, setWebsitePreviews] = useState({});
   const [previewLoading, setPreviewLoading] = useState({});
   const redirectTimerRef = useRef(null);
-  const saveInFlightRef = useRef(false);
 
   const headers = { Authorization: `Bearer ${accessToken}` };
 
   useEffect(() => {
     if (!accessToken) return;
-    axios.get(`${API}/api/projects/me`, { headers }).then((response) => setProjects(response.data || [])).catch(() => setProjects([]));
+    axios
+      .get(`${API}/api/projects/me`, { headers })
+      .then((response) => setProjects(response.data || []))
+      .catch(() => setProjects([]));
   }, [accessToken]);
+
   useEffect(() => {
     if (!projectDropdownOpen) return undefined;
     const closeOnOutside = (event) => {
@@ -1132,7 +1122,7 @@ export default function CreateInterview({ onBack, onCreated }) {
   const validate = () => {
     const e = {};
     if (!form.project_id) e.project_id = "Select Project is required";
-    if (!form.name.trim()) e.name = "Exam name is required";
+    if (!form.name.trim()) e.name = "Interview name is required";
     if (form.exam_type === "MULTI_SESSION") {
       const frames = form.timeframes || [];
       if (frames.length < 1 || frames.length > 4) {
@@ -1378,7 +1368,7 @@ export default function CreateInterview({ onBack, onCreated }) {
         { headers }
       );
       setSaved(true);
-      setTimeout(() => onCreated?.(res.data), 1200);
+      redirectTimerRef.current = window.setTimeout(() => onCreated?.(res.data), 1200);
     } catch (e) {
       setErrors({ submit: e.response?.data?.detail || "Failed to create interview" });
     } finally {
@@ -1433,8 +1423,8 @@ export default function CreateInterview({ onBack, onCreated }) {
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
             </div>
           </div>
-          <h2 style={{ fontSize: 24, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: -0.4, margin: 0, color: t.textPrimary }}>Exam Created</h2>
-          <p style={{ color: t.textSecondary, marginTop: 8, fontSize: 14 }}>Redirecting to exam list...</p>
+          <h2 style={{ fontSize: 24, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: -0.4, margin: 0, color: t.textPrimary }}>Interview Created</h2>
+          <p style={{ color: t.textSecondary, marginTop: 8, fontSize: 14 }}>Redirecting to interview list...</p>
         </div>
       </div>
     );
@@ -1458,7 +1448,6 @@ export default function CreateInterview({ onBack, onCreated }) {
       {globalStyle}
       <AnimatedBackground theme={theme} />
 
-      {/* Header */}
       <header
         style={{
           minHeight: 60,
@@ -1486,7 +1475,6 @@ export default function CreateInterview({ onBack, onCreated }) {
         </div>
       </header>
 
-      {/* Body */}
       <div
         className="create-exam-page-scroll"
         style={{
@@ -1524,7 +1512,6 @@ export default function CreateInterview({ onBack, onCreated }) {
             animation: "cardEnter 0.5s ease",
           }}
         >
-          {/* LEFT COLUMN — Basic info */}
           <SectionCard theme={theme} style={{ gridRow: "1 / 2", overflow: "visible", display: "flex", flexDirection: "column" }} title={<SectionHeading theme={theme}>Basic Information</SectionHeading>}>
             <div style={{ overflowY: "visible", paddingRight: 6, flex: 1, minHeight: 0 }}>
               <Field label="Select Project *" error={errors.project_id} theme={theme} hint="Choose All Projects for a global interview, or select one of your mapped projects.">
@@ -1598,30 +1585,77 @@ export default function CreateInterview({ onBack, onCreated }) {
                         <span>
                           <span style={{ display: "block" }}>All Projects</span>
                           <span style={{ display: "block", marginTop: 2, color: t.textMuted, fontSize: 10.5, fontWeight: 500 }}>
-                            Candidates from any project can be assigned
+                            Temporary candidates from any project can be assigned
                           </span>
                         </span>
                         {form.project_id === ALL_PROJECTS_ID ? <span style={{ color: t.accent, fontSize: 15 }}>✓</span> : null}
                       </button>
                       <div style={{ height: 1, margin: "2px 5px 5px", background: t.border }} />
-                      {projects.map((project) => {
-                        const active = String(project.project_id) === String(form.project_id);
-                        return <button key={project.project_id} type="button" role="option" aria-selected={active} onClick={() => { set("project_id", project.project_id); setErrors((current) => ({ ...current, project_id: undefined })); setProjectDropdownOpen(false); }} style={{ width: "100%", minHeight: 40, padding: "0 11px", border: 0, borderRadius: 9, background: active ? t.accentSoft : "transparent", color: active ? t.accent : t.textSecondary, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, cursor: "pointer", textAlign: "left", fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: active ? 800 : 600 }} onMouseEnter={(event) => { if (!active) event.currentTarget.style.background = t.surfaceGlassHover; }} onMouseLeave={(event) => { if (!active) event.currentTarget.style.background = "transparent"; }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{project.project_name}</span>{active ? <span style={{ color: t.accent, fontSize: 15 }}>✓</span> : null}</button>;
-                      })}
+                      {projects.length === 0 ? (
+                        <div style={{ padding: "10px 11px", fontSize: 11.5, color: t.textMuted }}>
+                          No specific projects are mapped to your account yet.
+                        </div>
+                      ) : (
+                        projects.map((project) => {
+                          const active = String(project.project_id) === String(form.project_id);
+                          return (
+                            <button
+                              key={project.project_id}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              onClick={() => {
+                                set("project_id", project.project_id);
+                                setErrors((current) => ({ ...current, project_id: undefined }));
+                                setProjectDropdownOpen(false);
+                              }}
+                              style={{
+                                width: "100%",
+                                minHeight: 40,
+                                padding: "0 11px",
+                                border: 0,
+                                borderRadius: 9,
+                                background: active ? t.accentSoft : "transparent",
+                                color: active ? t.accent : t.textSecondary,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 10,
+                                cursor: "pointer",
+                                textAlign: "left",
+                                fontFamily: "'Inter', sans-serif",
+                                fontSize: 13,
+                                fontWeight: active ? 800 : 600,
+                              }}
+                              onMouseEnter={(event) => {
+                                if (!active) event.currentTarget.style.background = t.surfaceGlassHover;
+                              }}
+                              onMouseLeave={(event) => {
+                                if (!active) event.currentTarget.style.background = "transparent";
+                              }}
+                            >
+                              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {project.project_name}
+                              </span>
+                              {active ? <span style={{ color: t.accent, fontSize: 15 }}>✓</span> : null}
+                            </button>
+                          );
+                        })
+                      )}
                     </div>
                   ) : null}
                 </div>
               </Field>
 
               <Field label="Interview Name *" error={errors.name} theme={theme}>
-                <input value={form.name} onChange={(e) => set("name", e.target.value)} onFocus={() => setFocusField("name")} onBlur={() => setFocusField("")} placeholder="e.g. Java Technical Assessment" style={inputStyle("name")} />
+                <input value={form.name} onChange={(e) => set("name", e.target.value)} onFocus={() => setFocusField("name")} onBlur={() => setFocusField("")} placeholder="e.g. Java Technical Interview" style={inputStyle("name")} />
               </Field>
 
               <Field label="Description" theme={theme}>
                 <textarea value={form.description} onChange={(e) => set("description", e.target.value)} onFocus={() => setFocusField("description")} onBlur={() => setFocusField("")} rows={3} placeholder="Brief description of this interview..." style={{ ...inputStyle("description"), resize: "none", lineHeight: 1.55 }} />
               </Field>
 
-              <Field label="Exam Type *" theme={theme}>
+              <Field label="Interview Type *" theme={theme}>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   {["SINGLE_SESSION", "MULTI_SESSION"].map((type) => {
                     const selected = form.exam_type === type;
@@ -1645,18 +1679,18 @@ export default function CreateInterview({ onBack, onCreated }) {
                         {type === "SINGLE_SESSION" ? "Single-Session Interview" : "Multi-Session Interview"}
                         <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 500, color: t.textMuted, lineHeight: 1.4 }}>
                           {type === "SINGLE_SESSION"
-                            ? "One examiner-controlled session."
-                            : "Multiple examiner-controlled sessions; each candidate attends once."}
+                            ? "One interviewer-controlled session."
+                            : "Multiple interviewer-controlled sessions; each candidate attends once."}
                         </div>
                       </button>
                     );
                   })}
                 </div>
               </Field>
-              <Field label="Session Stop Mode *" theme={theme} hint="Permanent Stop Exam always remains an examiner-only action.">
+              <Field label="Session Stop Mode *" theme={theme} hint="Permanent session termination always remains an interviewer-only action.">
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                   {[
-                    { value: "MANUAL", label: "Manual", desc: "Examiner ends each running session." },
+                    { value: "MANUAL", label: "Manual", desc: "Interviewer ends each running session." },
                     { value: "AUTOMATIC", label: "Automatic", desc: "Current session ends when its timer expires." },
                     { value: "BOTH", label: "Both", desc: "End manually or automatically at timer expiry." },
                   ].map((option) => {
@@ -1768,7 +1802,7 @@ export default function CreateInterview({ onBack, onCreated }) {
                 <Field label="Duration (min)" error={errors.duration_minutes} theme={theme} hint={form.exam_type === "MULTI_SESSION" ? "Defined by Timeframe 1 and applied to every session" : "Auto from start & end time"}>
                   <input type="number" value={form.duration_minutes} readOnly tabIndex={-1} style={{ ...inputStyle("duration"), background: t.inputReadonly, cursor: "not-allowed", opacity: 0.9, fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700 }} />
                 </Field>
-                <Field label="Violation Threshold" error={errors.violation_threshold} theme={theme} hint="Locks at this risk score">
+                <Field label="Violation Threshold" error={errors.violation_threshold} theme={theme} hint="Flags interviewer review at this count">
                   <Stepper
                     theme={theme}
                     value={form.violation_threshold}
@@ -1788,7 +1822,7 @@ export default function CreateInterview({ onBack, onCreated }) {
             </label>
             <p style={{fontSize:12,color:t.textMuted}}>Native mode uses the built-in interview workspace. No external website is required.</p>
           </div>
-          {/* RIGHT COLUMN — Websites + Instructions */}
+
           <div style={{ gridRow: "1 / 2", minHeight: 0, display: "flex", flexDirection: "column", gap: 16, overflow: "hidden" }}>
             <SectionCard
               theme={theme}
@@ -1811,7 +1845,7 @@ export default function CreateInterview({ onBack, onCreated }) {
                       addWebsite();
                     }
                   }}
-                  placeholder="exam.company.com"
+                  placeholder="meet.company.com"
                   style={{ ...inputStyle("web"), flex: 1 }}
                 />
                 <button type="button" onClick={addWebsite} style={{ padding: "9px 18px", fontSize: 13, fontWeight: 700, borderRadius: 9, background: t.accentGradient, color: "#fff", border: "none", cursor: "pointer", fontFamily: "'Inter', sans-serif", boxShadow: t.glowAccent, flexShrink: 0 }}>
@@ -1889,8 +1923,8 @@ export default function CreateInterview({ onBack, onCreated }) {
                   </div>
                 )}
               </div>
-                          </div>}
-</SectionCard>
+              </div>}
+            </SectionCard>
 
             <SectionCard
               theme={theme}
@@ -1902,13 +1936,12 @@ export default function CreateInterview({ onBack, onCreated }) {
                 onChange={(e) => set("instructions", e.target.value)}
                 onFocus={() => setFocusField("instr")}
                 onBlur={() => setFocusField("")}
-                placeholder="e.g. This is a 2-hour Java interview. Keep your camera on at all times. Read all questions carefully..."
+                placeholder="e.g. This is a 1-hour technical interview. Keep your camera on at all times. Read all instructions carefully..."
                 style={{ ...inputStyle("instr"), resize: "none", lineHeight: 1.65, flex: 1, minHeight: 0 }}
               />
             </SectionCard>
           </div>
 
-          {/* FOOTER ACTIONS */}
           <div style={{ gridColumn: "1 / -1", gridRow: "2 / 3", display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center", flexShrink: 0 }}>
             <button
               onClick={() => handleSave("Published")}
