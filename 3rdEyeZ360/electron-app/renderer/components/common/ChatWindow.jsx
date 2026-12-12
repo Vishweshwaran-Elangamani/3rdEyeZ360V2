@@ -41,20 +41,30 @@ export default function ChatWindow({
   const accessToken = tokenProp || storeToken;
   const socket = useSocket(accessToken);
 
+  const isInterviewSession =
+    String(examId || "").toUpperCase().startsWith("INTEX-") ||
+    String(assessmentId || "").toUpperCase().startsWith("INTASM-") ||
+    currentUser?.role === "TemporaryCandidate" ||
+    currentUser?.role === "Interviewer";
+
+  const canSwitchConversation =
+    Boolean(allowConversationSwitch) && !isInterviewSession;
+
   const effectiveCandidateId = pick(
     candidateId,
     selectedUserId,
-    currentUser?.role === "Candidate"
+    currentUser?.role === "Candidate" ||
+      currentUser?.role === "TemporaryCandidate"
       ? currentUser?.userid || currentUser?.user_id
       : null
   );
-  const initialConversationType = String(
-    conversationType || "PRIVATE"
-  ).toUpperCase();
+  const initialConversationType = isInterviewSession
+    ? "PRIVATE"
+    : String(conversationType || "PRIVATE").toUpperCase();
   const [activeConversationType, setActiveConversationType] = useState(
     initialConversationType
   );
-  const effectiveType = activeConversationType;
+  const effectiveType = isInterviewSession ? "PRIVATE" : activeConversationType;
   const currentUserId = pick(currentUser?.userid, currentUser?.user_id);
 
   const [input, setInput] = useState("");
@@ -62,7 +72,7 @@ export default function ChatWindow({
   const [unread, setUnread] = useState(0);
   const [unreadByType, setUnreadByType] = useState(() => ({
     PRIVATE: Number(initialUnreadCounts?.PRIVATE || 0),
-    GENERAL: Number(initialUnreadCounts?.GENERAL || 0),
+    GENERAL: isInterviewSession ? 0 : Number(initialUnreadCounts?.GENERAL || 0),
   }));
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionMenuId, setActionMenuId] = useState(null);
@@ -136,7 +146,9 @@ export default function ChatWindow({
     if (!socket || !examId) return undefined;
 
     const roomPayloads = [
-      { examid: examId, conversationtype: "GENERAL" },
+      ...(canSwitchConversation || effectiveType === "GENERAL"
+        ? [{ examid: examId, conversationtype: "GENERAL" }]
+        : []),
       ...(effectiveCandidateId
         ? [{
             examid: examId,
@@ -146,6 +158,8 @@ export default function ChatWindow({
           }]
         : []),
     ];
+
+    if (roomPayloads.length === 0) return undefined;
 
     const joinNotificationRooms = () => {
       roomPayloads.forEach((payload) => socket.emit("chat_join", payload));
@@ -161,6 +175,7 @@ export default function ChatWindow({
 
       if (String(messageExamId) !== String(examId)) return;
       if (!["PRIVATE", "GENERAL"].includes(type)) return;
+      if (!canSwitchConversation && type === "GENERAL") return;
       if (senderId && currentUserId && String(senderId) === String(currentUserId)) return;
       if (type === "PRIVATE" && String(incomingCandidateId || "") !== String(effectiveCandidateId || "")) return;
       if (type === effectiveType) return;
@@ -179,7 +194,7 @@ export default function ChatWindow({
       socket.off("connect", joinNotificationRooms);
       socket.off("chat_message_created", onIncomingForNotification);
     };
-  }, [socket, examId, assessmentId, effectiveCandidateId, effectiveType, currentUserId]);
+  }, [socket, examId, assessmentId, effectiveCandidateId, effectiveType, currentUserId, canSwitchConversation]);
 
   useEffect(() => {
     setInput("");
@@ -211,6 +226,8 @@ export default function ChatWindow({
     title ||
     (effectiveType === "GENERAL"
       ? "Common chat"
+      : currentUser?.role === "TemporaryCandidate"
+      ? "Chat with interviewer"
       : currentUser?.role === "Candidate"
       ? "Chat with examiner"
       : `Chat with ${selectedUserName || effectiveCandidateId || "candidate"}`);
@@ -323,7 +340,7 @@ export default function ChatWindow({
           {heading}
         </div>
 
-        {allowConversationSwitch ? (
+        {canSwitchConversation ? (
           <div
             style={{
               display: "inline-flex",
@@ -469,7 +486,11 @@ export default function ChatWindow({
               lineHeight: 1.55,
             }}
           >
-            No messages yet. Use this chat for assessment-related communication.
+            {isInterviewSession
+              ? currentUser?.role === "TemporaryCandidate"
+                ? "No messages yet. Use this private chat to message your interviewer."
+                : "No messages yet. Use this private chat to message the candidate."
+              : "No messages yet. Use this chat for assessment-related communication."}
           </div>
         ) : (
           messages.map((message, index) => {
@@ -542,17 +563,17 @@ export default function ChatWindow({
 
                   <div style={{ fontSize: 12, lineHeight: 1.5, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>
                     {message.isdeleted ? (
-  <span
-    style={{
-      fontStyle: "italic",
-      opacity: 0.72,
-    }}
-  >
-    This message was deleted.
-  </span>
-) : (
-  message.message
-)}
+                      <span
+                        style={{
+                          fontStyle: "italic",
+                          opacity: 0.72,
+                        }}
+                      >
+                        This message was deleted.
+                      </span>
+                    ) : (
+                      message.message
+                    )}
                   </div>
 
                   {!message.isdeleted &&
@@ -1126,8 +1147,6 @@ export default function ChatWindow({
             </div>
 
             <div style={{ padding: "16px 18px" }}>
-              
-
               <div
                 style={{
                   marginTop: 12,
@@ -1166,8 +1185,6 @@ export default function ChatWindow({
                   {deleteTarget.message}
                 </div>
               </div>
-
-             
             </div>
 
             <div

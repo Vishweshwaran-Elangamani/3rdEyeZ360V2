@@ -37,7 +37,13 @@ from .constants import (
 )
 
 ConversationType = Literal["GENERAL", "PRIVATE"]
-SenderRole = Literal["Candidate", "Examiner", "Admin"]
+SenderRole = Literal[
+    "Candidate",
+    "TemporaryCandidate",
+    "Examiner",
+    "Interviewer",
+    "Admin",
+]
 
 
 def clean_message(value: str) -> str:
