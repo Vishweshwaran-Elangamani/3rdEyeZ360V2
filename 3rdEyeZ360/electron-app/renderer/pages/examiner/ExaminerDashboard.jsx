@@ -433,6 +433,9 @@ function normalizeCandidate(c) {
     riskscore: c.riskscore ?? c.risk_score ?? 0,
     credibilityscore: c.credibilityscore ?? c.credibility_score ?? 100,
     attendancestatus: c.attendancestatus ?? c.attendance_status ?? "",
+    hasenteredexam: c.hasenteredexam ?? c.has_entered_exam,
+    starttime: c.starttime ?? c.start_time ?? c.startedat ?? c.started_at ?? c.joinedat ?? c.joined_at ?? null,
+    attendedsessionnumber: c.attendedsessionnumber ?? c.attended_session_number ?? c.sessionnumber ?? c.session_number ?? null,
     finalstatus: c.finalstatus ?? c.final_status ?? "",
     finalizedreason: c.finalizedreason ?? c.finalized_reason ?? "",
     isfinalized: Boolean(c.isfinalized ?? c.is_finalized),
@@ -2761,6 +2764,7 @@ export default function ExaminerDashboard() {
     setThresholdEditing(false);
     setThresholdError("");
   }, [selectedExamId, selectedExam?.violationthreshold]);
+
   useEffect(() => {
     if (!stopModeOpen) return undefined;
     const closeMenu = (event) => {
@@ -2780,6 +2784,17 @@ export default function ExaminerDashboard() {
   const isExamCompleted = normalizedExamStatus === "COMPLETED";
   const isExamStopped = normalizedExamStatus === "STOPPED";
   const isMultiSessionExam = selectedExam?.examtype === "MULTI_SESSION";
+  const isExamEnded =
+    isExamStopped ||
+    normalizedExamStatus === "TERMINATED" ||
+    (isExamCompleted && !isMultiSessionExam);
+  useEffect(() => {
+    if (isExamEnded && thresholdEditing) {
+      setThresholdEditing(false);
+      setThresholdError("");
+      setThresholdInput(String(selectedExam?.violationthreshold ?? 10));
+    }
+  }, [isExamEnded, thresholdEditing, selectedExam?.violationthreshold]);
   const stopMode = String(selectedExam?.stopmode ?? selectedExam?.stop_mode ?? "BOTH").toUpperCase();
   const manualSessionEndAllowed = stopMode !== "AUTOMATIC";
 
@@ -2797,6 +2812,8 @@ export default function ExaminerDashboard() {
   const sessionRemainingMs = isExamRunning && effectiveDeadlineMs > 0 ? Math.max(0, effectiveDeadlineMs - clock.getTime()) : 0;
   const sessionSeconds = Math.ceil(sessionRemainingMs / 1000);
   const sessionTimerText = `${String(Math.floor(sessionSeconds / 3600)).padStart(2, "0")}:${String(Math.floor((sessionSeconds % 3600) / 60)).padStart(2, "0")}:${String(sessionSeconds % 60).padStart(2, "0")}`;
+  const automaticSessionEndEnabled = stopMode === "AUTOMATIC" || stopMode === "BOTH";
+  const autoEndTriggeredRef = useRef(new Set());
   useEffect(() => {
     if (sessionModeLocked && stopModeOpen) setStopModeOpen(false);
   }, [sessionModeLocked, stopModeOpen]);
@@ -3175,7 +3192,8 @@ export default function ExaminerDashboard() {
     loadExamById(selectedExamId);
     loadCandidates(selectedExamId);
     loadReentryRequests(selectedExamId);
-  }, [view, selectedExamId, loadExamById, loadCandidates, loadReentryRequests]);
+    loadAttendance(selectedExamId);
+  }, [view, selectedExamId, loadExamById, loadCandidates, loadReentryRequests, loadAttendance]);
 
   useEffect(() => { if (view !== "monitor" || monitorTab !== "attendance" || !selectedExamId) return undefined; void loadAttendance(selectedExamId); const timer = window.setInterval(() => void loadAttendance(selectedExamId), 5000); return () => window.clearInterval(timer); }, [view, monitorTab, selectedExamId, loadAttendance]);
   useEffect(() => {
@@ -3536,6 +3554,7 @@ export default function ExaminerDashboard() {
     setSelectedEvidence(null);
     setEvidenceModalOpen(false);
     setLiveData({});
+    setAttendanceData(null);
     setReentryRequests([]);
     setCandidateSearch("");
     setLiveCategoryFilter("ONLINE");
@@ -3547,6 +3566,7 @@ export default function ExaminerDashboard() {
       loadReentryRequests(normalized?.examid),
       loadExamById(normalized?.examid),
       loadCandidates(normalized?.examid),
+      loadAttendance(normalized?.examid),
     ]);
     const hasPending =
       Array.isArray(requests) &&
@@ -3568,15 +3588,19 @@ export default function ExaminerDashboard() {
         const finalizedReason = normalizeStatusKey(candidate?.finalizedreason ?? candidate?.finalized_reason);
         const violationCount = Number(candidate?.violationcount ?? candidate?.violation_count ?? 0) || 0;
         const violationLimit = Math.max(1, Number(selectedExam?.violationthreshold ?? selectedExam?.violation_threshold ?? 10) || 10);
+        const activeAfterReentry =
+          ["ACTIVE", "RUNNING", "REENTRYAPPROVED", "REENTRY_APPROVED"].includes(status) ||
+          ["ACTIVE", "RUNNING", "REENTRYAPPROVED", "REENTRY_APPROVED"].includes(finalStatus);
         const terminalCandidate =
-          Boolean(candidate?.thresholdreached ?? candidate?.threshold_reached) ||
-          status === "LOCKED" ||
-          finalStatus === "LOCKED" ||
-          ["VIOLATIONTHRESHOLD", "VIOLATIONTHRESHOLDREACHED", "THRESHOLDREACHED"].includes(finalizedReason) ||
-          violationCount >= violationLimit ||
-          Boolean(candidate?.isfinalized ?? candidate?.is_finalized) ||
-          ["COMPLETED", "TERMINATED"].includes(status) ||
-          ["COMPLETED", "TERMINATED"].includes(finalStatus);
+          !activeAfterReentry &&
+          (Boolean(candidate?.thresholdreached ?? candidate?.threshold_reached) ||
+            status === "LOCKED" ||
+            finalStatus === "LOCKED" ||
+            ["VIOLATIONTHRESHOLD", "VIOLATIONTHRESHOLDREACHED", "THRESHOLDREACHED"].includes(finalizedReason) ||
+            violationCount >= violationLimit ||
+            Boolean(candidate?.isfinalized ?? candidate?.is_finalized) ||
+            ["COMPLETED", "TERMINATED"].includes(status) ||
+            ["COMPLETED", "TERMINATED"].includes(finalStatus));
         if (terminalCandidate) return;
 
         const key = String(candidateId);
@@ -3692,7 +3716,7 @@ export default function ExaminerDashboard() {
     } finally { setStopModeSaving(false); }
   };
   const saveViolationThreshold = async () => {
-    if (!selectedExamId || thresholdSaving) return;
+    if (!selectedExamId || thresholdSaving || isExamEnded) return;
     const value = Number(thresholdInput);
     if (!Number.isInteger(value) || value < 1) {
       setThresholdError("Violation threshold must be a whole number of at least 1.");
@@ -3752,6 +3776,7 @@ export default function ExaminerDashboard() {
         loadExamById(selectedExamId),
         loadCandidates(selectedExamId),
         loadReentryRequests(selectedExamId),
+        loadAttendance(selectedExamId),
       ]);
       setRefreshTick((v) => v + 1);
       await new Promise((r) => setTimeout(r, 900));
@@ -3787,6 +3812,7 @@ export default function ExaminerDashboard() {
         loadExamById(selectedExamId),
         loadCandidates(selectedExamId),
         loadReentryRequests(selectedExamId),
+        loadAttendance(selectedExamId),
       ]);
       setRefreshTick((v) => v + 1);
       await new Promise((r) => setTimeout(r, 900));
@@ -3810,7 +3836,7 @@ export default function ExaminerDashboard() {
     setTransition({ variant: "end", title: "Stopping the exam", subtitle: "Permanently closing this multi-session exam..." });
     try {
       await axios.patch(`${API}/api/exams/${selectedExamId}/stop`, {}, { headers });
-      await Promise.all([loadExamById(selectedExamId), loadCandidates(selectedExamId), loadReentryRequests(selectedExamId)]);
+      await Promise.all([loadExamById(selectedExamId), loadCandidates(selectedExamId), loadReentryRequests(selectedExamId), loadAttendance(selectedExamId)]);
       setRefreshTick((value) => value + 1);
       setActionMsg("Multi-session exam permanently stopped");
       setTimeout(() => setActionMsg(""), 5000);
@@ -3822,6 +3848,116 @@ export default function ExaminerDashboard() {
       setStoppingExam(false);
     }
   };
+
+  const triggerAutomaticExamEnd = useCallback(
+    async (targetExam, deadlineKey) => {
+      const targetExamId = targetExam?.examid ?? targetExam?.exam_id;
+      if (!targetExamId || !accessToken) return;
+      const key = `${targetExamId}:${deadlineKey || "expired"}`;
+      if (autoEndTriggeredRef.current.has(key)) return;
+      autoEndTriggeredRef.current.add(key);
+
+      const targetIsMulti =
+        String(targetExam?.examtype ?? targetExam?.exam_type ?? "").toUpperCase() ===
+        "MULTI_SESSION";
+
+      try {
+        try {
+          await axios.patch(
+            `${API}/api/exams/${targetExamId}/auto-end`,
+            {},
+            { headers },
+          );
+        } catch (autoErr) {
+          if ([403, 404, 405].includes(autoErr?.response?.status)) {
+            await axios.patch(
+              `${API}/api/exams/${targetExamId}/end`,
+              {},
+              { headers },
+            );
+          } else {
+            throw autoErr;
+          }
+        }
+
+        if (view === "monitor" && String(targetExamId) === String(selectedExamId)) {
+          await Promise.all([
+            loadExamById(selectedExamId),
+            loadCandidates(selectedExamId),
+            loadReentryRequests(selectedExamId),
+            loadAttendance(selectedExamId),
+          ]);
+          setActionMsg(
+            targetIsMulti
+              ? "Session time expired — current session ended automatically"
+              : "Time expired — assessment completed automatically",
+          );
+          setTimeout(() => setActionMsg(""), 5000);
+        } else {
+          await loadExams();
+        }
+        setRefreshTick((v) => v + 1);
+      } catch (error) {
+        autoEndTriggeredRef.current.delete(key);
+        console.error("Automatic session end failed:", error);
+      }
+    },
+    [
+      accessToken,
+      headers,
+      view,
+      selectedExamId,
+      loadExamById,
+      loadCandidates,
+      loadReentryRequests,
+      loadAttendance,
+      loadExams,
+    ],
+  );
+
+  // Automatically complete/end the active monitor exam when Automatic / Manual+Auto stop mode reaches 00:00:00
+  useEffect(() => {
+    if (
+      view !== "monitor" ||
+      !selectedExamId ||
+      !isExamRunning ||
+      !automaticSessionEndEnabled ||
+      !sessionDeadlineExpired ||
+      endingExam
+    ) {
+      return;
+    }
+    void triggerAutomaticExamEnd(selectedExam, effectiveDeadlineMs);
+  }, [
+    view,
+    selectedExamId,
+    selectedExam,
+    isExamRunning,
+    automaticSessionEndEnabled,
+    sessionDeadlineExpired,
+    endingExam,
+    effectiveDeadlineMs,
+    triggerAutomaticExamEnd,
+  ]);
+
+  // Also automatically complete any expired RUNNING exam with Automatic / Manual+Auto stop mode on the list view
+  useEffect(() => {
+    if (view !== "list" || !exams.length || !accessToken) return;
+    const nowMs = clock.getTime();
+    for (const examItem of exams) {
+      if (String(examItem?.status || "").toUpperCase() !== "RUNNING") continue;
+      const mode = String(examItem?.stopmode ?? examItem?.stop_mode ?? "BOTH").toUpperCase();
+      if (mode !== "AUTOMATIC" && mode !== "BOTH") continue;
+      const extMin = Number(examItem?.timeextensionminutes ?? 0) || 0;
+      const dlMs = parseServerDateMs(examItem?.sessiondeadlineat ?? examItem?.session_deadline_at);
+      const stMs = parseServerDateMs(examItem?.startedat ?? examItem?.started_at);
+      const fbDlMs = stMs > 0 ? stMs + (Number(examItem?.durationminutes || 0) + extMin) * 60000 : 0;
+      const effDlMs = Number.isFinite(dlMs) && dlMs > 0 ? dlMs : fbDlMs;
+      if (effDlMs > 0 && nowMs >= effDlMs) {
+        void triggerAutomaticExamEnd(examItem, effDlMs);
+      }
+    }
+  }, [view, exams, clock, accessToken, triggerAutomaticExamEnd]);
   const requestAction = (assessmentId, action) => {
     if (!assessmentId) return;
     const currentStatus = normalizeStatusKey(selectedCandidate?.status);
@@ -3920,6 +4056,7 @@ export default function ExaminerDashboard() {
     setCandidateEventTab("warnings");
     setSelectedEvidence(null);
     setEvidenceModalOpen(false);
+    setAttendanceData(null);
     setReentryRequests([]);
     setMonitorTab("grid");
     setUnreadPrivateMessages({});
@@ -5070,9 +5207,22 @@ export default function ExaminerDashboard() {
         : 0;
 
     const violationLimit = Math.max(1, Number(selectedExam?.violationthreshold ?? 10) || 10);
+    const neverAttendedIds = new Set();
+    const attendedIds = new Set();
+    for (const row of attendanceData?.never_attended_candidates || []) {
+      if (row?.assessment_id) neverAttendedIds.add(String(row.assessment_id));
+      if (row?.candidate_id) neverAttendedIds.add(String(row.candidate_id));
+    }
+    for (const session of attendanceData?.sessions || []) {
+      for (const row of session?.attended_candidates || []) {
+        if (row?.assessment_id) attendedIds.add(String(row.assessment_id));
+        if (row?.candidate_id) attendedIds.add(String(row.candidate_id));
+      }
+    }
     const candidateCategory = (candidate) => {
       const status = normalizeStatusKey(candidate?.status);
       const violationCount = Number(candidate?.violationcount ?? 0) || 0;
+      const assessmentKey = String(candidate?.assessmentid || "");
       const key = String(candidate?.candidateid || "");
       const stream = candidateCameraStreams[key];
       const connectionState = String(candidateCameraStates[key] || "").toLowerCase();
@@ -5081,25 +5231,65 @@ export default function ExaminerDashboard() {
       const finalStatus = normalizeStatusKey(candidate?.finalstatus ?? candidate?.final_status);
       const finalizedReason = normalizeStatusKey(candidate?.finalizedreason ?? candidate?.finalized_reason);
       const thresholdReached = Boolean(candidate?.thresholdreached ?? candidate?.threshold_reached);
+      const attendanceStatus = normalizeStatusKey(
+        candidate?.attendancestatus ?? candidate?.attendance_status,
+      );
+      const hasEnteredField = candidate?.hasenteredexam ?? candidate?.has_entered_exam;
+      const hasParticipationEvidence = Boolean(
+        attendedIds.has(assessmentKey) ||
+        attendedIds.has(key) ||
+        hasEnteredField === true ||
+        ["PRESENT", "ATTENDED"].includes(attendanceStatus) ||
+        candidate?.starttime ||
+        candidate?.start_time ||
+        candidate?.startedat ||
+        candidate?.started_at ||
+        candidate?.joinedat ||
+        candidate?.joined_at ||
+        candidate?.attendedsessionnumber ||
+        candidate?.attended_session_number
+      );
+      const neverAttended =
+        neverAttendedIds.has(assessmentKey) ||
+        neverAttendedIds.has(key) ||
+        hasEnteredField === false ||
+        ["NOTATTENDED", "NEVERATTENDED", "ABSENT"].includes(attendanceStatus) ||
+        (Boolean(attendanceData) && !hasParticipationEvidence);
+      const isReenteredActive =
+        ["ACTIVE", "RUNNING", "REENTRYAPPROVED", "REENTRY_APPROVED"].includes(status) ||
+        ["ACTIVE", "RUNNING", "REENTRYAPPROVED", "REENTRY_APPROVED"].includes(finalStatus) ||
+        isConnected;
+
       const disqualifiedByReason = [
         "VIOLATIONTHRESHOLD",
         "VIOLATIONTHRESHOLDREACHED",
         "THRESHOLDREACHED",
       ].includes(finalizedReason);
+
       const isDisqualified =
-        thresholdReached ||
-        status === "LOCKED" ||
-        finalStatus === "LOCKED" ||
-        disqualifiedByReason ||
-        violationCount >= violationLimit;
+        !isReenteredActive &&
+        (thresholdReached ||
+          status === "LOCKED" ||
+          finalStatus === "LOCKED" ||
+          disqualifiedByReason ||
+          violationCount >= violationLimit);
+
       if (isDisqualified) return "DISQUALIFIED";
+      if (neverAttended && !isConnected && !isReenteredActive) return "OFFLINE";
+
       const isCompleted =
-        Boolean(candidate?.isfinalized ?? candidate?.is_finalized) ||
-        ["COMPLETED", "TERMINATED"].includes(status) ||
-        ["COMPLETED", "TERMINATED"].includes(finalStatus);
+        !isReenteredActive &&
+        (Boolean(candidate?.isfinalized ?? candidate?.is_finalized) ||
+          ["COMPLETED", "TERMINATED"].includes(status) ||
+          ["COMPLETED", "TERMINATED"].includes(finalStatus));
+
       if (isCompleted) return "COMPLETED";
-      if (violationCount >= Math.max(1, violationLimit - 2)) return "CRITICAL";
-      if (isConnected) return "ONLINE";
+
+      const violationPct = (violationCount / violationLimit) * 100;
+      if (violationPct >= 80 || violationCount >= Math.max(1, violationLimit - 2)) {
+        return "CRITICAL";
+      }
+      if (isConnected || isReenteredActive) return "ONLINE";
       return "OFFLINE";
     };
     const categoryCounts = candidates.reduce((counts, candidate) => {
@@ -5272,27 +5462,32 @@ export default function ExaminerDashboard() {
                 minHeight: 46,
                 padding: thresholdEditing ? "4px 6px 4px 14px" : "4px 6px 4px 14px",
                 borderRadius: 12,
-                border: `1px solid ${thresholdEditing ? t.borderAccent : t.border}`,
-                background: thresholdEditing ? t.accentSoft : t.surfaceGlass,
+                border: `1px solid ${thresholdEditing && !isExamEnded ? t.borderAccent : t.border}`,
+                background: thresholdEditing && !isExamEnded ? t.accentSoft : t.surfaceGlass,
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 10,
                 flexShrink: 0,
                 boxSizing: "border-box",
+                opacity: isExamEnded ? 0.62 : 1,
               }}
-              title="Confirmed violation limit before automatic candidate exit"
+              title={
+                isExamEnded
+                  ? "Violation limit cannot be edited after the exam has ended"
+                  : "Confirmed violation limit before automatic candidate exit"
+              }
             >
               <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.05 }}>
                 <span style={{ color: t.textMuted, fontSize: 8, fontWeight: 800, letterSpacing: 0.7, textTransform: "uppercase", whiteSpace: "nowrap" }}>
                   Violation Limit
                 </span>
-                {!thresholdEditing ? (
+                {!thresholdEditing || isExamEnded ? (
                   <span style={{ marginTop: 3, color: t.danger, fontSize: 16, fontWeight: 900, fontFamily: "'Space Grotesk', sans-serif" }}>
                     {selectedExam?.violationthreshold ?? 10}
                   </span>
                 ) : null}
               </div>
-              {thresholdEditing ? (
+              {thresholdEditing && !isExamEnded ? (
                 <>
                   <input
                     autoFocus type="number" min="1" step="1" value={thresholdInput}
@@ -5328,7 +5523,32 @@ export default function ExaminerDashboard() {
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => { setThresholdInput(String(selectedExam?.violationthreshold ?? 10)); setThresholdEditing(true); setThresholdError(""); }} title="Edit violation threshold" style={{ width: 36, height: 36, padding: 0, borderRadius: 9, border: `1px solid ${t.border}`, background: t.surfaceGlass, color: t.textSecondary, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <button
+                  type="button"
+                  disabled={isExamEnded}
+                  onClick={() => {
+                    if (isExamEnded) return;
+                    setThresholdInput(String(selectedExam?.violationthreshold ?? 10));
+                    setThresholdEditing(true);
+                    setThresholdError("");
+                  }}
+                  title={isExamEnded ? "Violation limit cannot be edited after the exam has ended" : "Edit violation threshold"}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    padding: 0,
+                    borderRadius: 9,
+                    border: `1px solid ${t.border}`,
+                    background: t.surfaceGlass,
+                    color: t.textSecondary,
+                    cursor: isExamEnded ? "not-allowed" : "pointer",
+                    opacity: isExamEnded ? 0.5 : 1,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
                   <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 20h9" />
                     <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
@@ -5400,6 +5620,7 @@ export default function ExaminerDashboard() {
                 loadExamById(selectedExamId);
                 loadCandidates(selectedExamId);
                 loadReentryRequests(selectedExamId);
+                loadAttendance(selectedExamId);
               }}
             >
               <svg

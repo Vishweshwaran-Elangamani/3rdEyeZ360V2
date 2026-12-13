@@ -1399,6 +1399,9 @@ export default function ActiveExam({
         entryGrantedRef.current = true;
         intentionalExitRef.current = false;
         heartbeatFailureRef.current = false;
+        thresholdExitRef.current = false;
+        removalNoticeRef.current = false;
+        setProgressiveWarning(null);
         if (!timerStartedAtRef.current) {
           const storageKey = getAssessmentTimerStorageKey(assessmentId);
           let startedAt = Date.now();
@@ -1780,13 +1783,26 @@ export default function ActiveExam({
         }
         if (statusCode === 409 && !heartbeatFailureRef.current) {
           heartbeatFailureRef.current = true;
-          presentViolationRemoval({
-            ...(error?.response?.data || {}),
-            violation_count: violationCount,
-            allowed_limit: violationLimit,
-            threshold_reached: true,
-            status: "LOCKED",
-          });
+          const errDetail = String(error?.response?.data?.detail || "");
+          const isLocked =
+            canonicalStatus(error?.response?.data?.status) === "LOCKED" ||
+            error?.response?.data?.threshold_reached === true ||
+            errDetail.toLowerCase().includes("threshold");
+          if (isLocked) {
+            presentViolationRemoval({
+              ...(error?.response?.data || {}),
+              violation_count: violationCount,
+              allowed_limit: violationLimit,
+              threshold_reached: true,
+              status: "LOCKED",
+            });
+          } else {
+            entryGrantedRef.current = false;
+            sessionIdRef.current = null;
+            setStatusMsg(errDetail || "Assessment session changed. Returning to dashboard.");
+            await cleanupExamShell();
+            await onReturnToDashboard?.();
+          }
           return;
         }
         if ([401, 403].includes(statusCode) && !heartbeatFailureRef.current) {
@@ -1846,15 +1862,17 @@ export default function ActiveExam({
       const status = canonicalStatus(
         pick(payload?.status, payload?.assessment?.status),
       );
+      const isUnlockedActive = ["ACTIVE", "RUNNING", "REENTRYAPPROVED"].includes(status);
       const thresholdReached =
-        action === "THRESHOLD_REACHED" ||
-        action === "THRESHOLDREACHED" ||
-        action === "LOCK" ||
-        status === "LOCKED" ||
-        payload?.thresholdreached === true ||
-        payload?.threshold_reached === true ||
-        payload?.assessment?.thresholdreached === true ||
-        payload?.assessment?.threshold_reached === true;
+        !isUnlockedActive &&
+        (action === "THRESHOLD_REACHED" ||
+          action === "THRESHOLDREACHED" ||
+          action === "LOCK" ||
+          status === "LOCKED" ||
+          payload?.thresholdreached === true ||
+          payload?.threshold_reached === true ||
+          payload?.assessment?.thresholdreached === true ||
+          payload?.assessment?.threshold_reached === true);
 
       if (thresholdReached) {
         presentViolationRemoval(payload);

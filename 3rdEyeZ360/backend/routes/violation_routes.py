@@ -27,7 +27,7 @@ from middleware.auth import require_role
 from services.evidence_service import get_evidence_base64
 from services.assessment_service import log_audit
 from services.violation_service import dismiss_violation
-from sockets.monitoring_socket import emit_violation_event
+from sockets.monitoring_socket import emit_assessment_event, emit_violation_event
 
 router = APIRouter(prefix="/api/violations", tags=["Violations"])
 
@@ -539,20 +539,136 @@ async def review_violation(
             {"review_status": {"$ne": "REJECTED"}},
         ]
     })
+    existing_assessment = await _find_assessment(db, assessment_id) or {}
+    exam = await _find_exam(db, exam_id) or {}
+    warning_count = int(
+        _assessment_value(existing_assessment, "warningcount", "warning_count", default=0) or 0
+    )
+    credibility_score = max(0, min(100, 100 - warning_count * 1 - active_count * 10))
+    violation_threshold = int(
+        _assessment_value(
+            existing_assessment,
+            "violationthreshold",
+            "violation_threshold",
+            "threshold",
+            default=_assessment_value(
+                exam,
+                "violationthreshold",
+                "violation_threshold",
+                "threshold",
+                default=10,
+            ),
+        )
+        or 10
+    )
+
+    assessment_set = {
+        "violationcount": active_count,
+        "violation_count": active_count,
+        "credibilityscore": credibility_score,
+        "credibility_score": credibility_score,
+        "updatedat": now,
+        "updated_at": now,
+    }
+
+    current_status = str(
+        _assessment_value(
+            existing_assessment,
+            "assessmentstatus",
+            "assessment_status",
+            "status",
+            default="",
+        )
+    ).strip().upper()
+    final_status = str(
+        _assessment_value(existing_assessment, "finalstatus", "final_status", default="")
+    ).strip().upper()
+    finalized_reason = str(
+        _assessment_value(existing_assessment, "finalizedreason", "finalized_reason", default="")
+    ).strip().upper()
+    was_threshold_locked = (
+        current_status == "LOCKED"
+        or final_status == "LOCKED"
+        or bool(existing_assessment.get("thresholdreached") or existing_assessment.get("threshold_reached"))
+        or finalized_reason in {"VIOLATION_THRESHOLD", "VIOLATIONTHRESHOLD", "THRESHOLD_REACHED", "THRESHOLDREACHED"}
+    )
+
+    unlocked_from_disqualification = False
+    if requested_status == "REJECTED" and active_count < violation_threshold:
+        assessment_set.update(
+            {
+                "thresholdreached": False,
+                "threshold_reached": False,
+                "thresholdreachedat": None,
+                "threshold_reached_at": None,
+                "thresholdviolationcount": None,
+                "threshold_violation_count": None,
+            }
+        )
+        if was_threshold_locked and current_status not in {"COMPLETED", "TERMINATED"}:
+            unlocked_from_disqualification = True
+            has_pending_request = await db.requests.find_one(
+                {
+                    "$and": [
+                        _assessment_query(assessment_id),
+                        {"status": "PENDING"},
+                    ]
+                }
+            )
+            next_reentry_status = (
+                "REENTRY_REQUESTED"
+                if (has_pending_request or current_status in {"REENTRY_REQUESTED", "REENTRYREQUESTED"})
+                else "REENTRY_REQUIRED"
+            )
+            assessment_set.update(
+                {
+                    "status": next_reentry_status,
+                    "assessmentstatus": next_reentry_status,
+                    "assessment_status": next_reentry_status,
+                    "requiresreentryapproval": True,
+                    "requires_reentry_approval": True,
+                    "reentryapprovalconsumed": False,
+                    "reentry_approval_consumed": False,
+                    "finalstatus": "",
+                    "final_status": "",
+                    "isfinalized": False,
+                    "is_finalized": False,
+                    "finalizedreason": None,
+                    "finalized_reason": None,
+                    "finalizedat": None,
+                    "finalized_at": None,
+                }
+            )
+
     await db.assessments.update_one(
         _assessment_query(assessment_id),
-        {"$set": {"violationcount": active_count, "violation_count": active_count, "updatedat": now, "updated_at": now}},
+        {"$set": assessment_set},
     )
+
     updated = await db.violations.find_one({"_id": violation["_id"]})
     assessment = await _find_assessment(db, assessment_id)
+    serialized_assessment = _serialize(assessment)
     normalized = _normalize_violation(updated)
     await emit_violation_event("violation_reviewed", normalized, assessment)
+    if requested_status == "REJECTED":
+        await emit_violation_event(
+            "violation_dismissed",
+            normalized,
+            {
+                **serialized_assessment,
+                "assessment": serialized_assessment,
+                "violationcount": active_count,
+                "violation_count": active_count,
+            },
+        )
+    await emit_assessment_event("assessment_updated", serialized_assessment)
     return {
         "message": f"Violation evidence {requested_status.lower()}",
         "violation": normalized,
-        "assessment": _serialize(assessment),
+        "assessment": serialized_assessment,
         "violationcount": active_count,
         "violation_count": active_count,
+        "unlocked": unlocked_from_disqualification,
     }
 @router.get("/{exam_id}/{candidate_id}/events")
 async def get_monitoring_events(

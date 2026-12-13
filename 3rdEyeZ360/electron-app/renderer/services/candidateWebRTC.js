@@ -264,27 +264,40 @@ async function handleStreamRequest(payload = {}) {
   const key = examinerKey(payload);
   closePeer(key, false);
 
+  let peer = null;
   try {
     const stream = await ensureCameraStream();
-    const peer = new RTCPeerConnection(rtcConfig);
+    if (!matchesCurrentCandidate(payload) || !socket) {
+      log("stream request aborted after camera acquisition", { key });
+      return;
+    }
+
+    // Close any peer created concurrently while awaiting camera stream
+    closePeer(key, false);
+    peer = new RTCPeerConnection(rtcConfig);
     peers.set(key, peer);
 
     for (const track of stream.getTracks()) {
-    log("adding local track to peer", {
-      key,
-      kind: track.kind,
-      enabled: track.enabled,
-      muted: track.muted,
-      readyState: track.readyState,
-      settings: track.getSettings?.(),
-    });
- 
-    const sender = peer.addTrack(track, stream);
- 
-    if (track.kind === "video") {
-      await configureVideoSenderQuality(sender);
+      if (peers.get(key) !== peer || peer.signalingState === "closed") {
+        log("peer closed/superseded while adding tracks", { key });
+        return;
+      }
+
+      log("adding local track to peer", {
+        key,
+        kind: track.kind,
+        enabled: track.enabled,
+        muted: track.muted,
+        readyState: track.readyState,
+        settings: track.getSettings?.(),
+      });
+
+      const sender = peer.addTrack(track, stream);
+
+      if (track.kind === "video") {
+        await configureVideoSenderQuality(sender);
+      }
     }
-  }
 
     peer.onicecandidate = (event) => {
       if (peers.get(key) !== peer) return;
@@ -345,8 +358,34 @@ async function handleStreamRequest(payload = {}) {
       }
     };
 
+    if (!socket || !identity || peers.get(key) !== peer || peer.signalingState === "closed") {
+      log("offer skipped because peer was superseded or closed before createOffer", {
+        key,
+        isCurrentPeer: peers.get(key) === peer,
+        signalingState: peer?.signalingState,
+      });
+      return;
+    }
+
     const offer = await peer.createOffer();
+    if (!socket || !identity || peers.get(key) !== peer || peer.signalingState === "closed") {
+      log("offer skipped because peer was superseded or closed before setLocalDescription", {
+        key,
+        isCurrentPeer: peers.get(key) === peer,
+        signalingState: peer?.signalingState,
+      });
+      return;
+    }
+
     await peer.setLocalDescription(offer);
+    if (!socket || !identity || peers.get(key) !== peer || peer.signalingState === "closed") {
+      log("offer emit skipped because peer was superseded or closed", {
+        key,
+        isCurrentPeer: peers.get(key) === peer,
+        signalingState: peer?.signalingState,
+      });
+      return;
+    }
 
     log("sending offer", {
       key,
@@ -362,8 +401,17 @@ async function handleStreamRequest(payload = {}) {
       offer: peer.localDescription.toJSON(),
     });
   } catch (error) {
+    if (peer && (peers.get(key) !== peer || peer.signalingState === "closed")) {
+      log("ignored offer error on closed/superseded peer", {
+        key,
+        message: error?.message,
+      });
+      return;
+    }
     logError("failed to create/send offer", error);
-    closePeer(key, false);
+    if (peers.get(key) === peer) {
+      closePeer(key, false);
+    }
   }
 }
 
