@@ -25,11 +25,31 @@ const INSTRUCTIONS = [
   "You will receive a friendly on-screen warning before any violation is officially recorded on your report.",
 ];
 
+const INTERVIEW_INSTRUCTIONS = [
+  "Keep your face clearly visible in the camera at all times throughout the interview.",
+  "Mobile phones and any additional electronic devices must not be present on your desk.",
+  "Ensure you are alone in the room. No other person should be visible or audible on the stream.",
+  "Stay in a silent environment. Background voices and conversations will be flagged as violations.",
+  "Only the pre-approved interview websites will be accessible during the session. All other sites are blocked.",
+  "Keep your laptop connected to its charger throughout the interview to avoid unexpected shutdowns.",
+  "Do not attempt to close, minimize, or switch away from the interview window at any point.",
+  "Keep your eyes focused on the screen. Looking away repeatedly may trigger proctoring alerts.",
+  "Use the built-in chat feature to contact the interviewer if you need assistance during the interview.",
+  "You will receive a friendly on-screen warning before any violation is officially recorded on your report.",
+];
+
 const LAUNCH_PHASES = [
   "Verifying agreement",
   "Locking down environment",
   "Establishing secure channel",
   "Opening exam workspace",
+];
+
+const INTERVIEW_LAUNCH_PHASES = [
+  "Verifying agreement",
+  "Locking down environment",
+  "Establishing secure channel",
+  "Opening interview workspace",
 ];
 
 function firstValue(...values) {
@@ -151,24 +171,25 @@ function AnimatedBackground() {
   );
 }
 
-function LaunchOverlay({ examName }) {
+function LaunchOverlay({ examName, isInterview = false }) {
+  const phases = isInterview ? INTERVIEW_LAUNCH_PHASES : LAUNCH_PHASES;
   const [phase, setPhase] = useState(0);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       setPhase((currentPhase) =>
-        Math.min(currentPhase + 1, LAUNCH_PHASES.length - 1),
+        Math.min(currentPhase + 1, phases.length - 1),
       );
     }, 1400);
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [phases.length]);
 
   return (
     <div
       className="launch-overlay"
       role="status"
       aria-live="polite"
-      aria-label="Preparing exam workspace"
+      aria-label={isInterview ? "Preparing interview workspace" : "Preparing exam workspace"}
     >
       <section className="launch-overlay__card">
         <div className="launch-overlay__shield" aria-hidden="true">
@@ -177,7 +198,7 @@ function LaunchOverlay({ examName }) {
         <h2>Preparing your workspace</h2>
         <p>{examName}</p>
         <ol className="launch-overlay__phases">
-          {LAUNCH_PHASES.map((label, index) => {
+          {phases.map((label, index) => {
             const status =
               index < phase ? "done" : index === phase ? "active" : "pending";
             return (
@@ -206,6 +227,33 @@ function LaunchOverlay({ examName }) {
 
 export default function Instructions({ exam, assessment, onStart, onLogout }) {
   const { theme, toggleTheme } = useTheme();
+  const isInterview = useMemo(
+    () =>
+      Boolean(
+        String(exam?.source_type || assessment?.source_type || "").toUpperCase() ===
+          "INTERVIEW" ||
+          String(
+            exam?.examid ||
+              exam?.exam_id ||
+              assessment?.examid ||
+              assessment?.exam_id ||
+              "",
+          )
+            .toUpperCase()
+            .startsWith("INTEX-") ||
+          String(
+            assessment?.assessmentid ||
+              assessment?.assessment_id ||
+              exam?.assessmentid ||
+              exam?.assessment_id ||
+              "",
+          )
+            .toUpperCase()
+            .startsWith("INTASM-"),
+      ),
+    [exam, assessment],
+  );
+  const instructionList = isInterview ? INTERVIEW_INSTRUCTIONS : INSTRUCTIONS;
   const [checkedInstructions, setCheckedInstructions] = useState(() =>
     Array(INSTRUCTIONS.length).fill(false),
   );
@@ -234,7 +282,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
     INSTRUCTIONS.length - 1,
   );
 
-  const examName = firstValue(exam?.name, assessment?.name, "Upcoming Exam");
+  const examName = firstValue(exam?.name, assessment?.name, isInterview ? "Upcoming Interview" : "Upcoming Exam");
   const duration = firstValue(
     exam?.durationminutes,
     exam?.duration_minutes,
@@ -338,7 +386,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
     } catch (launchError) {
       console.error("Instructions launch failed", launchError);
       setError(
-        "Unable to launch the exam workspace right now. Please try again.",
+        isInterview ? "Unable to launch the interview workspace right now. Please try again." : "Unable to launch the exam workspace right now. Please try again.",
       );
     } finally {
       if (launchTimeoutRef.current) {
@@ -357,7 +405,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
       <header className="instructions__header">
         <div>
           <strong className="instructions__header-title">
-            Exam Instructions
+            {isInterview ? "Interview Instructions" : "Exam Instructions"}
           </strong>
           <span className="instructions__header-subtitle">
             Read carefully before you begin
@@ -380,8 +428,9 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
               Please read every instruction <span>before you begin.</span>
             </h1>
             <p>
-              These rules apply for the full duration of your assessment. Review
-              and acknowledge each instruction individually.
+              These rules apply for the full duration of your{" "}
+              {isInterview ? "interview" : "assessment"}. Review and acknowledge
+              each instruction individually.
             </p>
           </section>
 
@@ -391,7 +440,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
                 i
               </span>
               <div>
-                <strong>Note from your examiner</strong>
+                <strong>{isInterview ? "Note from your interviewer" : "Note from your examiner"}</strong>
                 <p>{examinerInstructions}</p>
               </div>
             </aside>
@@ -399,10 +448,10 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
 
           <section
             className="instructions__list-card"
-            aria-label="Assessment instructions"
+            aria-label={isInterview ? "Interview instructions" : "Assessment instructions"}
           >
             <ol className="instructions__list">
-              {INSTRUCTIONS.map((instruction, index) => {
+              {instructionList.map((instruction, index) => {
                 const isChecked = checkedInstructions[index];
                 const checkboxVisible = index < availableCheckboxCount;
                 const isCurrent = index === activeReadingIndex;
@@ -506,7 +555,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
         </div>
       </div>
 
-      {isLaunching ? <LaunchOverlay examName={examName} /> : null}
+      {isLaunching ? <LaunchOverlay examName={examName} isInterview={isInterview} /> : null}
     </main>
   );
 }

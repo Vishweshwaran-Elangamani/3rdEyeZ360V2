@@ -957,7 +957,7 @@ const defaultForm = {
   allowed_websites: [],
   interview_mode: "EXTERNAL",
   exam_type: "SINGLE_SESSION",
-  stop_mode: "BOTH",
+  stop_mode: "MANUAL",
   timeframes: [{ date: "", start_time: "", end_time: "" }],
 };
 
@@ -1361,6 +1361,8 @@ export default function CreateInterview({ onBack, onCreated }) {
             form.exam_type === "MULTI_SESSION"
               ? timeframeDuration(form.timeframes[0])
               : calculateDuration(form.start_time, form.end_time),
+          stop_mode: "MANUAL",
+          session_stop_mode: "MANUAL",
           examiner_id: user.user_id,
           allowed_websites: form.interview_mode === "NATIVE_LIVE" ? [] : form.allowed_websites,
           status,
@@ -1682,28 +1684,6 @@ export default function CreateInterview({ onBack, onCreated }) {
                             ? "One interviewer-controlled session."
                             : "Multiple interviewer-controlled sessions; each candidate attends once."}
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </Field>
-              <Field label="Session Stop Mode *" theme={theme} hint="Permanent session termination always remains an interviewer-only action.">
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                  {[
-                    { value: "MANUAL", label: "Manual", desc: "Interviewer ends each running session." },
-                    { value: "AUTOMATIC", label: "Automatic", desc: "Current session ends when its timer expires." },
-                    { value: "BOTH", label: "Both", desc: "End manually or automatically at timer expiry." },
-                  ].map((option) => {
-                    const selected = form.stop_mode === option.value;
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => set("stop_mode", option.value)}
-                        style={{ padding: "10px", borderRadius: 10, border: `1px solid ${selected ? t.borderAccent : t.border}`, background: selected ? t.accentSoft : t.inputBg, color: selected ? t.accent : t.textSecondary, cursor: "pointer", textAlign: "left", fontFamily: "'Inter', sans-serif", fontWeight: 700 }}
-                      >
-                        {option.label}
-                        <div style={{ marginTop: 4, fontSize: 9.5, lineHeight: 1.4, color: t.textMuted, fontWeight: 500 }}>{option.desc}</div>
                       </button>
                     );
                   })}

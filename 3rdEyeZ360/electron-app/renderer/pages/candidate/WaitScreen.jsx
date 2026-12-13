@@ -786,6 +786,23 @@ export default function WaitScreen({
     user?.user_id
   );
 
+  const isInterview = useMemo(
+    () =>
+      Boolean(
+        user?.role === "TemporaryCandidate" ||
+          String(
+            liveExam?.source_type ||
+              liveAssessment?.source_type ||
+              exam?.source_type ||
+              assessment?.source_type ||
+              "",
+          ).toUpperCase() === "INTERVIEW" ||
+          String(examId || "").toUpperCase().startsWith("INTEX-") ||
+          String(assessmentId || "").toUpperCase().startsWith("INTASM-"),
+      ),
+    [user?.role, liveExam?.source_type, liveAssessment?.source_type, exam?.source_type, assessment?.source_type, examId, assessmentId],
+  );
+
   useEffect(() => {
     if (
       monitoringStartedRef.current ||
@@ -817,7 +834,7 @@ export default function WaitScreen({
       .then(() => {
         setMonitoringReady(true);
         setActionMsg(
-          "Camera and microphone monitoring are active while you wait for the exam.",
+          isInterview ? "Camera and microphone monitoring are active while you wait for the interview." : "Camera and microphone monitoring are active while you wait for the exam.",
         );
       })
       .catch((error) => {
@@ -862,7 +879,7 @@ export default function WaitScreen({
     [assessment, exam, liveAssessment, liveExam]
   );
 
-  const mergedExamName = pick(liveAssessment?.name, liveExam?.name, assessment?.name, exam?.name, "Exam");
+  const mergedExamName = pick(liveAssessment?.name, liveExam?.name, assessment?.name, exam?.name, isInterview ? "Interview" : "Exam");
   const mergedDate = pick(liveAssessment?.date, liveExam?.date, assessment?.date, exam?.date, "—");
   const mergedStart = pick(liveAssessment?.starttime, liveExam?.starttime, assessment?.starttime, exam?.starttime, "—");
   const mergedEnd = pick(liveAssessment?.endtime, liveExam?.endtime, assessment?.endtime, exam?.endtime, "—");
@@ -908,7 +925,7 @@ export default function WaitScreen({
       return false;
     }
     if (!allowedSites.length) {
-      setBrowserError("No allowed websites were found for this exam.");
+      setBrowserError(isInterview ? "No allowed websites were found for this interview." : "No allowed websites were found for this exam.");
       console.log("ensureBrowserVisible aborted: no allowed websites found");
       return false;
     }
@@ -924,7 +941,7 @@ export default function WaitScreen({
       return true;
     } catch (error) {
       console.log("ensureBrowserVisible failed", error);
-      setBrowserError(error?.message || "Failed to launch the exam browser.");
+      setBrowserError(error?.message || (isInterview ? "Failed to launch the interview browser." : "Failed to launch the exam browser."));
       try { await window.electronAPI?.closeBrowser?.(); } catch {}
       try { await window.electronAPI?.disableLockdown?.(); } catch {}
       try { await window.electronAPI?.setClosable?.(true); } catch {}
@@ -975,7 +992,7 @@ export default function WaitScreen({
         return;
       }
       if (rejectedRequest) {
-        setActionMsg("Your permission request was declined by the examiner.");
+        setActionMsg(isInterview ? "Your permission request was declined by the interviewer." : "Your permission request was declined by the examiner.");
         await returnToDashboardSafe();
         return;
       }
@@ -987,7 +1004,7 @@ export default function WaitScreen({
         !launchingRef.current
       ) {
         launchingRef.current = true;
-        setActionMsg("Exam started. Verifying your waiting session.");
+        setActionMsg(isInterview ? "Interview started. Verifying your waiting session." : "Exam started. Verifying your waiting session.");
         launchedRef.current = true;
         launchingRef.current = false;
         onExamStart?.();
@@ -1000,21 +1017,21 @@ export default function WaitScreen({
         return;
       }
       if (examRunning && pendingApproval) {
-        setActionMsg("Your request is pending examiner approval.");
+        setActionMsg(isInterview ? "Your request is pending interviewer approval." : "Your request is pending examiner approval.");
         return;
       }
       if (examRunning && !approvedToEnter && !pendingApproval) {
-        setActionMsg("The exam is running, but your entry is not approved yet.");
+        setActionMsg(isInterview ? "The interview is running, but your entry is not approved yet." : "The exam is running, but your entry is not approved yet.");
         return;
       }
       if (!examRunning && approvedToEnter) {
-        setActionMsg("Permission approved. The assessment has not started yet.");
+        setActionMsg(isInterview ? "Permission approved. The interview has not started yet." : "Permission approved. The assessment has not started yet.");
         return;
       }
-      setActionMsg("Keep the camera and microphone enabled while waiting for the exam to go live.");
+      setActionMsg(isInterview ? "Keep the camera and microphone enabled while waiting for the interview to go live." : "Keep the camera and microphone enabled while waiting for the exam to go live.");
     } catch (error) {
       console.log("Wait screen status check failed", error);
-      setActionMsg(error?.response?.data?.detail || error?.message || "Failed to check exam status.");
+      setActionMsg(error?.response?.data?.detail || error?.message || (isInterview ? "Failed to check interview status." : "Failed to check exam status."));
     } finally {
       setChecking(false);
     }
@@ -1073,7 +1090,7 @@ export default function WaitScreen({
         !launchingRef.current
       ) {
         launchingRef.current = true;
-        setActionMsg("Exam started. Opening your assessment workspace.");
+        setActionMsg(isInterview ? "Interview started. Opening your interview workspace." : "Exam started. Opening your assessment workspace.");
         launchedRef.current = true;
         launchingRef.current = false;
         onExamStart?.();
@@ -1089,7 +1106,7 @@ export default function WaitScreen({
       if (isFinalizedAssessment(next)) {
         await finishWaitingFlow();
       } else if (REJECTED_ENTRY_STATUSES.has(status)) {
-        setActionMsg("Your permission request was declined by the examiner.");
+        setActionMsg(isInterview ? "Your permission request was declined by the interviewer." : "Your permission request was declined by the examiner.");
         await returnToDashboardSafe();
       } else if (getExamStatus(liveExam) === "RUNNING" && APPROVED_ENTRY_STATUSES.has(status) && waitingSessionId && !launchedRef.current) {
         launchedRef.current = true;
@@ -1127,7 +1144,7 @@ export default function WaitScreen({
     if (approvedToEnter && examRunning)
       return {
         label: "Launching workspace",
-        headline: "You're in — preparing your exam.",
+        headline: isInterview ? "You're in — preparing your interview." : "You're in — preparing your exam.",
         sub: "Permission granted. The secured browser is opening now.",
         color: t.success,
         gradient: t.successGradient,
@@ -1154,7 +1171,7 @@ export default function WaitScreen({
     if (pendingApproval)
       return {
         label: "Awaiting review",
-        headline: "Your request is awaiting examiner review.",
+        headline: isInterview ? "Your request is awaiting interviewer review." : "Your request is awaiting examiner review.",
         sub: "Please keep the camera and microphone enabled while waiting for approval.",
         color: t.warning,
         gradient: t.warningGradient,
@@ -1168,8 +1185,8 @@ export default function WaitScreen({
     if (examRunning && !approvedToEnter)
       return {
         label: "Waiting for entry",
-        headline: "The exam is live, but your entry isn't approved yet.",
-        sub: "Please contact your examiner if this state persists.",
+        headline: isInterview ? "The interview is live, but your entry isn't approved yet." : "The exam is live, but your entry isn't approved yet.",
+        sub: isInterview ? "Please contact your interviewer if this state persists." : "Please contact your examiner if this state persists.",
         color: t.danger,
         gradient: t.dangerGradient,
         icon: (
@@ -1183,8 +1200,8 @@ export default function WaitScreen({
     if (!examRunning && approvedToEnter)
       return {
         label: "",
-        headline: "You're approved — waiting for the assessment to start.",
-        sub: "You'll be moved into the assessment workspace automatically when it begins.",
+        headline: isInterview ? "You're approved — waiting for the interview to start." : "You're approved — waiting for the assessment to start.",
+        sub: isInterview ? "You'll be moved into the interview workspace automatically when it begins." : "You'll be moved into the assessment workspace automatically when it begins.",
         color: t.success,
         gradient: t.successGradient,
         icon: (
@@ -1194,7 +1211,7 @@ export default function WaitScreen({
         ),
       };
     return {
-      label: "Assessment Waiting Window",
+      label: isInterview ? "Interview Waiting Window" : "Assessment Waiting Window",
       headline: "Sit tight — you're in the waiting window.",
       sub: "Keep the camera and microphone enabled. We're checking your status every few seconds.",
       color: t.accent,
@@ -1289,7 +1306,7 @@ export default function WaitScreen({
           
           <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
             <span style={{ fontWeight: 700, fontSize: 15, color: t.textPrimary, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: -0.2 }}>
-              Assessment Waiting Window
+              {isInterview ? "Interview Waiting Window" : "Assessment Waiting Window"}
             </span>
             <span style={{ fontSize: 10.5, color: t.textMuted, letterSpacing: 1.2, textTransform: "uppercase", fontWeight: 600 }}>
               Live proctoring session
@@ -1450,10 +1467,10 @@ export default function WaitScreen({
             </h2>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
-              <InfoCard theme={theme} label="Exam ID" value={examId ?? "—"} mono />
-              <InfoCard theme={theme} label="Assessment ID" value={assessmentId ?? "—"} mono />
+              <InfoCard theme={theme} label={isInterview ? "Interview ID" : "Exam ID"} value={examId ?? "—"} mono />
+              <InfoCard theme={theme} label={isInterview ? "Assignment ID" : "Assessment ID"} value={assessmentId ?? "—"} mono />
               <InfoCard theme={theme} label="Scheduled start" value={formatDateTime(mergedDate, mergedStart)} />
-              <InfoCard theme={theme} label="Exam end time" value={mergedEnd} />
+              <InfoCard theme={theme} label={isInterview ? "Interview end time" : "Exam end time"} value={mergedEnd} />
               <InfoCard
                 theme={theme}
                 label="Duration"
@@ -1486,8 +1503,8 @@ export default function WaitScreen({
               gap: 12,
             }}
           >
-            <StatusCard theme={theme} label="Assessment status" status={currentAssessmentStatus} />
-            <StatusCard theme={theme} label="Exam status" status={currentExamStatus} />
+            <StatusCard theme={theme} label={isInterview ? "Interview status" : "Assessment status"} status={currentAssessmentStatus} />
+            <StatusCard theme={theme} label={isInterview ? "Session status" : "Exam status"} status={currentExamStatus} />
             <StatusCard theme={theme} label="Final status" status={currentFinalStatus} />
             <StatusCard
               theme={theme}

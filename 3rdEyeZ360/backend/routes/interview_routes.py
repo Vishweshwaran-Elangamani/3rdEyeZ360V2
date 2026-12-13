@@ -472,12 +472,7 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
     websites = interview.get("allowed_websites") or interview.get("allowedwebsites") or []
     if not isinstance(websites, list):
         websites = [websites] if websites else []
-    stop_mode = str(
-        (existing_bridge_exam or {}).get("stopmode")
-        or (existing_bridge_exam or {}).get("stop_mode")
-        or interview.get("session_stop_mode")
-        or "BOTH"
-    ).upper()
+    stop_mode = "MANUAL"
 
     assignment_update = {
         "interview_status": data.status,
@@ -697,7 +692,7 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
         "allowed_websites": allowed,
         "interview_mode": interview_mode,
         "session_type": session_type,
-        "session_stop_mode": payload.get("stop_mode") or payload.get("session_stop_mode") or "BOTH",
+        "session_stop_mode": "MANUAL",
         "duration_minutes": int(payload.get("duration_minutes") or 0),
         "violation_threshold": int(payload.get("violation_threshold") or 10),
         "instructions": payload.get("instructions") or payload.get("candidate_instructions") or "",
@@ -771,7 +766,7 @@ async def temporary_candidate_flow(
 
     duration = int(interview.get("duration_minutes") or 60)
     threshold = int(interview.get("violation_threshold") or 10)
-    stop_mode = str(interview.get("session_stop_mode") or "BOTH").upper()
+    stop_mode = "MANUAL"
     project_id = interview.get("project_id") or assignment.get("project_id")
     project_name = interview.get("project_name") or assignment.get("project_name") or ""
     is_global = bool(

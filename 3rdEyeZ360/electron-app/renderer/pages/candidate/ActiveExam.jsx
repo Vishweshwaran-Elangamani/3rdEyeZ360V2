@@ -2110,8 +2110,11 @@ export default function ActiveExam({
     setFiveMinuteAlertOpen(true);
   }, [remainingMs, totalMs, authoritativeDeadlineMs, assessmentId, merged.sessionnumber, merged.session_number]);
 
-  const stopMode = toUpper(pick(merged.stopmode, merged.stop_mode, "BOTH"));
-  const automaticSessionEndEnabled = stopMode === "AUTOMATIC" || stopMode === "BOTH";
+  const stopMode = isTemporaryInterview
+    ? "MANUAL"
+    : toUpper(pick(merged.stopmode, merged.stop_mode, "BOTH"));
+  const automaticSessionEndEnabled =
+    !isTemporaryInterview && (stopMode === "AUTOMATIC" || stopMode === "BOTH");
   useEffect(() => {
     if (!automaticSessionEndEnabled || !isExamRunning || isPaused || totalMs <= 0 || remainingMs > 0) return;
     if (!examId || !accessToken || automaticEndRef.current || completedRef.current) return;
