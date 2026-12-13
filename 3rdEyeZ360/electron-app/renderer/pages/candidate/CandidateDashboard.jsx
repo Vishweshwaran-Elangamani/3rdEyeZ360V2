@@ -401,11 +401,21 @@ function getCardState(exam, pendingRequest) {
   const isLateEntryApproved = ["LATEENTRYAPPROVED", "LATEENTRY_APPROVED"].includes(assessmentStatus);
   const isMultiSession = exam?.examtype === "MULTI_SESSION";
   const permanentlyCompleted = Boolean(exam?.permanentlystopped) || examStatus === "STOPPED";
-  const finalized = Boolean(exam?.isfinalized) || ["COMPLETED", "TERMINATED"].includes(assessmentStatus);
+  const violationCount = Number(exam?.violationcount ?? 0) || 0;
+  const violationThreshold = Number(exam?.violationthreshold ?? 10) || 10;
+  const thresholdLocked =
+    assessmentStatus === "LOCKED" ||
+    Boolean(exam?.thresholdreached) ||
+    violationCount >= violationThreshold;
+  const explicitFinalStatus = toUpper(exam?.finalstatus);
+  const finalized =
+    Boolean(exam?.isfinalized) ||
+    ["COMPLETED", "TERMINATED"].includes(assessmentStatus) ||
+    ["COMPLETED", "TERMINATED"].includes(explicitFinalStatus);
   if (isMultiSession && permanentlyCompleted) {
     return { mode: "completed", cta: "Exam Completed", disabled: true, helper: "The examiner permanently completed this multi-session exam." };
   }
-  if (isMultiSession && finalized) {
+  if (isMultiSession && finalized && !thresholdLocked) {
     return { mode: "completed", cta: "Assessment Finalized", disabled: true, helper: "This assessment was finalized by the examiner. You cannot enter another session." };
   }
   if (isMultiSession && examStatus === "COMPLETED" && !finalized) {

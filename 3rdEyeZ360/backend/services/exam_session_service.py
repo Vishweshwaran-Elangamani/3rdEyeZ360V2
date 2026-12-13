@@ -137,7 +137,7 @@ def prepare_exam_schedule(body: dict) -> dict:
         "endtime": first["end_time"],
     }
 
-FINAL_ASSESSMENT_STATUSES = {"COMPLETED", "TERMINATED", "LOCKED"}
+FINAL_ASSESSMENT_STATUSES = {"COMPLETED", "TERMINATED"}
 
 
 def exam_type_of(exam: dict) -> str:
