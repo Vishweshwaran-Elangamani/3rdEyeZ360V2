@@ -45,18 +45,49 @@ export default function InterviewCandidates({ interview, onBack }) {
     setLoading(true);
     setError("");
     try {
-      const eligibleUrl = isProjectScoped
-        ? `${API}/api/projects/${projectId}/eligible/TemporaryCandidate`
-        : `${API}/api/users?role=TemporaryCandidate`;
-      const [a, b] = await Promise.all([
-        axios.get(
-          `${API}/api/interviews/${interview.interview_id}/candidates`,
-          { headers },
-        ),
-        axios.get(eligibleUrl, { headers }),
-      ]);
-      setRows(Array.isArray(a.data) ? a.data : a.data?.candidates || []);
-      setUsers(Array.isArray(b.data) ? b.data : b.data?.users || []);
+      const a = await axios.get(
+        `${API}/api/interviews/${interview.interview_id}/candidates`,
+        { headers },
+      );
+      const assignedRows = Array.isArray(a.data)
+        ? a.data
+        : a.data?.candidates || [];
+      setRows(assignedRows);
+
+      // Only load eligible candidates if this interview has no assigned candidate yet (legacy fallback)
+      if (assignedRows.length === 0) {
+        try {
+          if (isProjectScoped) {
+            const b = await axios.get(
+              `${API}/api/projects/${projectId}/eligible/TemporaryCandidate`,
+              { headers },
+            );
+            setUsers(Array.isArray(b.data) ? b.data : b.data?.users || []);
+          } else {
+            const b = await axios.get(
+              `${API}/api/interviews/eligible-candidates`,
+              { headers },
+            );
+            const groups = Array.isArray(b.data?.groups) ? b.data.groups : [];
+            const flat = [];
+            const seen = new Set();
+            for (const g of groups) {
+              for (const c of g.candidates || []) {
+                if (c.id && !seen.has(c.id)) {
+                  seen.add(c.id);
+                  flat.push({ user_id: c.id, name: c.name, email: c.email });
+                }
+              }
+            }
+            setUsers(flat);
+          }
+        } catch {
+          setUsers([]);
+        }
+      } else {
+        setUsers([]);
+        setChosen([]);
+      }
     } catch (e) {
       setError(
         e.response?.data?.detail || "Unable to load interview candidates.",
@@ -635,61 +666,60 @@ export default function InterviewCandidates({ interview, onBack }) {
         <div>
           <h1 style={s.title}>{interview.name}</h1>
           <p style={s.subtitle}>
-            Project: {projectLabel} · Open one dedicated monitoring dashboard
-            for each candidate.
+            Project: {projectLabel} · Open the dedicated monitoring dashboard
+            for this interview.
           </p>
         </div>
       </header>
       {error && <p style={s.error}>{error}</p>}
       <section style={s.layout}>
-        <div style={s.panel}>
-          <h2 style={s.h2}>Assign temporary candidates</h2>
-          <p style={{ ...s.small, margin: "-8px 0 14px" }}>
-            {isProjectScoped
-              ? `Showing active temporary candidates mapped to ${projectLabel}.`
-              : "Showing all active temporary candidates across all projects."}
-          </p>
-          {loading ? (
-            <p style={s.small}>Loading...</p>
-          ) : available.length === 0 ? (
-            <p style={s.small}>
+        {!loading && rows.length === 0 && (
+          <div style={s.panel}>
+            <h2 style={s.h2}>Assign temporary candidate</h2>
+            <p style={{ ...s.small, margin: "-8px 0 14px" }}>
               {isProjectScoped
-                ? `No unassigned temporary candidates are mapped to ${projectLabel}.`
-                : "No unassigned temporary candidates available."}
+                ? `Select one active temporary candidate mapped to ${projectLabel}.`
+                : "Select one active temporary candidate for this interview."}
             </p>
-          ) : (
-            <div style={s.checkGrid}>
-              {available.map((u) => {
-                const uid = u.user_id || u.userid;
-                return (
-                  <label key={uid} style={s.person}>
-                    <input
-                      type="checkbox"
-                      checked={chosen.includes(uid)}
-                      onChange={(e) =>
-                        setChosen(
-                          e.target.checked
-                            ? [...chosen, uid]
-                            : chosen.filter((id) => id !== uid),
-                        )
-                      }
-                    />
-                    <span>{u.name || u.full_name || u.email}</span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
-          <button
-            style={s.primary}
-            disabled={saving || !chosen.length}
-            onClick={assign}
-          >
-            {saving ? "Assigning..." : `Assign selected (${chosen.length})`}
-          </button>
-        </div>
+            {available.length === 0 ? (
+              <p style={s.small}>
+                {isProjectScoped
+                  ? `No unassigned temporary candidates are mapped to ${projectLabel}.`
+                  : "No unassigned temporary candidates available."}
+              </p>
+            ) : (
+              <div style={s.checkGrid}>
+                {available.map((u) => {
+                  const uid = u.user_id || u.userid;
+                  return (
+                    <label key={uid} style={s.person}>
+                      <input
+                        type="radio"
+                        name="interview-single-candidate"
+                        checked={chosen[0] === uid}
+                        onChange={() => setChosen([uid])}
+                      />
+                      <span>{u.name || u.full_name || u.email}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            <button
+              style={s.primary}
+              disabled={saving || !chosen.length}
+              onClick={assign}
+            >
+              {saving ? "Assigning..." : "Assign candidate"}
+            </button>
+          </div>
+        )}
         <div style={s.panel}>
-          <h2 style={s.h2}>Assigned candidates ({rows.length})</h2>
+          <h2 style={s.h2}>
+            {rows.length <= 1
+              ? "Assigned candidate"
+              : `Assigned candidates (${rows.length})`}
+          </h2>
           {loading ? (
             <p style={s.small}>Loading...</p>
           ) : (

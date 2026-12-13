@@ -3026,32 +3026,67 @@ export default function ExaminerDashboard() {
 
   const dismissViolation = useCallback(async () => {
     const violation = dismissViolationModal;
-    const violationId = violation?.violationid ?? violation?.violation_id;
-    if (!violationId || !dismissViolationReason.trim()) return;
+    const violationId = String(violation?.violationid ?? violation?.violation_id ?? "").trim();
+    const trimmedReason = String(dismissViolationReason || "").trim();
+    if (!violationId || !trimmedReason) return;
     setDismissingViolationId(violationId);
     try {
       const response = await axios.patch(
-        `${API}/api/violations/${violationId}/review`,
-        { status: "DISMISSED", reason: dismissViolationReason.trim() },
+        `${API}/api/violations/${encodeURIComponent(violationId)}/review`,
+        { status: "REJECTED", reason: trimmedReason },
         { headers },
       );
       const assessment = normalizeCandidate(response.data?.assessment || {});
       if (assessment?.assessmentid) {
-        setCandidates((current) => current.map((item) => item.assessmentid === assessment.assessmentid ? { ...item, ...assessment, candidatename: item.candidatename, candidateemail: item.candidateemail } : item));
-        setSelectedCandidate((current) => current?.assessmentid === assessment.assessmentid ? { ...current, ...assessment, candidatename: current.candidatename, candidateemail: current.candidateemail } : current);
+        setCandidates((current) =>
+          current.map((item) =>
+            item.assessmentid === assessment.assessmentid
+              ? {
+                  ...item,
+                  ...assessment,
+                  candidatename: item.candidatename,
+                  candidateemail: item.candidateemail,
+                }
+              : item,
+          ),
+        );
+        setSelectedCandidate((current) =>
+          current?.assessmentid === assessment.assessmentid
+            ? {
+                ...current,
+                ...assessment,
+                candidatename: current.candidatename,
+                candidateemail: current.candidateemail,
+              }
+            : current,
+        );
       }
-      if (selectedCandidate?.candidateid) await loadMonitoringEvents(selectedCandidate.candidateid, selectedExamId);
+      if (selectedCandidate?.candidateid && selectedExamId) {
+        await loadMonitoringEvents(selectedCandidate.candidateid, selectedExamId);
+      }
       setDismissViolationModal(null);
       setDismissViolationReason("False positive");
       setActionMsg("Violation dismissed and candidate count updated");
       window.setTimeout(() => setActionMsg(""), 4000);
     } catch (error) {
-      setActionMsg(error?.response?.data?.detail || error?.message || "Violation could not be dismissed");
+      const detail =
+        error?.response?.data?.detail ||
+        error?.response?.data?.message ||
+        error?.message ||
+        "Violation could not be dismissed";
+      setActionMsg(detail);
       window.setTimeout(() => setActionMsg(""), 4500);
     } finally {
       setDismissingViolationId(null);
     }
-  }, [dismissViolationModal, dismissViolationReason, headers, loadMonitoringEvents, selectedCandidate?.candidateid, selectedExamId]);
+  }, [
+    dismissViolationModal,
+    dismissViolationReason,
+    headers,
+    loadMonitoringEvents,
+    selectedCandidate?.candidateid,
+    selectedExamId,
+  ]);
 
   const openReportViolationEvidence = useCallback(async (violation, candidateRow) => {
     const violationId = violation?.violationid ?? violation?.violation_id;
@@ -6289,7 +6324,7 @@ export default function ExaminerDashboard() {
                       <div style={{ display: "grid", gap: 10 }}>
                         {selectedCandidateEvents.map((event, index) => {
                           const isWarning = candidateEventTab === "warnings";
-                          const isDismissed = !isWarning && String(event.status || "").toUpperCase() === "DISMISSED";
+                          const isDismissed = !isWarning && ["DISMISSED", "REJECTED"].includes(String(event.review_status ?? event.reviewstatus ?? event.status ?? "").toUpperCase());
                           const color = isDismissed ? t.success : isWarning ? t.warning : t.danger;
                           const label = isDismissed ? "Dismissed" : isWarning ? "Warning" : "Violation";
                           const detail = String(

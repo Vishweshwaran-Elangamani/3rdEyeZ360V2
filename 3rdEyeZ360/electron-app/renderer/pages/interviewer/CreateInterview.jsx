@@ -944,8 +944,52 @@ function AnimatedBackground({ theme }) {
 
 /* ============= Date/time helpers ============= */
 
+function toMinutes(hhmm) {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(String(hhmm).trim())) return null;
+  const [h, m] = String(hhmm).trim().split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function extractScheduledSlots(item) {
+  const slots = [];
+  const rawSessions = Array.isArray(item?.sessions) ? item.sessions : [];
+  for (const s of rawSessions) {
+    const startRaw = s?.start_at || s?.startAt;
+    const endRaw = s?.end_at || s?.endAt;
+    if (startRaw && endRaw) {
+      const sd = new Date(startRaw);
+      const ed = new Date(endRaw);
+      if (!Number.isNaN(sd.getTime()) && !Number.isNaN(ed.getTime())) {
+        const y = sd.getFullYear();
+        const mo = String(sd.getMonth() + 1).padStart(2, "0");
+        const da = String(sd.getDate()).padStart(2, "0");
+        const sMin = sd.getHours() * 60 + sd.getMinutes();
+        const eMin = ed.getHours() * 60 + ed.getMinutes();
+        const sLabel = `${String(sd.getHours()).padStart(2, "0")}:${String(sd.getMinutes()).padStart(2, "0")}`;
+        const eLabel = `${String(ed.getHours()).padStart(2, "0")}:${String(ed.getMinutes()).padStart(2, "0")}`;
+        if (eMin > sMin) {
+          slots.push({ date: `${y}-${mo}-${da}`, startMin: sMin, endMin: eMin, label: `${sLabel} - ${eLabel}` });
+        }
+      }
+    }
+  }
+  if (slots.length === 0) {
+    const iv = item?.interview || item || {};
+    const dStr = String(iv?.date || item?.date || "").trim();
+    const sStr = String(iv?.start_time || iv?.starttime || item?.start_time || "").trim();
+    const eStr = String(iv?.end_time || iv?.endtime || item?.end_time || "").trim();
+    const sMin = toMinutes(sStr);
+    const eMin = toMinutes(eStr);
+    if (dStr && sMin !== null && eMin !== null && eMin > sMin) {
+      slots.push({ date: dStr, startMin: sMin, endMin: eMin, label: `${sStr} - ${eStr}` });
+    }
+  }
+  return slots;
+}
+
 const defaultForm = {
-  project_id: "",
+  candidate_id: "",
   name: "",
   description: "",
   date: "",
@@ -1056,9 +1100,12 @@ export default function CreateInterview({ onBack, onCreated }) {
 
   const { user, accessToken } = useAuthStore();
   const [form, setForm] = useState(defaultForm);
-  const [projects, setProjects] = useState([]);
-  const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
-  const projectDropdownRef = useRef(null);
+  const [existingSchedules, setExistingSchedules] = useState([]);
+  const [candidateGroups, setCandidateGroups] = useState([]);
+  const [candidatesLoading, setCandidatesLoading] = useState(false);
+  const [candidateSearch, setCandidateSearch] = useState("");
+  const [candidatePickerOpen, setCandidatePickerOpen] = useState(false);
+  const candidatePickerRef = useRef(null);
   const [websiteInput, setWebsiteInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -1072,19 +1119,45 @@ export default function CreateInterview({ onBack, onCreated }) {
 
   useEffect(() => {
     if (!accessToken) return;
-    axios
-      .get(`${API}/api/projects/me`, { headers })
-      .then((response) => setProjects(response.data || []))
-      .catch(() => setProjects([]));
+    let cancelled = false;
+
+    const loadCandidatesByProject = async () => {
+      setCandidatesLoading(true);
+      try {
+        const res = await axios.get(`${API}/api/interviews/eligible-candidates`, {
+          headers,
+        });
+        const groups = Array.isArray(res.data?.groups) ? res.data.groups : [];
+        const schedules = Array.isArray(res.data?.existing_schedules)
+          ? res.data.existing_schedules
+          : [];
+        if (!cancelled) {
+          setCandidateGroups(groups);
+          setExistingSchedules(schedules);
+        }
+      } catch {
+        if (!cancelled) {
+          setCandidateGroups([]);
+          setExistingSchedules([]);
+        }
+      } finally {
+        if (!cancelled) setCandidatesLoading(false);
+      }
+    };
+
+    void loadCandidatesByProject();
+    return () => {
+      cancelled = true;
+    };
   }, [accessToken]);
 
   useEffect(() => {
-    if (!projectDropdownOpen) return undefined;
+    if (!candidatePickerOpen) return undefined;
     const closeOnOutside = (event) => {
-      if (!projectDropdownRef.current?.contains(event.target)) setProjectDropdownOpen(false);
+      if (!candidatePickerRef.current?.contains(event.target)) setCandidatePickerOpen(false);
     };
     const closeOnEscape = (event) => {
-      if (event.key === "Escape") setProjectDropdownOpen(false);
+      if (event.key === "Escape") setCandidatePickerOpen(false);
     };
     document.addEventListener("mousedown", closeOnOutside);
     document.addEventListener("keydown", closeOnEscape);
@@ -1092,7 +1165,7 @@ export default function CreateInterview({ onBack, onCreated }) {
       document.removeEventListener("mousedown", closeOnOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [projectDropdownOpen]);
+  }, [candidatePickerOpen]);
 
   useEffect(() => {
     return () => {
@@ -1121,7 +1194,7 @@ export default function CreateInterview({ onBack, onCreated }) {
 
   const validate = () => {
     const e = {};
-    if (!form.project_id) e.project_id = "Select Project is required";
+    if (!form.candidate_id) e.candidate_id = "Choose a candidate is required (one candidate per interview)";
     if (!form.name.trim()) e.name = "Interview name is required";
     if (form.exam_type === "MULTI_SESSION") {
       const frames = form.timeframes || [];
@@ -1171,6 +1244,47 @@ export default function CreateInterview({ onBack, onCreated }) {
     if (effectiveDuration < 1) e.duration_minutes = "Min 1 minute";
     if (form.violation_threshold < 1) e.violation_threshold = "Min 1";
     if (form.interview_mode !== "NATIVE_LIVE" && form.allowed_websites.length === 0) e.websites = "Add at least one website";
+    if (!e.candidate_id && !e.date && !e.start_time && !e.end_time && !e.timeframes) {
+      const candidateFrames =
+        form.exam_type === "MULTI_SESSION"
+          ? form.timeframes || []
+          : [{ date: form.date, start_time: form.start_time, end_time: form.end_time }];
+
+      let selectedCandName = form.candidate_id;
+      for (const grp of candidateGroups) {
+        const hit = grp.candidates.find((c) => c.id === form.candidate_id);
+        if (hit) {
+          selectedCandName = hit.name;
+          break;
+        }
+      }
+
+      for (const fr of candidateFrames) {
+        const rMin = toMinutes(fr.start_time);
+        const eMin = toMinutes(fr.end_time);
+        if (!fr.date || rMin === null || eMin === null || eMin <= rMin) continue;
+
+        for (const sched of existingSchedules) {
+          for (const slot of sched.slots || []) {
+            if (slot.date === fr.date && rMin < slot.endMin && slot.startMin < eMin) {
+              const isSameCandidate = sched.candidateId && String(sched.candidateId) === String(form.candidate_id);
+              const msg = isSameCandidate
+                ? `This timeframe (${fr.start_time} - ${fr.end_time} on ${fr.date}) is already occupied for ${selectedCandName} in "${sched.title}" (${slot.label}). Please choose a different date or time.`
+                : `This timeframe (${fr.start_time} - ${fr.end_time} on ${fr.date}) overlaps with "${sched.title}" (${slot.label}). Please choose a different date or time.`;
+              if (form.exam_type === "MULTI_SESSION") {
+                e.timeframes = msg;
+              } else {
+                e.start_time = msg;
+              }
+              break;
+            }
+          }
+          if (e.start_time || e.timeframes) break;
+        }
+        if (e.start_time || e.timeframes) break;
+      }
+    }
+
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -1353,10 +1467,20 @@ export default function CreateInterview({ onBack, onCreated }) {
     if (!validate()) return;
     setLoading(true);
     try {
+      const selectedGroup = candidateGroups.find((g) =>
+        g.candidates.some((c) => c.id === form.candidate_id),
+      );
+      const selectedCandidateObj = selectedGroup?.candidates.find(
+        (c) => c.id === form.candidate_id,
+      );
       const res = await axios.post(
         `${API}/api/interviews/exam-style`,
         {
           ...form,
+          candidate_id: form.candidate_id,
+          candidate_ids: [form.candidate_id],
+          project_id: selectedCandidateObj?.projectId || selectedGroup?.projectId || null,
+          project_name: selectedCandidateObj?.projectName || selectedGroup?.projectName || "",
           duration_minutes:
             form.exam_type === "MULTI_SESSION"
               ? timeframeDuration(form.timeframes[0])
@@ -1516,136 +1640,201 @@ export default function CreateInterview({ onBack, onCreated }) {
         >
           <SectionCard theme={theme} style={{ gridRow: "1 / 2", overflow: "visible", display: "flex", flexDirection: "column" }} title={<SectionHeading theme={theme}>Basic Information</SectionHeading>}>
             <div style={{ overflowY: "visible", paddingRight: 6, flex: 1, minHeight: 0 }}>
-              <Field label="Select Project *" error={errors.project_id} theme={theme} hint="Choose All Projects for a global interview, or select one of your mapped projects.">
-                <div ref={projectDropdownRef} style={{ position: "relative", zIndex: 120 }}>
-                  <button
-                    type="button"
-                    aria-haspopup="listbox"
-                    aria-expanded={projectDropdownOpen}
-                    onClick={() => setProjectDropdownOpen((open) => !open)}
-                    style={{
-                      ...inputStyle("project_id"),
-                      minHeight: 42,
-                      padding: "0 12px",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      cursor: "pointer",
-                      opacity: 1,
-                      borderColor: projectDropdownOpen ? t.accent : errors.project_id ? t.danger : t.border,
-                      boxShadow: projectDropdownOpen ? `0 0 0 3px ${t.accentSoft}` : "none",
-                    }}
-                  >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0, color: form.project_id ? t.textPrimary : t.textMuted }}>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={form.project_id ? t.accent : t.textMuted} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7V5a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2"/></svg>
-                      <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {form.project_id === ALL_PROJECTS_ID
-                          ? "All Projects"
-                          : projects.find((project) => String(project.project_id) === String(form.project_id))?.project_name || "Select Project"}
-                      </span>
-                    </span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: projectDropdownOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .22s ease" }}><polyline points="6 9 12 15 18 9"/></svg>
-                  </button>
-                  {projectDropdownOpen ? (
-                    <div role="listbox" aria-label="Select interview project" style={{ position: "absolute", top: "calc(100% + 7px)", left: 0, right: 0, zIndex: 1400, maxHeight: 240, overflowY: "auto", padding: 6, borderRadius: 12, background: t.surfaceElevated, backdropFilter: "blur(22px)", WebkitBackdropFilter: "blur(22px)", border: `1px solid ${t.borderStrong}`, boxShadow: t.name === "dark" ? "0 22px 52px rgba(0,0,0,.58)" : "0 22px 52px rgba(20,28,60,.2)", animation: "pickerIn .2s ease" }}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={form.project_id === ALL_PROJECTS_ID}
-                        onClick={() => {
-                          set("project_id", ALL_PROJECTS_ID);
-                          setErrors((current) => ({ ...current, project_id: undefined }));
-                          setProjectDropdownOpen(false);
-                        }}
-                        style={{
-                          width: "100%",
-                          minHeight: 44,
-                          padding: "0 11px",
-                          marginBottom: 5,
-                          border: 0,
-                          borderRadius: 9,
-                          background: form.project_id === ALL_PROJECTS_ID ? t.accentSoft : "transparent",
-                          color: form.project_id === ALL_PROJECTS_ID ? t.accent : t.textSecondary,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 10,
-                          cursor: "pointer",
-                          textAlign: "left",
-                          fontFamily: "'Inter', sans-serif",
-                          fontSize: 13,
-                          fontWeight: form.project_id === ALL_PROJECTS_ID ? 800 : 700,
-                        }}
-                        onMouseEnter={(event) => {
-                          if (form.project_id !== ALL_PROJECTS_ID) event.currentTarget.style.background = t.surfaceGlassHover;
-                        }}
-                        onMouseLeave={(event) => {
-                          if (form.project_id !== ALL_PROJECTS_ID) event.currentTarget.style.background = "transparent";
-                        }}
-                      >
-                        <span>
-                          <span style={{ display: "block" }}>All Projects</span>
-                          <span style={{ display: "block", marginTop: 2, color: t.textMuted, fontSize: 10.5, fontWeight: 500 }}>
-                            Temporary candidates from any project can be assigned
-                          </span>
-                        </span>
-                        {form.project_id === ALL_PROJECTS_ID ? <span style={{ color: t.accent, fontSize: 15 }}>✓</span> : null}
-                      </button>
-                      <div style={{ height: 1, margin: "2px 5px 5px", background: t.border }} />
-                      {projects.length === 0 ? (
-                        <div style={{ padding: "10px 11px", fontSize: 11.5, color: t.textMuted }}>
-                          No specific projects are mapped to your account yet.
-                        </div>
-                      ) : (
-                        projects.map((project) => {
-                          const active = String(project.project_id) === String(form.project_id);
-                          return (
-                            <button
-                              key={project.project_id}
-                              type="button"
-                              role="option"
-                              aria-selected={active}
-                              onClick={() => {
-                                set("project_id", project.project_id);
-                                setErrors((current) => ({ ...current, project_id: undefined }));
-                                setProjectDropdownOpen(false);
-                              }}
-                              style={{
-                                width: "100%",
-                                minHeight: 40,
-                                padding: "0 11px",
-                                border: 0,
-                                borderRadius: 9,
-                                background: active ? t.accentSoft : "transparent",
-                                color: active ? t.accent : t.textSecondary,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 10,
-                                cursor: "pointer",
-                                textAlign: "left",
-                                fontFamily: "'Inter', sans-serif",
-                                fontSize: 13,
-                                fontWeight: active ? 800 : 600,
-                              }}
-                              onMouseEnter={(event) => {
-                                if (!active) event.currentTarget.style.background = t.surfaceGlassHover;
-                              }}
-                              onMouseLeave={(event) => {
-                                if (!active) event.currentTarget.style.background = "transparent";
-                              }}
-                            >
-                              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                {project.project_name}
+              <Field label="Choose Candidate *" error={errors.candidate_id} theme={theme} hint="Each interview is created for one candidate only, grouped by their assigned project.">
+                <div ref={candidatePickerRef} style={{ position: "relative", zIndex: 120 }}>
+                  {(() => {
+                    let selectedInfo = null;
+                    for (const grp of candidateGroups) {
+                      const found = grp.candidates.find((c) => c.id === form.candidate_id);
+                      if (found) {
+                        selectedInfo = { ...found, groupName: grp.projectName };
+                        break;
+                      }
+                    }
+
+                    const q = candidateSearch.trim().toLowerCase();
+                    const filteredGroups = candidateGroups
+                      .map((grp) => {
+                        const groupMatches = q && grp.projectName.toLowerCase().includes(q);
+                        const matchingCandidates = q
+                          ? groupMatches
+                            ? grp.candidates
+                            : grp.candidates.filter(
+                                (c) =>
+                                  c.name.toLowerCase().includes(q) ||
+                                  c.id.toLowerCase().includes(q) ||
+                                  c.email.toLowerCase().includes(q),
+                              )
+                          : grp.candidates;
+                        return { ...grp, candidates: matchingCandidates };
+                      })
+                      .filter((grp) => grp.candidates.length > 0);
+
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          aria-haspopup="listbox"
+                          aria-expanded={candidatePickerOpen}
+                          onClick={() => setCandidatePickerOpen((open) => !open)}
+                          style={{
+                            ...inputStyle("candidate_id"),
+                            minHeight: 46,
+                            padding: "6px 12px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 12,
+                            cursor: "pointer",
+                            opacity: 1,
+                            borderColor: candidatePickerOpen ? t.accent : errors.candidate_id ? t.danger : t.border,
+                            boxShadow: candidatePickerOpen ? `0 0 0 3px ${t.accentSoft}` : "none",
+                          }}
+                        >
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0, textAlign: "left" }}>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={selectedInfo ? t.accent : t.textMuted} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                              <circle cx="12" cy="7" r="4" />
+                            </svg>
+                            {selectedInfo ? (
+                              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <strong style={{ color: t.textPrimary, fontWeight: 700 }}>{selectedInfo.name}</strong>
+                                <span style={{ color: t.textMuted, fontSize: 11.5, marginLeft: 6 }}>({selectedInfo.id})</span>
+                                <span style={{ color: t.accent, fontSize: 11, fontWeight: 700, marginLeft: 8 }}>· {selectedInfo.groupName}</span>
                               </span>
-                              {active ? <span style={{ color: t.accent, fontSize: 15 }}>✓</span> : null}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  ) : null}
+                            ) : (
+                              <span style={{ color: t.textMuted }}>
+                                {candidatesLoading ? "Loading candidates by project..." : "Choose one candidate"}
+                              </span>
+                            )}
+                          </span>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: candidatePickerOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .22s ease" }}>
+                            <polyline points="6 9 12 15 18 9" />
+                          </svg>
+                        </button>
+
+                        {candidatePickerOpen ? (
+                          <div
+                            role="listbox"
+                            aria-label="Choose candidate grouped by project"
+                            style={{
+                              position: "absolute",
+                              top: "calc(100% + 7px)",
+                              left: 0,
+                              right: 0,
+                              zIndex: 1400,
+                              maxHeight: 310,
+                              display: "flex",
+                              flexDirection: "column",
+                              padding: 8,
+                              borderRadius: 12,
+                              background: t.surfaceElevated,
+                              backdropFilter: "blur(22px)",
+                              WebkitBackdropFilter: "blur(22px)",
+                              border: `1px solid ${t.borderStrong}`,
+                              boxShadow: t.name === "dark" ? "0 22px 52px rgba(0,0,0,.58)" : "0 22px 52px rgba(20,28,60,.2)",
+                              animation: "pickerIn .2s ease",
+                            }}
+                          >
+                            <input
+                              value={candidateSearch}
+                              onChange={(e) => setCandidateSearch(e.target.value)}
+                              placeholder="Filter by project, candidate name, or ID..."
+                              style={{
+                                ...inputStyle("cand_search"),
+                                padding: "8px 10px",
+                                fontSize: 12.5,
+                                marginBottom: 8,
+                              }}
+                            />
+
+                            <div style={{ overflowY: "auto", maxHeight: 235, display: "flex", flexDirection: "column", gap: 8, paddingRight: 2 }}>
+                              {filteredGroups.length === 0 ? (
+                                <div style={{ padding: "14px 10px", fontSize: 12, color: t.textMuted, textAlign: "center" }}>
+                                  No temporary candidates found.
+                                </div>
+                              ) : (
+                                filteredGroups.map((grp) => (
+                                  <div key={grp.projectName}>
+                                    <div
+                                      style={{
+                                        padding: "4px 8px",
+                                        fontSize: 10,
+                                        fontWeight: 800,
+                                        letterSpacing: 0.7,
+                                        textTransform: "uppercase",
+                                        color: t.accent,
+                                        background: t.accentSoft,
+                                        borderRadius: 7,
+                                        marginBottom: 4,
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                      }}
+                                    >
+                                      <span>{grp.projectName}</span>
+                                      <span>{grp.candidates.length}</span>
+                                    </div>
+
+                                    {grp.candidates.map((cand) => {
+                                      const active = String(form.candidate_id) === String(cand.id);
+                                      return (
+                                        <button
+                                          key={cand.id}
+                                          type="button"
+                                          role="option"
+                                          aria-selected={active}
+                                          onClick={() => {
+                                            set("candidate_id", cand.id);
+                                            setErrors((current) => ({ ...current, candidate_id: undefined }));
+                                            setCandidatePickerOpen(false);
+                                          }}
+                                          style={{
+                                            width: "100%",
+                                            minHeight: 40,
+                                            padding: "6px 10px",
+                                            border: 0,
+                                            borderRadius: 9,
+                                            background: active ? t.accentSoft : "transparent",
+                                            color: active ? t.accent : t.textSecondary,
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "space-between",
+                                            gap: 10,
+                                            cursor: "pointer",
+                                            textAlign: "left",
+                                            fontFamily: "'Inter', sans-serif",
+                                            fontSize: 12.5,
+                                            fontWeight: active ? 800 : 600,
+                                          }}
+                                          onMouseEnter={(event) => {
+                                            if (!active) event.currentTarget.style.background = t.surfaceGlassHover;
+                                          }}
+                                          onMouseLeave={(event) => {
+                                            if (!active) event.currentTarget.style.background = "transparent";
+                                          }}
+                                        >
+                                          <div style={{ minWidth: 0 }}>
+                                            <div style={{ color: active ? t.accent : t.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                              {cand.name}
+                                            </div>
+                                            <div style={{ fontSize: 10.5, color: t.textMuted, fontFamily: "'JetBrains Mono', monospace" }}>
+                                              {cand.id}{cand.email ? ` · ${cand.email}` : ""}
+                                            </div>
+                                          </div>
+                                          {active ? <span style={{ color: t.accent, fontSize: 15 }}>✓</span> : null}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
+                    );
+                  })()}
                 </div>
               </Field>
 
