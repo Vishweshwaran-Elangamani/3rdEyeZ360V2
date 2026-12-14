@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
+import useSocket from "../../hooks/useSocket";
 import CreateInterview from "./CreateInterview";
 import InterviewCandidates from "./InterviewCandidates";
 
@@ -8,7 +9,11 @@ const API = "http://localhost:3000";
 
 export default function InterviewerDashboard() {
   const { accessToken, user } = useAuthStore();
-  const headers = { Authorization: `Bearer ${accessToken}` };
+  const socket = useSocket(accessToken);
+  const headers = useMemo(
+    () => ({ Authorization: `Bearer ${accessToken}` }),
+    [accessToken],
+  );
   const [tab, setTab] = useState("interviews");
   const [items, setItems] = useState([]);
   const [today, setToday] = useState([]);
@@ -17,40 +22,80 @@ export default function InterviewerDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadInterviews = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await axios.get(`${API}/api/interviews/mine`, { headers });
-      setItems(Array.isArray(response.data) ? response.data : []);
-    } catch (e) {
-      setError(e.response?.data?.detail || "Unable to load your interviews.");
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
+  const loadInterviews = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      setError("");
+      try {
+        const response = await axios.get(`${API}/api/interviews/mine`, {
+          headers,
+        });
+        setItems(Array.isArray(response.data) ? response.data : []);
+      } catch (e) {
+        setError(e.response?.data?.detail || "Unable to load your interviews.");
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [headers],
+  );
 
   const loadToday = useCallback(async () => {
     try {
-      const response = await axios.get(`${API}/api/interviews/schedule/today`, { headers });
+      const response = await axios.get(`${API}/api/interviews/schedule/today`, {
+        headers,
+      });
       setToday(Array.isArray(response.data) ? response.data : []);
     } catch (e) {
       setError(e.response?.data?.detail || "Unable to load today's schedule.");
     }
   }, [accessToken]);
 
-  useEffect(() => { loadInterviews(); }, [loadInterviews]);
-  useEffect(() => { if (tab === "today") loadToday(); }, [tab, loadToday]);
+  useEffect(() => {
+    loadInterviews();
+  }, [loadInterviews]);
+  useEffect(() => {
+    if (tab === "today") loadToday();
+  }, [tab, loadToday]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const syncDashboard = () => {
+      loadInterviews(true);
+      if (tab === "today") loadToday();
+    };
+    socket.on("interview_assignment_updated", syncDashboard);
+    socket.on("interview_assignment_created", syncDashboard);
+    socket.on("interview_status_updated", syncDashboard);
+    socket.on("connect", syncDashboard);
+    return () => {
+      socket.off("interview_assignment_updated", syncDashboard);
+      socket.off("interview_assignment_created", syncDashboard);
+      socket.off("interview_status_updated", syncDashboard);
+      socket.off("connect", syncDashboard);
+    };
+  }, [socket, tab, loadInterviews, loadToday]);
 
   if (tab === "create") {
-    return <CreateInterview onBack={() => setTab("interviews")} onCreated={() => {
-      setTab("interviews");
-      loadInterviews();
-    }} />;
+    return (
+      <CreateInterview
+        onBack={() => setTab("interviews")}
+        onCreated={() => {
+          setTab("interviews");
+          loadInterviews();
+        }}
+      />
+    );
   }
 
-  const completed = items.reduce((sum, item) => sum + (Number(item.setup_completed_count) || 0), 0);
-  const assigned = items.reduce((sum, item) => sum + (Number(item.candidate_count) || 0), 0);
+  const completed = items.reduce(
+    (sum, item) => sum + (Number(item.setup_completed_count) || 0),
+    0,
+  );
+  const assigned = items.reduce(
+    (sum, item) => sum + (Number(item.candidate_count) || 0),
+    0,
+  );
 
   return (
     <div className="iv-shell">
@@ -87,47 +132,243 @@ export default function InterviewerDashboard() {
       `}</style>
 
       <aside className="iv-sidebar">
-        <div className="iv-brand">3rdEyeZ<span>360</span><br/><small style={{color:"#91a7d2",fontSize:11}}>INTERVIEW WORKSPACE</small></div>
-        <button className={`iv-nav ${tab === "interviews" ? "active" : ""}`} onClick={() => { setSelected(null); setTab("interviews"); }}>▦ &nbsp; My Interviews</button>
-        <button className={`iv-nav ${tab === "create" ? "active" : ""}`} onClick={() => setTab("create")}>＋ &nbsp; Create Interview</button>
-        <button className={`iv-nav ${tab === "today" ? "active" : ""}`} onClick={() => { setSelected(null); setTab("today"); }}>◷ &nbsp; Today's Schedule</button>
-        <button className="iv-nav iv-logout" onClick={() => { useAuthStore.getState().clearAuth(); window.location.hash = ""; window.location.reload(); }}>↪ &nbsp; Logout</button>
+        <div className="iv-brand">
+          3rdEyeZ<span>360</span>
+          <br />
+          <small style={{ color: "#91a7d2", fontSize: 11 }}>
+            INTERVIEW WORKSPACE
+          </small>
+        </div>
+        <button
+          className={`iv-nav ${tab === "interviews" ? "active" : ""}`}
+          onClick={() => {
+            setSelected(null);
+            setTab("interviews");
+          }}
+        >
+          ▦ &nbsp; My Interviews
+        </button>
+        <button
+          className={`iv-nav ${tab === "create" ? "active" : ""}`}
+          onClick={() => setTab("create")}
+        >
+          ＋ &nbsp; Create Interview
+        </button>
+        <button
+          className={`iv-nav ${tab === "today" ? "active" : ""}`}
+          onClick={() => {
+            setSelected(null);
+            setTab("today");
+          }}
+        >
+          ◷ &nbsp; Today's Schedule
+        </button>
+        <button
+          className="iv-nav iv-logout"
+          onClick={() => {
+            useAuthStore.getState().clearAuth();
+            window.location.hash = "";
+            window.location.reload();
+          }}
+        >
+          ↪ &nbsp; Logout
+        </button>
       </aside>
 
       <main className="iv-main">
         <header className="iv-top">
-          <div><div className="iv-eyebrow">Interviewer workspace</div><h1 className="iv-title">{tab === "today" ? "Today's Interviews" : selected ? selected.name : "My Interviews"}</h1><p className="iv-sub">Manage interview sessions and candidate readiness.</p></div>
-          <div className="iv-user">{user?.name || user?.email || "Interviewer"}</div>
+          <div>
+            <div className="iv-eyebrow">Interviewer workspace</div>
+            <h1 className="iv-title">
+              {tab === "today"
+                ? "Today's Interviews"
+                : selected
+                  ? selected.name
+                  : "My Interviews"}
+            </h1>
+            <p className="iv-sub">
+              Manage interview sessions and candidate readiness.
+            </p>
+          </div>
+          <div className="iv-user">
+            {user?.name || user?.email || "Interviewer"}
+          </div>
         </header>
 
-        {error && <div className="iv-error" style={{marginBottom:18}}>{error}</div>}
+        {error && (
+          <div className="iv-error" style={{ marginBottom: 18 }}>
+            {error}
+          </div>
+        )}
 
-        {selected && tab === "interviews" ? <InterviewCandidates interview={selected} onBack={() => setSelected(null)} /> : null}
+        {selected && tab === "interviews" ? (
+          <InterviewCandidates
+            interview={selected}
+            onBack={() => setSelected(null)}
+          />
+        ) : null}
 
-        {tab === "interviews" && !selected && <>
-          <section className="iv-stats">
-            <div className="iv-stat"><small>Total interviews</small><strong>{items.length}</strong></div>
-            <div className="iv-stat"><small>Assigned candidates</small><strong>{assigned}</strong></div>
-            <div className="iv-stat"><small>Profile setups completed</small><strong>{completed}/{assigned}</strong></div>
-          </section>
+        {tab === "interviews" && !selected && (
+          <>
+            <section className="iv-stats">
+              <div className="iv-stat">
+                <small>Total interviews</small>
+                <strong>{items.length}</strong>
+              </div>
+              <div className="iv-stat">
+                <small>Assigned candidates</small>
+                <strong>{assigned}</strong>
+              </div>
+              <div className="iv-stat">
+                <small>Profile setups completed</small>
+                <strong>
+                  {completed}/{assigned}
+                </strong>
+              </div>
+            </section>
+            <section className="iv-panel">
+              <div className="iv-row">
+                <div>
+                  <h2 style={{ margin: "0 0 5px" }}>Your interviews</h2>
+                  <span className="iv-muted">
+                    Select an interview to view and manage candidates.
+                  </span>
+                </div>
+                <button className="iv-button" onClick={loadInterviews}>
+                  ↻ Refresh
+                </button>
+              </div>
+              {loading ? (
+                <div className="iv-empty">Loading interviews…</div>
+              ) : items.length ? (
+                <div className="iv-grid">
+                  {items.map((item) => {
+                    const total = Number(item.candidate_count) || 0;
+                    const done = Number(item.setup_completed_count) || 0;
+                    return (
+                      <article
+                        className="iv-card"
+                        key={item.interview_id}
+                        onClick={() => setSelected(item)}
+                      >
+                        <div className="iv-eyebrow">INTERVIEW</div>
+                        <h3>{item.name}</h3>
+                        <p className="iv-muted">
+                          {String(item.session_type || "Interview").replaceAll(
+                            "_",
+                            " ",
+                          )}
+                        </p>
+                        <div className="iv-progress">
+                          <span
+                            style={{
+                              width: `${total ? Math.min(100, (done / total) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="iv-row" style={{ margin: 0 }}>
+                          <span className="iv-muted">
+                            {done} of {total} profiles ready
+                          </span>
+                          <b style={{ color: "#9db4ff" }}>Open →</b>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="iv-empty">
+                  No interviews have been assigned to you yet.
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {tab === "today" && (
           <section className="iv-panel">
-            <div className="iv-row"><div><h2 style={{margin:"0 0 5px"}}>Your interviews</h2><span className="iv-muted">Select an interview to view and manage candidates.</span></div><button className="iv-button" onClick={loadInterviews}>↻ Refresh</button></div>
-            {loading ? <div className="iv-empty">Loading interviews…</div> : items.length ? <div className="iv-grid">{items.map(item => {
-              const total = Number(item.candidate_count) || 0;
-              const done = Number(item.setup_completed_count) || 0;
-              return <article className="iv-card" key={item.interview_id} onClick={() => setSelected(item)}>
-                <div className="iv-eyebrow">INTERVIEW</div><h3>{item.name}</h3><p className="iv-muted">{String(item.session_type || "Interview").replaceAll("_"," ")}</p>
-                <div className="iv-progress"><span style={{width:`${total ? Math.min(100,done/total*100) : 0}%`}}/></div>
-                <div className="iv-row" style={{margin:0}}><span className="iv-muted">{done} of {total} profiles ready</span><b style={{color:"#9db4ff"}}>Open →</b></div>
-              </article>;
-            })}</div> : <div className="iv-empty">No interviews have been assigned to you yet.</div>}
+            <div className="iv-row">
+              <div>
+                <h2 style={{ margin: "0 0 5px" }}>Today's schedule</h2>
+                <span className="iv-muted">
+                  Candidates scheduled for today.
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="iv-button" onClick={() => setView("list")}>
+                  List
+                </button>
+                <button
+                  className="iv-button"
+                  onClick={() => setView("calendar")}
+                >
+                  Timeline
+                </button>
+                <button className="iv-button" onClick={loadToday}>
+                  ↻
+                </button>
+              </div>
+            </div>
+            {today.length ? (
+              view === "list" ? (
+                <div className="iv-list">
+                  {today.map((entry, index) => (
+                    <div
+                      className="iv-entry"
+                      key={entry.assignment_id || index}
+                    >
+                      <img
+                        className="iv-avatar"
+                        src={entry.profile_picture_url || ""}
+                        alt=""
+                      />
+                      <div className="iv-entry-name">
+                        <b>{entry.candidate?.name || "Candidate"}</b>
+                        <div className="iv-muted">
+                          {entry.interview?.name || "Interview"}
+                        </div>
+                      </div>
+                      <b>
+                        {entry.scheduled_start_at
+                          ? new Date(
+                              entry.scheduled_start_at,
+                            ).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : "Time pending"}
+                      </b>
+                      <span className="iv-muted">
+                        {entry.interview_status || "SCHEDULED"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="iv-list">
+                  {today.map((entry, index) => (
+                    <div
+                      className="iv-entry"
+                      key={entry.assignment_id || index}
+                    >
+                      <b>
+                        {entry.scheduled_start_at
+                          ? new Date(entry.scheduled_start_at).toLocaleString()
+                          : "Time pending"}
+                      </b>
+                      <span className="iv-entry-name">
+                        {entry.candidate?.name} · {entry.interview?.name}
+                      </span>
+                      <span className="iv-muted">{entry.interview_status}</span>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : (
+              <div className="iv-empty">No interviews scheduled for today.</div>
+            )}
           </section>
-        </>}
-
-        {tab === "today" && <section className="iv-panel">
-          <div className="iv-row"><div><h2 style={{margin:"0 0 5px"}}>Today's schedule</h2><span className="iv-muted">Candidates scheduled for today.</span></div><div style={{display:"flex",gap:8}}><button className="iv-button" onClick={() => setView("list")}>List</button><button className="iv-button" onClick={() => setView("calendar")}>Timeline</button><button className="iv-button" onClick={loadToday}>↻</button></div></div>
-          {today.length ? view === "list" ? <div className="iv-list">{today.map((entry,index) => <div className="iv-entry" key={entry.assignment_id || index}><img className="iv-avatar" src={entry.profile_picture_url || ""} alt=""/><div className="iv-entry-name"><b>{entry.candidate?.name || "Candidate"}</b><div className="iv-muted">{entry.interview?.name || "Interview"}</div></div><b>{entry.scheduled_start_at ? new Date(entry.scheduled_start_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "Time pending"}</b><span className="iv-muted">{entry.interview_status || "SCHEDULED"}</span></div>)}</div> : <div className="iv-list">{today.map((entry,index) => <div className="iv-entry" key={entry.assignment_id || index}><b>{entry.scheduled_start_at ? new Date(entry.scheduled_start_at).toLocaleString() : "Time pending"}</b><span className="iv-entry-name">{entry.candidate?.name} · {entry.interview?.name}</span><span className="iv-muted">{entry.interview_status}</span></div>)}</div> : <div className="iv-empty">No interviews scheduled for today.</div>}
-        </section>}
+        )}
       </main>
     </div>
   );

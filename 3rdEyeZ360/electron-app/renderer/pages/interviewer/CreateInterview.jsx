@@ -1043,6 +1043,109 @@ const intervalsOverlap = (left, right) => {
   return left.start_time < right.end_time && right.start_time < left.end_time;
 };
 
+const minutesToHHMM = (totalMinutes) => {
+  const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.floor(totalMinutes)));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+};
+
+const formatMinutes12h = (totalMinutes) => {
+  const h24 = Math.floor(totalMinutes / 60) % 24;
+  const m = totalMinutes % 60;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+};
+
+const buildConflictDetails = (sched, slot) => {
+  const interviewName = sched?.interviewName || sched?.title || "Scheduled Interview";
+  const candidateName = sched?.candidateName || sched?.candidateId || "Assigned Candidate";
+  const durationMinutes =
+    Number(slot?.durationMinutes) || Math.max(0, (slot?.endMin || 0) - (slot?.startMin || 0));
+  const timeRange =
+    slot?.label ||
+    (slot?.startMin !== undefined && slot?.endMin !== undefined
+      ? `${formatMinutes12h(slot.startMin)} - ${formatMinutes12h(slot.endMin)}`
+      : `${slot?.startTime || ""} - ${slot?.endTime || ""}`);
+  const dateStr = slot?.date || "";
+  return {
+    interviewName,
+    candidateName,
+    date: dateStr,
+    timeRange,
+    durationMinutes,
+    message: `The interview "${interviewName}" has been assigned to candidate ${candidateName} for this time frame ${dateStr}, ${timeRange} (${durationMinutes} min).`,
+  };
+};
+
+const findGlobalConflictInSchedules = (existingSchedules, date, startTime, endTime) => {
+  if (!date || !startTime || !endTime) return null;
+  const rMin = toMinutes(startTime);
+  const eMin = toMinutes(endTime);
+  if (rMin === null || eMin === null || eMin <= rMin) return null;
+
+  for (const sched of existingSchedules || []) {
+    for (const slot of sched?.slots || []) {
+      if (slot.date === date && rMin < slot.endMin && slot.startMin < eMin) {
+        return buildConflictDetails(sched, slot);
+      }
+    }
+  }
+  return null;
+};
+
+const computeFreeWindowsForDate = (reservedSlots, dayStartMin, dayEndMin, minStartMin = 0) => {
+  const effectiveStart = Math.max(dayStartMin, minStartMin);
+  if (effectiveStart >= dayEndMin) return [];
+
+  const intervals = (reservedSlots || [])
+    .map((s) => ({
+      startMin: Math.max(effectiveStart, s.startMin),
+      endMin: Math.min(dayEndMin, s.endMin),
+    }))
+    .filter((s) => s.endMin > s.startMin)
+    .sort((a, b) => a.startMin - b.startMin);
+
+  const merged = [];
+  for (const cur of intervals) {
+    if (!merged.length || cur.startMin > merged[merged.length - 1].endMin) {
+      merged.push({ ...cur });
+    } else {
+      merged[merged.length - 1].endMin = Math.max(merged[merged.length - 1].endMin, cur.endMin);
+    }
+  }
+
+  const free = [];
+  let cursor = effectiveStart;
+  for (const occ of merged) {
+    if (occ.startMin > cursor) {
+      free.push({ startMin: cursor, endMin: occ.startMin });
+    }
+    cursor = Math.max(cursor, occ.endMin);
+  }
+  if (cursor < dayEndMin) {
+    free.push({ startMin: cursor, endMin: dayEndMin });
+  }
+  return free;
+};
+
+const getNextDays = (count = 7) => {
+  const days = [];
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  for (let i = 0; i < count; i += 1) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    days.push({
+      ymd: ymd(d),
+      weekday: i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short" }),
+      shortDate: d.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
+    });
+  }
+  return days;
+};
+
 /* ============= Field + section helpers ============= */
 
 function Field({ label, error, children, theme, hint }) {
@@ -1101,6 +1204,14 @@ export default function CreateInterview({ onBack, onCreated }) {
   const { user, accessToken } = useAuthStore();
   const [form, setForm] = useState(defaultForm);
   const [existingSchedules, setExistingSchedules] = useState([]);
+  const [existingInterviews, setExistingInterviews] = useState([]);
+  const [selectedExistingInterview, setSelectedExistingInterview] = useState(null);
+  const [interviewPickerOpen, setInterviewPickerOpen] = useState(false);
+  const interviewPickerRef = useRef(null);
+  const [conflictModal, setConflictModal] = useState(null);
+  const [timetableDate, setTimetableDate] = useState(() => todayStr());
+  const [timetableSlotDuration, setTimetableSlotDuration] = useState(60);
+  const [timetableFullDay, setTimetableFullDay] = useState(false);
   const [candidateGroups, setCandidateGroups] = useState([]);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [candidateSearch, setCandidateSearch] = useState("");
@@ -1131,14 +1242,19 @@ export default function CreateInterview({ onBack, onCreated }) {
         const schedules = Array.isArray(res.data?.existing_schedules)
           ? res.data.existing_schedules
           : [];
+        const interviewsList = Array.isArray(res.data?.existing_interviews)
+          ? res.data.existing_interviews
+          : [];
         if (!cancelled) {
           setCandidateGroups(groups);
           setExistingSchedules(schedules);
+          setExistingInterviews(interviewsList);
         }
       } catch {
         if (!cancelled) {
           setCandidateGroups([]);
           setExistingSchedules([]);
+          setExistingInterviews([]);
         }
       } finally {
         if (!cancelled) setCandidatesLoading(false);
@@ -1166,6 +1282,22 @@ export default function CreateInterview({ onBack, onCreated }) {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [candidatePickerOpen]);
+
+  useEffect(() => {
+    if (!interviewPickerOpen) return undefined;
+    const closeOnOutside = (event) => {
+      if (!interviewPickerRef.current?.contains(event.target)) setInterviewPickerOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setInterviewPickerOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [interviewPickerOpen]);
 
   useEffect(() => {
     return () => {
@@ -1259,29 +1391,29 @@ export default function CreateInterview({ onBack, onCreated }) {
         }
       }
 
-      for (const fr of candidateFrames) {
-        const rMin = toMinutes(fr.start_time);
-        const eMin = toMinutes(fr.end_time);
-        if (!fr.date || rMin === null || eMin === null || eMin <= rMin) continue;
+      if (
+        selectedExistingInterview &&
+        (selectedExistingInterview.assigned_candidate_ids || []).includes(form.candidate_id)
+      ) {
+        e.candidate_id = `${selectedCandName} is already assigned to "${selectedExistingInterview.name}".`;
+      }
 
-        for (const sched of existingSchedules) {
-          for (const slot of sched.slots || []) {
-            if (slot.date === fr.date && rMin < slot.endMin && slot.startMin < eMin) {
-              const isSameCandidate = sched.candidateId && String(sched.candidateId) === String(form.candidate_id);
-              const msg = isSameCandidate
-                ? `This timeframe (${fr.start_time} - ${fr.end_time} on ${fr.date}) is already occupied for ${selectedCandName} in "${sched.title}" (${slot.label}). Please choose a different date or time.`
-                : `This timeframe (${fr.start_time} - ${fr.end_time} on ${fr.date}) overlaps with "${sched.title}" (${slot.label}). Please choose a different date or time.`;
-              if (form.exam_type === "MULTI_SESSION") {
-                e.timeframes = msg;
-              } else {
-                e.start_time = msg;
-              }
-              break;
-            }
+      for (const fr of candidateFrames) {
+        const conflict = findGlobalConflictInSchedules(
+          existingSchedules,
+          fr.date,
+          fr.start_time,
+          fr.end_time,
+        );
+        if (conflict) {
+          if (form.exam_type === "MULTI_SESSION") {
+            e.timeframes = conflict.message;
+          } else {
+            e.start_time = conflict.message;
           }
-          if (e.start_time || e.timeframes) break;
+          setConflictModal(conflict);
+          break;
         }
-        if (e.start_time || e.timeframes) break;
       }
     }
 
@@ -1290,6 +1422,12 @@ export default function CreateInterview({ onBack, onCreated }) {
   };
 
   const setStartTime = (val) => {
+    const conflict = findGlobalConflictInSchedules(existingSchedules, form.date, val, form.end_time);
+    if (conflict) {
+      setConflictModal(conflict);
+      setErrors((prev) => ({ ...prev, start_time: conflict.message }));
+      return;
+    }
     setForm((prev) => ({ ...prev, start_time: val, duration_minutes: calculateDuration(val, prev.end_time) }));
     setErrors((prev) => ({
       ...prev,
@@ -1299,6 +1437,12 @@ export default function CreateInterview({ onBack, onCreated }) {
   };
 
   const setEndTime = (val) => {
+    const conflict = findGlobalConflictInSchedules(existingSchedules, form.date, form.start_time, val);
+    if (conflict) {
+      setConflictModal(conflict);
+      setErrors((prev) => ({ ...prev, end_time: conflict.message }));
+      return;
+    }
     setForm((prev) => ({ ...prev, end_time: val, duration_minutes: calculateDuration(prev.start_time, val) }));
     setErrors((prev) => ({
       ...prev,
@@ -1318,36 +1462,52 @@ export default function CreateInterview({ onBack, onCreated }) {
     setErrors((previous) => ({ ...previous, timeframes: undefined }));
   };
   const updateTimeframe = (index, key, value) => {
-    setForm((previous) => {
-      let timeframes = previous.timeframes.map((frame, frameIndex) =>
-        frameIndex === index ? { ...frame, [key]: value } : frame
-      );
+    let nextTimeframes = form.timeframes.map((frame, frameIndex) =>
+      frameIndex === index ? { ...frame, [key]: value } : frame
+    );
 
-      if (index === 0) {
-        const baseDuration = timeframeDuration(timeframes[0]);
-        timeframes = timeframes.map((frame, frameIndex) => {
-          if (frameIndex === 0) return frame;
-          return {
-            ...frame,
-            end_time: frame.start_time && baseDuration > 0
-              ? addMinutesToTime(frame.start_time, baseDuration)
-              : "",
-          };
-        });
-      } else if (key === "start_time") {
-        const baseDuration = timeframeDuration(timeframes[0]);
-        timeframes[index] = {
-          ...timeframes[index],
-          end_time: baseDuration > 0 ? addMinutesToTime(value, baseDuration) : "",
+    if (index === 0) {
+      const baseDuration = timeframeDuration(nextTimeframes[0]);
+      nextTimeframes = nextTimeframes.map((frame, frameIndex) => {
+        if (frameIndex === 0) return frame;
+        return {
+          ...frame,
+          end_time: frame.start_time && baseDuration > 0
+            ? addMinutesToTime(frame.start_time, baseDuration)
+            : "",
         };
-      }
-
-      return {
-        ...previous,
-        timeframes,
-        duration_minutes: timeframeDuration(timeframes[0]),
+      });
+    } else if (key === "start_time") {
+      const baseDuration = timeframeDuration(nextTimeframes[0]);
+      nextTimeframes[index] = {
+        ...nextTimeframes[index],
+        end_time: baseDuration > 0 ? addMinutesToTime(value, baseDuration) : "",
       };
-    });
+    }
+
+    for (const tf of nextTimeframes) {
+      const conflict = findGlobalConflictInSchedules(
+        existingSchedules,
+        tf.date,
+        tf.start_time,
+        tf.end_time,
+      );
+      if (conflict) {
+        setConflictModal(conflict);
+        setErrors((previous) => ({ ...previous, timeframes: conflict.message }));
+        return;
+      }
+    }
+
+    if (key === "date" && value) {
+      setTimetableDate(value);
+    }
+
+    setForm((previous) => ({
+      ...previous,
+      timeframes: nextTimeframes,
+      duration_minutes: timeframeDuration(nextTimeframes[0]),
+    }));
     setErrors((previous) => ({ ...previous, timeframes: undefined }));
   };
   const addTimeframe = () => {
@@ -1463,6 +1623,141 @@ export default function CreateInterview({ onBack, onCreated }) {
     });
   };
 
+  const selectExistingInterview = (iv) => {
+    setSelectedExistingInterview(iv);
+    setInterviewPickerOpen(false);
+    const websites =
+      iv.interview_mode === "NATIVE_LIVE"
+        ? []
+        : Array.isArray(iv.allowed_websites)
+          ? [...iv.allowed_websites]
+          : [];
+    // Auto-fill shared interview details, but do NOT auto-fill exam_type or date/time slots
+    setForm((prev) => ({
+      ...prev,
+      name: iv.name || "",
+      description: iv.description || "",
+      interview_mode: iv.interview_mode || "EXTERNAL",
+      allowed_websites: websites,
+      instructions: iv.instructions || "",
+      violation_threshold: Number(iv.violation_threshold) || 10,
+    }));
+    setErrors((prev) => ({
+      ...prev,
+      name: undefined,
+      websites: undefined,
+      submit: undefined,
+    }));
+    if (iv.interview_mode !== "NATIVE_LIVE") {
+      websites.forEach((url) => {
+        if (!websitePreviews[url] && !previewLoading[url]) {
+          capturePreview(url);
+        }
+      });
+    }
+  };
+
+  const clearExistingInterview = () => {
+    setSelectedExistingInterview(null);
+    setForm((prev) => ({
+      ...prev,
+      name: "",
+      description: "",
+      interview_mode: "EXTERNAL",
+      allowed_websites: [],
+      instructions: "",
+      violation_threshold: 10,
+    }));
+    setWebsitePreviews({});
+    setPreviewLoading({});
+  };
+
+  const handleTimetableSlotClick = (dateStr, startMin, endMin) => {
+    const startTime = minutesToHHMM(startMin);
+    const endTime = minutesToHHMM(endMin);
+    const conflict = findGlobalConflictInSchedules(existingSchedules, dateStr, startTime, endTime);
+    if (conflict) {
+      setConflictModal(conflict);
+      return;
+    }
+
+    if (form.exam_type === "SINGLE_SESSION") {
+      setForm((prev) => ({
+        ...prev,
+        date: dateStr,
+        start_time: startTime,
+        end_time: endTime,
+        duration_minutes: endMin - startMin,
+      }));
+      setErrors((prev) => ({
+        ...prev,
+        date: undefined,
+        start_time: undefined,
+        end_time: undefined,
+        duration_minutes: undefined,
+      }));
+      return;
+    }
+
+    // Multi-session mode: toggle off if already chosen, else fill first empty row or append up to 4
+    const existingIdx = (form.timeframes || []).findIndex(
+      (f) => f.date === dateStr && f.start_time === startTime && f.end_time === endTime,
+    );
+    if (existingIdx >= 0) {
+      if (form.timeframes.length === 1) {
+        setForm((prev) => ({
+          ...prev,
+          timeframes: [{ date: "", start_time: "", end_time: "" }],
+          duration_minutes: 0,
+        }));
+      } else {
+        removeTimeframe(existingIdx);
+      }
+      return;
+    }
+
+    const candidateFrame = { date: dateStr, start_time: startTime, end_time: endTime };
+    for (const existingFrame of form.timeframes || []) {
+      if (intervalsOverlap(existingFrame, candidateFrame)) {
+        setErrors((prev) => ({
+          ...prev,
+          timeframes: "This slot overlaps with another timeframe you already selected.",
+        }));
+        return;
+      }
+    }
+
+    const emptyIdx = (form.timeframes || []).findIndex(
+      (f) => !f.date || !f.start_time || !f.end_time,
+    );
+    if (emptyIdx >= 0) {
+      const next = form.timeframes.map((f, idx) => (idx === emptyIdx ? candidateFrame : f));
+      setForm((prev) => ({
+        ...prev,
+        timeframes: next,
+        duration_minutes: timeframeDuration(next[0]),
+      }));
+      setErrors((prev) => ({ ...prev, timeframes: undefined, duration_minutes: undefined }));
+      return;
+    }
+
+    if (form.timeframes.length >= 4) {
+      setErrors((prev) => ({
+        ...prev,
+        timeframes: "Maximum of 4 timeframes already selected. Remove one to pick another slot.",
+      }));
+      return;
+    }
+
+    const next = [...form.timeframes, candidateFrame];
+    setForm((prev) => ({
+      ...prev,
+      timeframes: next,
+      duration_minutes: timeframeDuration(next[0]),
+    }));
+    setErrors((prev) => ({ ...prev, timeframes: undefined, duration_minutes: undefined }));
+  };
+
   const handleSave = async (status = "Published") => {
     if (!validate()) return;
     setLoading(true);
@@ -1477,6 +1772,7 @@ export default function CreateInterview({ onBack, onCreated }) {
         `${API}/api/interviews/exam-style`,
         {
           ...form,
+          existing_interview_id: selectedExistingInterview?.interview_id || undefined,
           candidate_id: form.candidate_id,
           candidate_ids: [form.candidate_id],
           project_id: selectedCandidateObj?.projectId || selectedGroup?.projectId || null,
@@ -1496,7 +1792,11 @@ export default function CreateInterview({ onBack, onCreated }) {
       setSaved(true);
       redirectTimerRef.current = window.setTimeout(() => onCreated?.(res.data), 1200);
     } catch (e) {
-      setErrors({ submit: e.response?.data?.detail || "Failed to create interview" });
+      const detail = e.response?.data?.detail || "Failed to create interview";
+      setErrors({ submit: detail });
+      if (e.response?.status === 409 && String(detail).toLowerCase().includes("has been assigned")) {
+        setConflictModal({ message: detail });
+      }
     } finally {
       setLoading(false);
     }
@@ -1549,7 +1849,7 @@ export default function CreateInterview({ onBack, onCreated }) {
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
             </div>
           </div>
-          <h2 style={{ fontSize: 24, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: -0.4, margin: 0, color: t.textPrimary }}>Interview Created</h2>
+          <h2 style={{ fontSize: 24, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: -0.4, margin: 0, color: t.textPrimary }}>{selectedExistingInterview ? "Candidate Assigned to Interview" : "Interview Created"}</h2>
           <p style={{ color: t.textSecondary, marginTop: 8, fontSize: 14 }}>Redirecting to interview list...</p>
         </div>
       </div>
@@ -1838,8 +2138,242 @@ export default function CreateInterview({ onBack, onCreated }) {
                 </div>
               </Field>
 
-              <Field label="Interview Name *" error={errors.name} theme={theme}>
-                <input value={form.name} onChange={(e) => set("name", e.target.value)} onFocus={() => setFocusField("name")} onBlur={() => setFocusField("")} placeholder="e.g. Java Technical Interview" style={inputStyle("name")} />
+              <Field
+                label="Interview Name *"
+                error={errors.name}
+                theme={theme}
+                hint={
+                  selectedExistingInterview
+                    ? `Using existing interview (${selectedExistingInterview.interview_id}). Details auto-filled — choose Single/Multi session and date/time below.`
+                    : "Click to select an existing interview (auto-fills details) or type a new interview name."
+                }
+              >
+                <div ref={interviewPickerRef} style={{ position: "relative", zIndex: 110 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <div style={{ position: "relative", flex: 1 }}>
+                      <input
+                        value={form.name}
+                        onFocus={() => {
+                          setFocusField("name");
+                          setInterviewPickerOpen(true);
+                        }}
+                        onBlur={() => setFocusField("")}
+                        onClick={() => setInterviewPickerOpen(true)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          set("name", val);
+                          if (selectedExistingInterview && val !== selectedExistingInterview.name) {
+                            setSelectedExistingInterview(null);
+                          }
+                          setInterviewPickerOpen(true);
+                        }}
+                        placeholder="Type new name or click to pick an existing interview..."
+                        style={{
+                          ...inputStyle("name"),
+                          paddingRight: 34,
+                          borderColor: selectedExistingInterview
+                            ? t.success
+                            : focusField === "name" || interviewPickerOpen
+                              ? t.accent
+                              : errors.name
+                                ? t.danger
+                                : t.border,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        aria-label="Toggle existing interviews list"
+                        onClick={() => setInterviewPickerOpen((open) => !open)}
+                        style={{
+                          position: "absolute",
+                          right: 6,
+                          top: "50%",
+                          transform: "translateY(-50%)",
+                          width: 24,
+                          height: 24,
+                          border: "none",
+                          background: "transparent",
+                          color: t.textMuted,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          padding: 0,
+                        }}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: interviewPickerOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .2s ease" }}>
+                          <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                      </button>
+                    </div>
+                    {selectedExistingInterview ? (
+                      <button
+                        type="button"
+                        onClick={clearExistingInterview}
+                        title="Switch back to creating a new interview"
+                        style={{
+                          padding: "8px 11px",
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          borderRadius: 9,
+                          border: `1px solid ${t.borderStrong}`,
+                          background: t.surfaceGlass,
+                          color: t.textSecondary,
+                          cursor: "pointer",
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                        }}
+                      >
+                        + New
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {selectedExistingInterview ? (
+                    <div
+                      style={{
+                        marginTop: 7,
+                        padding: "6px 10px",
+                        borderRadius: 8,
+                        background: t.successBg,
+                        border: `1px solid ${t.success}55`,
+                        color: t.success,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                      }}
+                    >
+                      <span>
+                        Existing Interview Linked · {selectedExistingInterview.interview_id} ({selectedExistingInterview.interview_mode === "NATIVE_LIVE" ? "Native Live" : `${(selectedExistingInterview.allowed_websites || []).length} website(s)`})
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {interviewPickerOpen ? (
+                    <div
+                      role="listbox"
+                      aria-label="Create new or choose existing interview"
+                      style={{
+                        position: "absolute",
+                        top: "calc(100% + 6px)",
+                        left: 0,
+                        right: 0,
+                        zIndex: 1350,
+                        maxHeight: 280,
+                        overflowY: "auto",
+                        padding: 8,
+                        borderRadius: 12,
+                        background: t.surfaceElevated,
+                        backdropFilter: "blur(22px)",
+                        WebkitBackdropFilter: "blur(22px)",
+                        border: `1px solid ${t.borderStrong}`,
+                        boxShadow: t.name === "dark" ? "0 22px 52px rgba(0,0,0,.58)" : "0 22px 52px rgba(20,28,60,.2)",
+                        animation: "pickerIn .2s ease",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 4,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedExistingInterview(null);
+                          setInterviewPickerOpen(false);
+                        }}
+                        style={{
+                          width: "100%",
+                          padding: "8px 10px",
+                          borderRadius: 9,
+                          border: `1px dashed ${t.borderAccent}`,
+                          background: !selectedExistingInterview ? t.accentSoft : "transparent",
+                          color: t.accent,
+                          textAlign: "left",
+                          cursor: "pointer",
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          fontFamily: "'Inter', sans-serif",
+                        }}
+                      >
+                        + Create new interview{form.name.trim() && !selectedExistingInterview ? `: "${form.name.trim()}"` : ""}
+                      </button>
+
+                      {existingInterviews.length > 0 ? (
+                        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.7, textTransform: "uppercase", color: t.textMuted, padding: "6px 8px 2px" }}>
+                          Or reuse an existing interview ({existingInterviews.length})
+                        </div>
+                      ) : (
+                        <div style={{ padding: "8px 10px", fontSize: 11.5, color: t.textMuted }}>
+                          No existing interviews created yet. Type a name above to create your first interview.
+                        </div>
+                      )}
+
+                      {existingInterviews
+                        .filter((iv) => {
+                          const q = form.name.trim().toLowerCase();
+                          if (!q || (selectedExistingInterview && selectedExistingInterview.interview_id === iv.interview_id)) {
+                            return true;
+                          }
+                          return (
+                            iv.name.toLowerCase().includes(q) ||
+                            iv.interview_id.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((iv) => {
+                          const isSelected = selectedExistingInterview?.interview_id === iv.interview_id;
+                          const alreadyHasCandidate =
+                            form.candidate_id && (iv.assigned_candidate_ids || []).includes(form.candidate_id);
+                          return (
+                            <button
+                              key={iv.interview_id}
+                              type="button"
+                              onClick={() => selectExistingInterview(iv)}
+                              style={{
+                                width: "100%",
+                                padding: "8px 10px",
+                                borderRadius: 9,
+                                border: 0,
+                                background: isSelected ? t.accentSoft : "transparent",
+                                color: isSelected ? t.accent : t.textPrimary,
+                                textAlign: "left",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 10,
+                                fontFamily: "'Inter', sans-serif",
+                              }}
+                              onMouseEnter={(e) => {
+                                if (!isSelected) e.currentTarget.style.background = t.surfaceGlassHover;
+                              }}
+                              onMouseLeave={(e) => {
+                                if (!isSelected) e.currentTarget.style.background = "transparent";
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {iv.name}
+                                </div>
+                                <div style={{ fontSize: 10.5, color: t.textMuted, marginTop: 2 }}>
+                                  {iv.interview_id} · {iv.interview_mode === "NATIVE_LIVE" ? "Native Live" : `${(iv.allowed_websites || []).length} website(s)`} · {iv.candidate_count || 0} candidate(s)
+                                </div>
+                              </div>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                                {alreadyHasCandidate ? (
+                                  <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: t.dangerBg, color: t.danger }}>
+                                    Already assigned
+                                  </span>
+                                ) : null}
+                                {isSelected ? <span style={{ color: t.accent, fontSize: 14, fontWeight: 800 }}>✓</span> : null}
+                              </div>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  ) : null}
+                </div>
               </Field>
 
               <Field label="Description" theme={theme}>
@@ -1886,8 +2420,14 @@ export default function CreateInterview({ onBack, onCreated }) {
                       value={form.date}
                       minDate={todayStr()}
                       onChange={(val) => {
+                        if (val) setTimetableDate(val);
+                        const conflict = findGlobalConflictInSchedules(existingSchedules, val, form.start_time, form.end_time);
+                        if (conflict) {
+                          setConflictModal(conflict);
+                          setErrors((prev) => ({ ...prev, start_time: conflict.message }));
+                        }
                         set("date", val);
-                        setErrors((prev) => ({ ...prev, date: val && val < todayStr() ? "Cannot be in the past" : undefined, start_time: val === todayStr() && form.start_time && form.start_time < nowTimeStr() ? "Cannot be in the past" : undefined }));
+                        setErrors((prev) => ({ ...prev, date: val && val < todayStr() ? "Cannot be in the past" : undefined, start_time: conflict ? conflict.message : val === todayStr() && form.start_time && form.start_time < nowTimeStr() ? "Cannot be in the past" : undefined }));
                       }}
                     />
                   </Field>
@@ -2111,7 +2651,331 @@ export default function CreateInterview({ onBack, onCreated }) {
             </SectionCard>
           </div>
 
-          <div style={{ gridColumn: "1 / -1", gridRow: "2 / 3", display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center", flexShrink: 0 }}>
+          <SectionCard
+            theme={theme}
+            style={{ gridColumn: "1 / -1", overflow: "visible" }}
+            title={
+              <SectionHeading
+                theme={theme}
+                desc="Select any date to inspect globally reserved slots across all interviewers and click an available time frame to assign it directly."
+              >
+                Global Availability Timetable
+              </SectionHeading>
+            }
+          >
+            {(() => {
+              const lockedMultiDuration =
+                form.exam_type === "MULTI_SESSION" && timeframeDuration(form.timeframes?.[0]) > 0
+                  ? timeframeDuration(form.timeframes[0])
+                  : null;
+              const activeDuration = lockedMultiDuration || timetableSlotDuration;
+              const dayStartMin = timetableFullDay ? 0 : 6 * 60;
+              const dayEndMin = timetableFullDay ? 24 * 60 : 23 * 60;
+
+              const reservedOnDate = [];
+              const reservedDatesSet = new Set();
+              for (const sched of existingSchedules || []) {
+                for (const slot of sched?.slots || []) {
+                  if (slot.date) reservedDatesSet.add(slot.date);
+                  if (slot.date === timetableDate) {
+                    reservedOnDate.push({
+                      sched,
+                      slot,
+                      details: buildConflictDetails(sched, slot),
+                    });
+                  }
+                }
+              }
+              reservedOnDate.sort((a, b) => a.slot.startMin - b.slot.startMin);
+
+              const nowMinToday =
+                timetableDate === todayStr()
+                  ? Math.ceil(((new Date().getHours() * 60 + new Date().getMinutes()) + 5) / 15) * 15
+                  : 0;
+              const freeWindows = computeFreeWindowsForDate(
+                reservedOnDate.map((r) => r.slot),
+                dayStartMin,
+                dayEndMin,
+                nowMinToday,
+              );
+
+              const clickableSlots = [];
+              for (const win of freeWindows) {
+                let cursor = Math.ceil(win.startMin / 30) * 30;
+                if (cursor + activeDuration > win.endMin && win.endMin - win.startMin >= activeDuration) {
+                  cursor = win.startMin;
+                }
+                while (cursor + activeDuration <= win.endMin) {
+                  clickableSlots.push({
+                    startMin: cursor,
+                    endMin: cursor + activeDuration,
+                  });
+                  cursor += activeDuration;
+                }
+              }
+
+              const isSlotSelectedInForm = (sMin, eMin) => {
+                const sStr = minutesToHHMM(sMin);
+                const eStr = minutesToHHMM(eMin);
+                if (form.exam_type === "SINGLE_SESSION") {
+                  return form.date === timetableDate && form.start_time === sStr && form.end_time === eStr;
+                }
+                return (form.timeframes || []).some(
+                  (f) => f.date === timetableDate && f.start_time === sStr && f.end_time === eStr,
+                );
+              };
+
+              const quickDays = getNextDays(7);
+
+              return (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                      {quickDays.map((day) => {
+                        const activeDay = timetableDate === day.ymd;
+                        const hasBookings = reservedDatesSet.has(day.ymd);
+                        return (
+                          <button
+                            key={day.ymd}
+                            type="button"
+                            onClick={() => setTimetableDate(day.ymd)}
+                            style={{
+                              padding: "7px 11px",
+                              borderRadius: 10,
+                              border: `1px solid ${activeDay ? t.borderAccent : t.border}`,
+                              background: activeDay ? t.accentSoft : t.surfaceGlass,
+                              color: activeDay ? t.accent : t.textSecondary,
+                              cursor: "pointer",
+                              fontSize: 12,
+                              fontWeight: activeDay ? 800 : 600,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
+                              fontFamily: "'Inter', sans-serif",
+                            }}
+                          >
+                            <span>{day.weekday}</span>
+                            <span style={{ opacity: 0.75, fontSize: 11 }}>{day.shortDate}</span>
+                            {hasBookings ? (
+                              <span
+                                title="Has reserved slots"
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: "50%",
+                                  background: t.danger,
+                                  display: "inline-block",
+                                }}
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                      <div style={{ width: 175 }}>
+                        <DatePicker
+                          theme={theme}
+                          value={timetableDate}
+                          minDate={todayStr()}
+                          onChange={(val) => {
+                            if (val) setTimetableDate(val);
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: 0.4 }}>
+                        Slot length:
+                      </span>
+                      {lockedMultiDuration ? (
+                        <span
+                          style={{
+                            padding: "5px 10px",
+                            borderRadius: 8,
+                            background: t.accentSoft,
+                            border: `1px solid ${t.borderAccent}`,
+                            color: t.accent,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {lockedMultiDuration} min (Timeframe 1)
+                        </span>
+                      ) : (
+                        [30, 60, 90, 120].map((mins) => {
+                          const activeDur = timetableSlotDuration === mins;
+                          return (
+                            <button
+                              key={mins}
+                              type="button"
+                              onClick={() => setTimetableSlotDuration(mins)}
+                              style={{
+                                padding: "5px 10px",
+                                borderRadius: 8,
+                                border: `1px solid ${activeDur ? t.borderAccent : t.border}`,
+                                background: activeDur ? t.accentSoft : t.surfaceGlass,
+                                color: activeDur ? t.accent : t.textSecondary,
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {mins}m
+                            </button>
+                          );
+                        })
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setTimetableFullDay((v) => !v)}
+                        style={{
+                          padding: "5px 10px",
+                          borderRadius: 8,
+                          border: `1px solid ${t.border}`,
+                          background: t.surfaceGlass,
+                          color: t.textMuted,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {timetableFullDay ? "24h view" : "6 AM - 11 PM"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.55fr) minmax(0, 1fr)", gap: 14 }}>
+                    <div
+                      style={{
+                        padding: 14,
+                        borderRadius: 12,
+                        border: `1px solid ${t.border}`,
+                        background: t.surfaceGlass,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: t.success }}>
+                          Available Timeframes on {formatDateDisplay(timetableDate) || timetableDate}
+                        </div>
+                        <span style={{ fontSize: 11, color: t.textMuted }}>
+                          Click any slot to {form.exam_type === "MULTI_SESSION" ? "add/toggle" : "select"}
+                        </span>
+                      </div>
+
+                      {freeWindows.length > 0 ? (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+                          {freeWindows.map((w, idx) => (
+                            <span
+                              key={`fw-${idx}`}
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 600,
+                                padding: "3px 8px",
+                                borderRadius: 999,
+                                background: t.successBg,
+                                color: t.success,
+                              }}
+                            >
+                              Open: {formatMinutes12h(w.startMin)} – {formatMinutes12h(w.endMin)}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {clickableSlots.length === 0 ? (
+                        <div style={{ fontSize: 12, color: t.textMuted, padding: "10px 0" }}>
+                          No {activeDuration}-minute open slots left on this date. Try another date or shorter duration.
+                        </div>
+                      ) : (
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+                          {clickableSlots.map((s) => {
+                            const selected = isSlotSelectedInForm(s.startMin, s.endMin);
+                            return (
+                              <button
+                                key={`${s.startMin}-${s.endMin}`}
+                                type="button"
+                                onClick={() => handleTimetableSlotClick(timetableDate, s.startMin, s.endMin)}
+                                style={{
+                                  padding: "9px 10px",
+                                  borderRadius: 10,
+                                  border: `1px solid ${selected ? t.borderAccent : `${t.success}55`}`,
+                                  background: selected ? t.accentGradient : t.successBg,
+                                  color: selected ? "#ffffff" : t.textPrimary,
+                                  cursor: "pointer",
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  fontFamily: "'Space Grotesk', sans-serif",
+                                  boxShadow: selected ? t.glowAccent : "none",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: 6,
+                                }}
+                              >
+                                <span>{formatMinutes12h(s.startMin)} – {formatMinutes12h(s.endMin)}</span>
+                                {selected ? <span>✓</span> : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        padding: 14,
+                        borderRadius: 12,
+                        border: `1px solid ${t.border}`,
+                        background: t.surfaceGlass,
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: t.danger, marginBottom: 10 }}>
+                        Reserved Slots ({reservedOnDate.length})
+                      </div>
+                      {reservedOnDate.length === 0 ? (
+                        <div style={{ fontSize: 12, color: t.textMuted, padding: "8px 0" }}>
+                          No interviews reserved on this date across any interviewer.
+                        </div>
+                      ) : (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 220, overflowY: "auto" }}>
+                          {reservedOnDate.map((entry, idx) => (
+                            <button
+                              key={`${entry.sched.assignmentId || idx}-${entry.slot.startMin}`}
+                              type="button"
+                              onClick={() => setConflictModal(entry.details)}
+                              style={{
+                                width: "100%",
+                                textAlign: "left",
+                                padding: "9px 11px",
+                                borderRadius: 10,
+                                border: `1px solid ${t.danger}55`,
+                                background: t.dangerBg,
+                                color: t.textPrimary,
+                                cursor: "pointer",
+                                fontFamily: "'Inter', sans-serif",
+                              }}
+                            >
+                              <div style={{ fontSize: 12, fontWeight: 800, color: t.danger }}>
+                                {entry.details.timeRange} ({entry.details.durationMinutes} min)
+                              </div>
+                              <div style={{ fontSize: 12, fontWeight: 700, marginTop: 3 }}>
+                                {entry.details.interviewName}
+                              </div>
+                              <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 2 }}>
+                                Candidate: {entry.details.candidateName}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </SectionCard>
+
+          <div style={{ gridColumn: "1 / -1", display: "flex", gap: 12, justifyContent: "flex-end", alignItems: "center", flexShrink: 0 }}>
             <button
               onClick={() => handleSave("Published")}
               disabled={loading}
@@ -2120,15 +2984,114 @@ export default function CreateInterview({ onBack, onCreated }) {
               {loading ? (
                 <>
                   <span style={{ width: 15, height: 15, border: "2px solid rgba(255,255,255,0.35)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
-                  Creating...
+                  {selectedExistingInterview ? "Assigning..." : "Creating..."}
                 </>
               ) : (
-                "Publish Interview"
+                selectedExistingInterview ? "Assign Candidate to Interview" : "Publish Interview"
               )}
             </button>
           </div>
         </div>
       </div>
+
+      {conflictModal ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConflictModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 2500,
+            background: "rgba(4, 7, 15, 0.72)",
+            backdropFilter: "blur(8px)",
+            WebkitBackdropFilter: "blur(8px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "min(100%, 480px)",
+              background: t.surfaceElevated,
+              border: `1px solid ${t.danger}66`,
+              borderRadius: 18,
+              padding: 24,
+              boxShadow: "0 28px 70px rgba(0,0,0,0.55)",
+              animation: "pickerIn 0.2s ease",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: t.dangerBg,
+                  border: `1px solid ${t.danger}66`,
+                  color: t.danger,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+              </div>
+              <div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: t.textPrimary, fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Time Frame Already Reserved
+                </div>
+                <div style={{ fontSize: 12, color: t.textMuted }}>
+                  Overlapping interview slots are not permitted across any interviewer.
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 12,
+                background: t.dangerBg,
+                border: `1px solid ${t.danger}44`,
+                color: t.textPrimary,
+                fontSize: 13.5,
+                lineHeight: 1.6,
+                fontWeight: 600,
+              }}
+            >
+              {conflictModal.message}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 18 }}>
+              <button
+                type="button"
+                onClick={() => setConflictModal(null)}
+                style={{
+                  padding: "10px 20px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: t.accentGradient,
+                  color: "#fff",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  boxShadow: t.glowAccent,
+                }}
+              >
+                Choose Another Time
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

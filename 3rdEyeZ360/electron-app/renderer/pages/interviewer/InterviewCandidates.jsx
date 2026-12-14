@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
-import { getSocket } from "../../hooks/useSocket";
+import useSocket, { getSocket } from "../../hooks/useSocket";
 import { LocationMap } from "../../components/interview/InterviewLocation";
 import InterviewLiveMonitor from "../../components/interview/InterviewLiveMonitor";
 const API = "http://localhost:3000";
@@ -21,7 +21,11 @@ const C = {
 
 export default function InterviewCandidates({ interview, onBack }) {
   const { accessToken } = useAuthStore();
-  const headers = { Authorization: `Bearer ${accessToken}` };
+  const socket = useSocket(accessToken);
+  const headers = useMemo(
+    () => ({ Authorization: `Bearer ${accessToken}` }),
+    [accessToken],
+  );
   const [rows, setRows] = useState([]),
     [users, setUsers] = useState([]),
     [chosen, setChosen] = useState([]);
@@ -41,8 +45,8 @@ export default function InterviewCandidates({ interview, onBack }) {
   const projectLabel =
     interview?.project_name || (isProjectScoped ? projectId : "All Projects");
 
-  const load = async () => {
-    setLoading(true);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       const a = await axios.get(
@@ -93,12 +97,71 @@ export default function InterviewCandidates({ interview, onBack }) {
         e.response?.data?.detail || "Unable to load interview candidates.",
       );
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [interview.interview_id, isProjectScoped, projectId, headers]);
+
   useEffect(() => {
     load();
-  }, [interview.interview_id, projectId]);
+  }, [load]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const handleAssignmentUpdate = (payload) => {
+      if (!payload?.assignment_id) return;
+      if (
+        payload.interview_id &&
+        String(payload.interview_id) !== String(interview.interview_id)
+      ) {
+        return;
+      }
+
+      setRows((prev) => {
+        const idx = prev.findIndex(
+          (item) => item.assignment_id === payload.assignment_id,
+        );
+        if (idx >= 0) {
+          return prev.map((item, i) =>
+            i === idx
+              ? {
+                  ...item,
+                  ...payload,
+                  candidate: payload.candidate || item.candidate,
+                }
+              : item,
+          );
+        }
+        return [payload, ...prev];
+      });
+
+      setOpened((current) =>
+        current && current.assignment_id === payload.assignment_id
+          ? {
+              ...current,
+              ...payload,
+              candidate: payload.candidate || current.candidate,
+            }
+          : current,
+      );
+    };
+
+    const handleReconnect = () => {
+      load({ silent: true });
+    };
+
+    socket.on("interview_assignment_updated", handleAssignmentUpdate);
+    socket.on("interview_assignment_created", handleAssignmentUpdate);
+    socket.on("interview_status_updated", handleAssignmentUpdate);
+    socket.on("connect", handleReconnect);
+
+    return () => {
+      socket.off("interview_assignment_updated", handleAssignmentUpdate);
+      socket.off("interview_assignment_created", handleAssignmentUpdate);
+      socket.off("interview_status_updated", handleAssignmentUpdate);
+      socket.off("connect", handleReconnect);
+    };
+  }, [socket, interview.interview_id, load]);
   const [admission, setAdmission] = useState(null);
   const [locationInfo, setLocationInfo] = useState(null);
   const [reasonDrafts, setReasonDrafts] = useState({});

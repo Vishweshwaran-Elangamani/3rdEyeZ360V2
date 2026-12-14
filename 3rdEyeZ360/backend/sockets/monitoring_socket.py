@@ -369,6 +369,25 @@ async def emit_violation_event(event, violation, assessment=None):
         await sio.emit(event, payload, room=f"candidate_{candidate_id}")
     await sio.emit(event, payload, room="admins")
 
+
+async def emit_interview_assignment_event(event, assignment, candidate=None, interview=None):
+    """Push real-time interview assignment updates to the interviewer workspace, candidate, and admins."""
+    payload = _json_safe(dict(assignment or {}))
+    if candidate is not None:
+        payload["candidate"] = _json_safe(dict(candidate))
+    if interview is not None:
+        payload["interview"] = _json_safe(dict(interview))
+    payload["timestamp"] = _utc_iso()
+
+    interviewer_id = payload.get("interviewer_id") or payload.get("interviewerid")
+    candidate_id = payload.get("candidate_id") or payload.get("candidateid")
+
+    if interviewer_id:
+        await sio.emit(event, payload, room=f"examiner_{interviewer_id}")
+    if candidate_id:
+        await sio.emit(event, payload, room=f"candidate_{candidate_id}")
+    await sio.emit(event, payload, room="admins")
+
 async def emit_request_event(event, request_payload, assessment=None):
     payload = _normalized_socket_payload(request_payload)
     if assessment:
@@ -826,6 +845,21 @@ async def start_interview(sid, data):
         payload,
         room=f"interview_{assignment_id}_interviewer",
     )
+
+    interviewer_id = assignment.get("interviewer_id")
+    if interviewer_id:
+        await sio.emit(
+            "interview_assignment_updated",
+            {
+                "assignment_id": assignment_id,
+                "interview_id": assignment.get("interview_id"),
+                "candidate_id": assignment.get("candidate_id"),
+                "interviewer_id": interviewer_id,
+                "interview_status": "STARTED",
+                "timestamp": _utc_iso(),
+            },
+            room=f"examiner_{interviewer_id}",
+        )
  
     print(
         f"[Interview] START ACCEPTED: assignment={assignment_id}, "
@@ -869,6 +903,21 @@ async def interview_control(sid, data):
         },
         room=f"interview_{assignment_id}_candidate",
     )
+
+    interviewer_id = assignment.get("interviewer_id")
+    if interviewer_id:
+        await sio.emit(
+            "interview_assignment_updated",
+            {
+                "assignment_id": assignment_id,
+                "interview_id": assignment.get("interview_id"),
+                "candidate_id": assignment.get("candidate_id"),
+                "interviewer_id": interviewer_id,
+                "interview_status": next_status,
+                "timestamp": _utc_iso(),
+            },
+            room=f"examiner_{interviewer_id}",
+        )
  
  
 @sio.on("interview_camera_ready")

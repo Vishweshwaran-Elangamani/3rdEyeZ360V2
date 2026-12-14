@@ -11,7 +11,7 @@ from models.interview import (
     ProfilePictureValidation,
     InterviewStatusUpdate,
 )
-from sockets.monitoring_socket import emit_exam_event
+from sockets.monitoring_socket import emit_exam_event, emit_interview_assignment_event
 from utils.id_generator import generate_custom_id
 
 router = APIRouter(prefix="/api/interviews", tags=["Interviews"])
@@ -42,6 +42,20 @@ def clean(d):
     d = dict(d)
     d.pop("_id", None)
     return d
+
+
+async def _emit_assignment_update(db, assignment_id: str, event: str = "interview_assignment_updated"):
+    assignment = await db.interview_assignments.find_one({"assignment_id": assignment_id})
+    if not assignment:
+        return
+    candidate = await db.users.find_one({"user_id": assignment.get("candidate_id")})
+    interview = await db.interviews.find_one({"interview_id": assignment.get("interview_id")})
+    await emit_interview_assignment_event(
+        event,
+        clean(assignment),
+        candidate=clean(candidate) if candidate else None,
+        interview=clean(interview) if interview else None,
+    )
 
 
 async def owned_assignment(db, assignment_id, user, interviewer=False):
@@ -226,6 +240,7 @@ async def assign(interview_id: str, data: CandidateAssignmentRequest, user=Depen
             "updated_at": now(),
         }
         await db.interview_assignments.insert_one(doc)
+        await _emit_assignment_update(db, aid, "interview_assignment_created")
         created.append(clean(doc))
     return {"created": created, "count": len(created)}
 
@@ -282,6 +297,11 @@ async def candidate_mine(user=Depends(require_role("TemporaryCandidate"))):
                     "interview_id": a["interview_id"],
                     "status": "AVAILABLE",
                     "$expr": {"$lt": [{"$ifNull": ["$reserved_count", 0]}, {"$ifNull": ["$capacity", 1]}]},
+                    "$or": [
+                        {"assignment_id": a["assignment_id"]},
+                        {"candidate_id": user["user_id"]},
+                        {"assignment_id": {"$exists": False}, "candidate_id": {"$exists": False}},
+                    ],
                 }
             )
             .sort("start_at", 1)
@@ -312,6 +332,7 @@ async def save_profile(
             }
         },
     )
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"message": "Profile picture accepted"}
 
 
@@ -331,6 +352,11 @@ async def choose_session(
             "interview_id": a["interview_id"],
             "status": "AVAILABLE",
             "$expr": {"$lt": [{"$ifNull": ["$reserved_count", 0]}, {"$ifNull": ["$capacity", 1]}]},
+            "$or": [
+                {"assignment_id": a["assignment_id"]},
+                {"candidate_id": user["user_id"]},
+                {"assignment_id": {"$exists": False}, "candidate_id": {"$exists": False}},
+            ],
         },
         {"$inc": {"reserved_count": 1}},
         return_document=True,
@@ -351,6 +377,7 @@ async def choose_session(
         },
     )
     await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"profile_setup_status": "COMPLETED"}})
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"message": "Setup completed. Your session is fixed.", "session": clean(session)}
 
 
@@ -468,6 +495,7 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
     duration = int(
         (existing_bridge_exam or {}).get("durationminutes")
         or (existing_bridge_exam or {}).get("duration_minutes")
+        or previous.get("duration_minutes")
         or interview.get("duration_minutes")
         or 60
     )
@@ -661,6 +689,7 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
                 }
             },
         )
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"message": f"Interview status changed to {data.status}"}
 
 
@@ -680,6 +709,14 @@ def _parse_hhmm_minutes(val: str):
     return None
 
 
+def _format_minutes_12h(total_minutes: int) -> str:
+    h24 = (int(total_minutes) // 60) % 24
+    m = int(total_minutes) % 60
+    period = "PM" if h24 >= 12 else "AM"
+    h12 = h24 % 12 or 12
+    return f"{h12}:{m:02d} {period}"
+
+
 def _extract_slot_windows(doc: dict, sessions: list[dict]):
     """Return list of (date_str, start_min, end_min, label) from an interview + its sessions."""
     windows = []
@@ -691,7 +728,14 @@ def _extract_slot_windows(doc: dict, sessions: list[dict]):
             s_min = st.hour * 60 + st.minute
             e_min = en.hour * 60 + en.minute
             if e_min > s_min:
-                windows.append((d_str, s_min, e_min, f"{st.strftime('%H:%M')} - {en.strftime('%H:%M')}"))
+                windows.append(
+                    (
+                        d_str,
+                        s_min,
+                        e_min,
+                        f"{_format_minutes_12h(s_min)} - {_format_minutes_12h(e_min)}",
+                    )
+                )
     if not windows:
         d_str = str(doc.get("date") or "").strip()
         s_str = str(doc.get("start_time") or doc.get("starttime") or "").strip()
@@ -699,8 +743,127 @@ def _extract_slot_windows(doc: dict, sessions: list[dict]):
         s_min = _parse_hhmm_minutes(s_str)
         e_min = _parse_hhmm_minutes(e_str)
         if d_str and s_min is not None and e_min is not None and e_min > s_min:
-            windows.append((d_str, s_min, e_min, f"{s_str} - {e_str}"))
+            windows.append(
+                (
+                    d_str,
+                    s_min,
+                    e_min,
+                    f"{_format_minutes_12h(s_min)} - {_format_minutes_12h(e_min)}",
+                )
+            )
     return windows
+
+
+async def _collect_global_reserved_schedules(db) -> list[dict]:
+    """Return globally reserved interview slots across ALL interviewers and ALL active assignments."""
+    active_assignments = await db.interview_assignments.find(
+        {
+            "interview_status": {"$nin": ["COMPLETED", "TERMINATED", "CANCELLED"]},
+        }
+    ).to_list(2000)
+
+    if not active_assignments:
+        return []
+
+    iv_ids = list({a.get("interview_id") for a in active_assignments if a.get("interview_id")})
+    cand_ids = list({a.get("candidate_id") for a in active_assignments if a.get("candidate_id")})
+
+    iv_by_id = {}
+    if iv_ids:
+        for iv in await db.interviews.find({"interview_id": {"$in": iv_ids}}).to_list(2000):
+            if iv.get("interview_id"):
+                iv_by_id[iv["interview_id"]] = iv
+
+    cand_name_by_id = {}
+    if cand_ids:
+        for u in await db.users.find({"user_id": {"$in": cand_ids}}).to_list(2000):
+            uid = str(u.get("user_id") or u.get("userid") or "").strip()
+            if uid:
+                cand_name_by_id[uid] = str(u.get("name") or u.get("full_name") or uid).strip()
+
+    sessions_by_assignment = {}
+    sessions_by_iv_cand = {}
+    legacy_sessions_by_iv = {}
+    if iv_ids:
+        for s in await db.interview_sessions.find({"interview_id": {"$in": iv_ids}}).to_list(5000):
+            aid = s.get("assignment_id")
+            cid = s.get("candidate_id")
+            iid = s.get("interview_id")
+            if aid:
+                sessions_by_assignment.setdefault(aid, []).append(s)
+            elif cid and iid:
+                sessions_by_iv_cand.setdefault((iid, cid), []).append(s)
+            elif iid:
+                legacy_sessions_by_iv.setdefault(iid, []).append(s)
+
+    existing_schedules = []
+    for a in active_assignments:
+        iv_id = a.get("interview_id")
+        iv_doc = iv_by_id.get(iv_id) or {}
+        if str(iv_doc.get("status") or "").upper() in {"COMPLETED", "TERMINATED", "CANCELLED", "STOPPED"}:
+            continue
+
+        aid = a.get("assignment_id") or ""
+        cid = str(a.get("candidate_id") or "").strip()
+        cand_name = cand_name_by_id.get(cid) or cid or "Assigned Candidate"
+        iv_title = str(iv_doc.get("name") or iv_id or "Scheduled Interview").strip()
+
+        scoped_sessions = (
+            sessions_by_assignment.get(aid)
+            or sessions_by_iv_cand.get((iv_id, cid))
+            or legacy_sessions_by_iv.get(iv_id, [])
+        )
+        raw_windows = _extract_slot_windows(iv_doc, scoped_sessions)
+
+        st_a = a.get("scheduled_start_at")
+        en_a = a.get("scheduled_end_at")
+        if isinstance(st_a, datetime) and isinstance(en_a, datetime):
+            s_min = st_a.hour * 60 + st_a.minute
+            e_min = en_a.hour * 60 + en_a.minute
+            if e_min > s_min:
+                raw_windows.append(
+                    (
+                        st_a.strftime("%Y-%m-%d"),
+                        s_min,
+                        e_min,
+                        f"{_format_minutes_12h(s_min)} - {_format_minutes_12h(e_min)}",
+                    )
+                )
+
+        seen = set()
+        slots = []
+        for d, sm, em, lbl in raw_windows:
+            key = (d, sm, em)
+            if key in seen:
+                continue
+            seen.add(key)
+            slots.append(
+                {
+                    "date": d,
+                    "startMin": sm,
+                    "endMin": em,
+                    "startTime": f"{sm // 60:02d}:{sm % 60:02d}",
+                    "endTime": f"{em // 60:02d}:{em % 60:02d}",
+                    "label": lbl,
+                    "durationMinutes": em - sm,
+                }
+            )
+
+        if slots:
+            existing_schedules.append(
+                {
+                    "assignmentId": aid,
+                    "interviewId": iv_id,
+                    "title": iv_title,
+                    "interviewName": iv_title,
+                    "candidateId": cid,
+                    "candidateName": cand_name,
+                    "interviewerId": a.get("interviewer_id") or "",
+                    "slots": slots,
+                }
+            )
+
+    return existing_schedules
 
 
 async def _find_interview_schedule_conflict(
@@ -710,7 +873,7 @@ async def _find_interview_schedule_conflict(
     candidate_name: str,
     requested_frames: list[dict],
 ):
-    """Check if any requested (date, start_time, end_time) overlaps an existing non-completed interview."""
+    """Check globally across ALL interviewers and interviews if any requested slot overlaps a reserved slot."""
     req_windows = []
     for frame in requested_frames:
         d_str = str(frame.get("date") or "").strip()
@@ -719,109 +882,34 @@ async def _find_interview_schedule_conflict(
         s_min = _parse_hhmm_minutes(s_str)
         e_min = _parse_hhmm_minutes(e_str)
         if d_str and s_min is not None and e_min is not None and e_min > s_min:
-            req_windows.append((d_str, s_min, e_min, f"{s_str} - {e_str}"))
+            req_windows.append((d_str, s_min, e_min))
 
     if not req_windows:
         return None
 
-    # Check both candidate's assignments and interviewer's own scheduled interviews
-    candidate_assignments = await db.interview_assignments.find(
-        {
-            "candidate_id": candidate_id,
-            "interview_status": {"$nin": ["COMPLETED", "TERMINATED", "CANCELLED"]},
-        }
-    ).to_list(500)
+    # Ensure requested frames do not overlap each other
+    for i in range(len(req_windows)):
+        for j in range(i + 1, len(req_windows)):
+            d1, s1, e1 = req_windows[i]
+            d2, s2, e2 = req_windows[j]
+            if d1 == d2 and s1 < e2 and s2 < e1:
+                return "Selected timeframes cannot overlap with each other."
 
-    interviewer_assignments = await db.interview_assignments.find(
-        {
-            "interviewer_id": interviewer_id,
-            "interview_status": {"$nin": ["COMPLETED", "TERMINATED", "CANCELLED"]},
-        }
-    ).to_list(500)
-
-    interviewer_interviews = await db.interviews.find(
-        {
-            "interviewer_id": interviewer_id,
-            "status": {"$nin": ["COMPLETED", "TERMINATED", "CANCELLED", "STOPPED"]},
-        }
-    ).to_list(500)
-
-    interview_by_id = {
-        iv["interview_id"]: iv for iv in interviewer_interviews if iv.get("interview_id")
-    }
-
-    extra_ids = {
-        a.get("interview_id")
-        for a in (candidate_assignments + interviewer_assignments)
-        if a.get("interview_id") and a.get("interview_id") not in interview_by_id
-    }
-    if extra_ids:
-        for iv in await db.interviews.find({"interview_id": {"$in": list(extra_ids)}}).to_list(500):
-            if iv.get("interview_id"):
-                interview_by_id[iv["interview_id"]] = iv
-
-    candidate_interview_ids = {
-        a.get("interview_id") for a in candidate_assignments if a.get("interview_id")
-    }
-
-    # Map assignment / scheduled_start_at / scheduled_end_at as well
-    all_relevant_ids = list(
-        set(list(interview_by_id.keys()) + list(candidate_interview_ids))
-    )
-    sessions_by_iv = {}
-    if all_relevant_ids:
-        for s in await db.interview_sessions.find({"interview_id": {"$in": all_relevant_ids}}).to_list(1000):
-            sessions_by_iv.setdefault(s["interview_id"], []).append(s)
-
-    # 1) Check candidate conflicts first
-    for a in candidate_assignments:
-        iv_id = a.get("interview_id")
-        iv_doc = interview_by_id.get(iv_id) or {}
-        if str(iv_doc.get("status") or "").upper() in {"COMPLETED", "TERMINATED", "CANCELLED", "STOPPED"}:
-            continue
-        iv_title = iv_doc.get("name") or iv_id or "another interview"
-        existing_windows = _extract_slot_windows(iv_doc, sessions_by_iv.get(iv_id, []))
-        st_a = a.get("scheduled_start_at")
-        en_a = a.get("scheduled_end_at")
-        if isinstance(st_a, datetime) and isinstance(en_a, datetime):
-            existing_windows.append((
-                st_a.strftime("%Y-%m-%d"),
-                st_a.hour * 60 + st_a.minute,
-                en_a.hour * 60 + en_a.minute,
-                f"{st_a.strftime('%H:%M')} - {en_a.strftime('%H:%M')}",
-            ))
-        for rd, rs, re, r_label in req_windows:
-            for ed, es, ee, e_label in existing_windows:
+    global_schedules = await _collect_global_reserved_schedules(db)
+    for sched in global_schedules:
+        iv_title = sched.get("interviewName") or sched.get("title") or "another interview"
+        assigned_cand_name = sched.get("candidateName") or sched.get("candidateId") or "another candidate"
+        for rd, rs, re in req_windows:
+            for slot in sched.get("slots") or []:
+                ed = slot["date"]
+                es = slot["startMin"]
+                ee = slot["endMin"]
                 if rd == ed and rs < ee and es < re:
+                    dur = ee - es
                     return (
-                        f"This timeframe ({r_label} on {rd}) is already occupied for "
-                        f"{candidate_name} in '{iv_title}' ({e_label}). "
-                        f"Please choose a different date or time."
-                    )
-
-    # 2) Check interviewer schedule conflicts across all their interviews
-    for a in interviewer_assignments:
-        iv_id = a.get("interview_id")
-        iv_doc = interview_by_id.get(iv_id) or {}
-        if str(iv_doc.get("status") or "").upper() in {"COMPLETED", "TERMINATED", "CANCELLED", "STOPPED"}:
-            continue
-        iv_title = iv_doc.get("name") or iv_id or "another interview"
-        existing_windows = _extract_slot_windows(iv_doc, sessions_by_iv.get(iv_id, []))
-        st_a = a.get("scheduled_start_at")
-        en_a = a.get("scheduled_end_at")
-        if isinstance(st_a, datetime) and isinstance(en_a, datetime):
-            existing_windows.append((
-                st_a.strftime("%Y-%m-%d"),
-                st_a.hour * 60 + st_a.minute,
-                en_a.hour * 60 + en_a.minute,
-                f"{st_a.strftime('%H:%M')} - {en_a.strftime('%H:%M')}",
-            ))
-        for rd, rs, re, r_label in req_windows:
-            for ed, es, ee, e_label in existing_windows:
-                if rd == ed and rs < ee and es < re:
-                    return (
-                        f"This timeframe ({r_label} on {rd}) conflicts with another scheduled "
-                        f"interview '{iv_title}' ({e_label}). Please choose a different date or time."
+                        f"The interview '{iv_title}' has been assigned to candidate "
+                        f"{assigned_cand_name} for this time frame "
+                        f"{ed}, {slot['label']} ({dur} min)."
                     )
 
     return None
@@ -831,7 +919,7 @@ async def _find_interview_schedule_conflict(
 async def get_eligible_interview_candidates(
     user=Depends(require_role("Interviewer", "Admin")),
 ):
-    """Return active TemporaryCandidates grouped by projects mapped to this interviewer, plus scheduled slots."""
+    """Return active TemporaryCandidates grouped by project, global reserved slots, and existing interviews."""
     db = get_db()
     uid = str(user.get("user_id") or user.get("userid") or "")
     role = str(user.get("role") or "")
@@ -951,64 +1039,66 @@ async def get_eligible_interview_candidates(
             }
         )
 
-    # 3. Also return existing active/scheduled interview slots for instant conflict checking
-    existing_schedules = []
-    active_assignments = await db.interview_assignments.find(
-        {
-            "interviewer_id": uid,
-            "interview_status": {"$nin": ["COMPLETED", "TERMINATED", "CANCELLED"]},
-        }
-    ).to_list(500)
+    # 3. Return globally reserved interview slots across ALL interviewers
+    existing_schedules = await _collect_global_reserved_schedules(db)
 
-    iv_ids = list({a.get("interview_id") for a in active_assignments if a.get("interview_id")})
-    iv_by_id = {}
-    sessions_by_iv = {}
-    if iv_ids:
-        for iv in await db.interviews.find({"interview_id": {"$in": iv_ids}}).to_list(500):
-            if iv.get("interview_id"):
-                iv_by_id[iv["interview_id"]] = iv
-        for s in await db.interview_sessions.find({"interview_id": {"$in": iv_ids}}).to_list(1000):
-            sessions_by_iv.setdefault(s["interview_id"], []).append(s)
+    # 4. Return existing interviews owned by this interviewer for reuse/autofill
+    iv_query = {} if role == "Admin" else {"interviewer_id": uid}
+    my_iv_docs = await db.interviews.find(
+        {**iv_query, "status": {"$nin": ["DELETED", "CANCELLED"]}}
+    ).sort("created_at", -1).to_list(500)
 
-    for a in active_assignments:
-        iv_id = a.get("interview_id")
-        iv_doc = iv_by_id.get(iv_id) or {}
-        if str(iv_doc.get("status") or "").upper() in {"COMPLETED", "TERMINATED", "CANCELLED", "STOPPED"}:
+    my_iv_ids = [iv["interview_id"] for iv in my_iv_docs if iv.get("interview_id")]
+    assigned_by_iv = {}
+    if my_iv_ids:
+        for a in await db.interview_assignments.find(
+            {
+                "interview_id": {"$in": my_iv_ids},
+                "interview_status": {"$nin": ["CANCELLED", "TERMINATED"]},
+            }
+        ).to_list(2000):
+            assigned_by_iv.setdefault(a["interview_id"], []).append(a.get("candidate_id"))
+
+    existing_interviews = []
+    for iv in my_iv_docs:
+        iid = iv.get("interview_id")
+        if not iid:
             continue
-        windows = _extract_slot_windows(iv_doc, sessions_by_iv.get(iv_id, []))
-        st_a = a.get("scheduled_start_at")
-        en_a = a.get("scheduled_end_at")
-        if isinstance(st_a, datetime) and isinstance(en_a, datetime):
-            windows.append((
-                st_a.strftime("%Y-%m-%d"),
-                st_a.hour * 60 + st_a.minute,
-                en_a.hour * 60 + en_a.minute,
-                f"{st_a.strftime('%H:%M')} - {en_a.strftime('%H:%M')}",
-            ))
-        slots = [
-            {"date": d, "startMin": sm, "endMin": em, "label": lbl}
-            for (d, sm, em, lbl) in windows
-        ]
-        if slots:
-            existing_schedules.append(
-                {
-                    "interviewId": iv_id,
-                    "title": iv_doc.get("name") or iv_id or "Scheduled Interview",
-                    "candidateId": a.get("candidate_id") or "",
-                    "slots": slots,
-                }
-            )
+        websites = iv.get("allowed_websites") or iv.get("allowedwebsites") or []
+        if not isinstance(websites, list):
+            websites = [websites] if websites else []
+        if not websites and iv.get("site_link"):
+            websites = [iv.get("site_link")]
+        assigned_cids = [c for c in assigned_by_iv.get(iid, []) if c]
+        existing_interviews.append(
+            {
+                "interview_id": iid,
+                "name": str(iv.get("name") or "").strip(),
+                "description": str(iv.get("description") or ""),
+                "allowed_websites": websites,
+                "interview_mode": str(iv.get("interview_mode") or "EXTERNAL").upper(),
+                "instructions": str(iv.get("instructions") or ""),
+                "violation_threshold": int(iv.get("violation_threshold") or 10),
+                "candidate_count": len(assigned_cids),
+                "assigned_candidate_ids": assigned_cids,
+                "status": str(iv.get("status") or "PUBLISHED").upper(),
+            }
+        )
 
-    return {"groups": groups, "existing_schedules": existing_schedules}
+    return {
+        "groups": groups,
+        "existing_schedules": existing_schedules,
+        "existing_interviews": existing_interviews,
+    }
 
 
 @router.post("/exam-style")
 async def create_exam_style_interview(payload: dict, user=Depends(require_role("Interviewer"))):
-    """Create a 1-to-1 interview assigned to a single temporary candidate."""
+    """Create a new interview OR map a temporary candidate to an existing interview with globally non-overlapping slots."""
     db = get_db()
-    name = str(payload.get("name") or payload.get("exam_name") or "").strip()
-    if len(name) < 3:
-        raise HTTPException(400, "Interview name must contain at least 3 characters")
+    existing_interview_id = str(
+        payload.get("existing_interview_id") or payload.get("interview_id") or ""
+    ).strip()
 
     raw_ids = payload.get("candidate_ids") or payload.get("candidateIds") or []
     if raw_ids and not isinstance(raw_ids, list):
@@ -1021,7 +1111,7 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
     if len(cleaned_ids) == 0:
         raise HTTPException(400, "Choose one temporary candidate for this interview")
     if len(cleaned_ids) > 1:
-        raise HTTPException(400, "Each interview can only be assigned to one candidate")
+        raise HTTPException(400, "Select one candidate at a time")
 
     candidate_id = cleaned_ids[0]
     candidate_doc = await db.users.find_one(
@@ -1030,7 +1120,35 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
     if not candidate_doc:
         raise HTTPException(400, f"Invalid or inactive temporary candidate: {candidate_id}")
 
-    # Resolve project from explicit payload or from the candidate's active project mapping
+    candidate_display_name = str(
+        candidate_doc.get("name") or candidate_doc.get("full_name") or candidate_id
+    ).strip()
+
+    exam_type = str(payload.get("exam_type") or "SINGLE_SESSION").upper()
+    session_type = "MULTI_SESSION" if exam_type == "MULTI_SESSION" else "SINGLE_SESSION"
+    duration_minutes = int(payload.get("duration_minutes") or 0)
+    frames = payload.get("timeframes") or []
+    if session_type == "SINGLE_SESSION":
+        frames = [
+            {
+                "date": payload.get("date"),
+                "start_time": payload.get("start_time"),
+                "end_time": payload.get("end_time"),
+            }
+        ]
+
+    # Validate global slot conflicts across ALL interviewers and interviews before writing anything
+    conflict_msg = await _find_interview_schedule_conflict(
+        db=db,
+        interviewer_id=user["user_id"],
+        candidate_id=candidate_id,
+        candidate_name=candidate_display_name,
+        requested_frames=frames,
+    )
+    if conflict_msg:
+        raise HTTPException(409, conflict_msg)
+
+    # Resolve candidate's project
     requested_project_id = str(payload.get("project_id") or payload.get("projectid") or "").strip()
     if not requested_project_id:
         mapping = await db.project_user_mappings.find_one(
@@ -1054,61 +1172,74 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
             True,
         )
 
-    interview_mode = str(payload.get("interview_mode") or "EXTERNAL").upper()
-    if interview_mode not in {"EXTERNAL", "NATIVE_LIVE"}:
-        raise HTTPException(400, "Invalid interview mode")
-    allowed = payload.get("allowed_websites") or []
-    if interview_mode == "EXTERNAL" and (not isinstance(allowed, list) or not allowed):
-        raise HTTPException(400, "Add at least one allowed website")
-    if interview_mode == "NATIVE_LIVE":
-        allowed = []
-    exam_type = str(payload.get("exam_type") or "SINGLE_SESSION").upper()
-    session_type = "MULTI_SESSION" if exam_type == "MULTI_SESSION" else "SINGLE_SESSION"
-    iid = await generate_custom_id("interviews", "interview_id", "INT", 6)
     created = now()
-    doc = {
-        "interview_id": iid,
-        "name": name,
-        "description": payload.get("description", ""),
-        "project_id": project_id,
-        "project_name": project_name,
-        "is_global": is_global_interview,
-        "site_link": allowed[0] if allowed else "",
-        "allowed_websites": allowed,
-        "interview_mode": interview_mode,
-        "session_type": session_type,
-        "session_stop_mode": "MANUAL",
-        "duration_minutes": int(payload.get("duration_minutes") or 0),
-        "violation_threshold": int(payload.get("violation_threshold") or 10),
-        "instructions": payload.get("instructions") or payload.get("candidate_instructions") or "",
-        "interviewer_id": user["user_id"],
-        "status": str(payload.get("status") or "Published").upper(),
-        "created_at": created,
-        "updated_at": created,
-    }
-    frames = payload.get("timeframes") or []
-    if session_type == "SINGLE_SESSION":
-        frames = [
-            {
-                "date": payload.get("date"),
-                "start_time": payload.get("start_time"),
-                "end_time": payload.get("end_time"),
-            }
-        ]
-    candidate_display_name = str(
-        candidate_doc.get("name") or candidate_doc.get("full_name") or candidate_id
-    ).strip()
-    conflict_msg = await _find_interview_schedule_conflict(
-        db=db,
-        interviewer_id=user["user_id"],
-        candidate_id=candidate_id,
-        candidate_name=candidate_display_name,
-        requested_frames=frames,
-    )
-    if conflict_msg:
-        raise HTTPException(409, conflict_msg)
+    created_new_interview = False
 
-    await db.interviews.insert_one(doc)
+    if existing_interview_id:
+        existing_iv = await db.interviews.find_one(
+            {"interview_id": existing_interview_id, "interviewer_id": user["user_id"]}
+        )
+        if not existing_iv:
+            raise HTTPException(404, "Selected existing interview was not found")
+
+        already_assigned = await db.interview_assignments.find_one(
+            {
+                "interview_id": existing_interview_id,
+                "candidate_id": candidate_id,
+                "interview_status": {"$nin": ["CANCELLED", "TERMINATED"]},
+            }
+        )
+        if already_assigned:
+            raise HTTPException(
+                409,
+                f"Candidate {candidate_display_name} is already assigned to '{existing_iv.get('name')}'.",
+            )
+
+        iid = existing_interview_id
+        doc = dict(existing_iv)
+        await db.interviews.update_one(
+            {"interview_id": iid},
+            {"$set": {"updated_at": created}},
+        )
+    else:
+        name = str(payload.get("name") or payload.get("exam_name") or "").strip()
+        if len(name) < 3:
+            raise HTTPException(400, "Interview name must contain at least 3 characters")
+
+        interview_mode = str(payload.get("interview_mode") or "EXTERNAL").upper()
+        if interview_mode not in {"EXTERNAL", "NATIVE_LIVE"}:
+            raise HTTPException(400, "Invalid interview mode")
+        allowed = payload.get("allowed_websites") or []
+        if interview_mode == "EXTERNAL" and (not isinstance(allowed, list) or not allowed):
+            raise HTTPException(400, "Add at least one allowed website")
+        if interview_mode == "NATIVE_LIVE":
+            allowed = []
+
+        iid = await generate_custom_id("interviews", "interview_id", "INT", 6)
+        doc = {
+            "interview_id": iid,
+            "name": name,
+            "description": payload.get("description", ""),
+            "project_id": project_id,
+            "project_name": project_name,
+            "is_global": is_global_interview,
+            "site_link": allowed[0] if allowed else "",
+            "allowed_websites": allowed,
+            "interview_mode": interview_mode,
+            "session_type": session_type,
+            "session_stop_mode": "MANUAL",
+            "duration_minutes": duration_minutes,
+            "violation_threshold": int(payload.get("violation_threshold") or 10),
+            "instructions": payload.get("instructions") or payload.get("candidate_instructions") or "",
+            "interviewer_id": user["user_id"],
+            "status": str(payload.get("status") or "Published").upper(),
+            "created_at": created,
+            "updated_at": created,
+        }
+        await db.interviews.insert_one(doc)
+        created_new_interview = True
+
+    aid = await generate_custom_id("interview_assignments", "assignment_id", "IASN", 7)
 
     sessions = []
     for frame in frames:
@@ -1121,11 +1252,22 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
             start_at = datetime.fromisoformat(f"{date_text}T{start_text}").replace(tzinfo=timezone.utc)
             end_at = datetime.fromisoformat(f"{date_text}T{end_text}").replace(tzinfo=timezone.utc)
         except ValueError:
+            if created_new_interview:
+                await db.interviews.delete_one({"interview_id": iid})
             raise HTTPException(400, "Invalid interview date or time")
+        if end_at <= start_at:
+            if created_new_interview:
+                await db.interviews.delete_one({"interview_id": iid})
+            raise HTTPException(400, "Session end time must be after start time")
         sid = await generate_custom_id("interview_sessions", "session_id", "ISES", 7)
         session = {
             "session_id": sid,
             "interview_id": iid,
+            "assignment_id": aid,
+            "candidate_id": candidate_id,
+            "candidate_name": candidate_display_name,
+            "interview_name": doc.get("name") or iid,
+            "interviewer_id": user["user_id"],
             "start_at": start_at,
             "end_at": end_at,
             "capacity": int(frame.get("capacity") or 1),
@@ -1134,11 +1276,12 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
         }
         await db.interview_sessions.insert_one(session)
         sessions.append(clean(session))
+
     if not sessions:
-        await db.interviews.delete_one({"interview_id": iid})
+        if created_new_interview:
+            await db.interviews.delete_one({"interview_id": iid})
         raise HTTPException(400, "At least one valid interview session is required")
 
-    aid = await generate_custom_id("interview_assignments", "assignment_id", "IASN", 7)
     assignment_doc = {
         "assignment_id": aid,
         "interview_id": iid,
@@ -1147,6 +1290,8 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
         "is_global": is_global_interview,
         "interviewer_id": user["user_id"],
         "candidate_id": candidate_id,
+        "session_type": session_type,
+        "duration_minutes": duration_minutes,
         "profile_setup_status": "PENDING",
         "profile_picture_url": "",
         "selected_session_id": None,
@@ -1157,10 +1302,12 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
         "updated_at": created,
     }
     await db.interview_assignments.insert_one(assignment_doc)
+    await _emit_assignment_update(db, aid, "interview_assignment_created")
     return {
         "interview": clean(doc),
         "sessions": sessions,
         "assignment": clean(assignment_doc),
+        "reused_existing_interview": not created_new_interview,
     }
 
 
@@ -1187,7 +1334,7 @@ async def temporary_candidate_flow(
     if not isinstance(websites, list):
         websites = [websites] if websites else []
 
-    duration = int(interview.get("duration_minutes") or 60)
+    duration = int(assignment.get("duration_minutes") or interview.get("duration_minutes") or 60)
     threshold = int(interview.get("violation_threshold") or 10)
     stop_mode = "MANUAL"
     project_id = interview.get("project_id") or assignment.get("project_id")
@@ -1480,6 +1627,7 @@ async def request_interview_entry(assignment_id: str, user=Depends(require_role(
             "requested_at": now(),
         }
     )
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"admission_status": "REJOIN_PENDING", "request_number": number}
 
 
@@ -1519,6 +1667,7 @@ async def decide_interview_entry(assignment_id: str, payload: dict, user=Depends
             }
         },
     )
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"admission_status": "APPROVED" if decision == "APPROVE" else "REJECTED"}
 
 
