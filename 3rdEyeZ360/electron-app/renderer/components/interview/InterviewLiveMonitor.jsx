@@ -7,48 +7,118 @@ import ChatWindow from "../common/ChatWindow";
 import useExaminerWebRTC from "../../services/examinerWebRTC";
 
 const API = "http://localhost:3000";
-const C = {
-  bg: "#081121",
-  panel: "#101b2f",
-  card: "#17243a",
-  line: "#2c3c56",
-  text: "#f8fafc",
-  muted: "#9eb1ca",
-  red: "#ff4757",
-  amber: "#ffb020",
-  green: "#20c978",
-  blue: "#5b8cff",
+const THEME_STORAGE_KEY = "3rdeyez360.theme";
+
+const THEMES = {
+  dark: {
+    name: "dark",
+    canvas: "#07080d",
+    surface: "rgba(22, 26, 40, 0.6)",
+    surfaceSolid: "#141826",
+    surfaceElevated: "rgba(30, 34, 50, 0.92)",
+    surfaceGlass: "rgba(255, 255, 255, 0.05)",
+    surfaceGlassHover: "rgba(255, 255, 255, 0.08)",
+    cardSurface: "rgba(28, 32, 48, 0.72)",
+    panelBg: "#0f1220",
+    border: "rgba(255, 255, 255, 0.09)",
+    borderStrong: "rgba(255, 255, 255, 0.16)",
+    borderAccent: "rgba(91, 140, 255, 0.45)",
+    textPrimary: "#ffffff",
+    textSecondary: "#d5daea",
+    textMuted: "#98a0ba",
+    textFaint: "#6b7286",
+    accent: "#5b8cff",
+    accent2: "#a065ff",
+    accentGradient:
+      "linear-gradient(135deg, #5b8cff 0%, #a065ff 50%, #ff6ec7 100%)",
+    accentSoft: "rgba(91,140,255,0.12)",
+    success: "#57e0a0",
+    successGradient: "linear-gradient(135deg, #3ecf8e 0%, #22a37a 100%)",
+    successBg: "rgba(62,207,142,0.14)",
+    warning: "#f0bd63",
+    warningGradient: "linear-gradient(135deg, #ffc94b 0%, #e8850b 100%)",
+    warningBg: "rgba(232,176,75,0.14)",
+    danger: "#ff8686",
+    dangerGradient: "linear-gradient(135deg, #ff7a7a 0%, #d94a4a 100%)",
+    dangerBg: "rgba(239,106,106,0.14)",
+    info: "#7fb0ff",
+    overlay: "rgba(3,5,10,0.78)",
+    glowAccent: "0 8px 28px rgba(91,140,255,0.28)",
+    glowSuccess: "0 6px 24px rgba(62,207,142,0.28)",
+    glowDanger: "0 6px 24px rgba(239,106,106,0.28)",
+    inputBg: "rgba(255,255,255,0.06)",
+  },
+  light: {
+    name: "light",
+    canvas: "#eef1fb",
+    surface: "rgba(255, 255, 255, 0.82)",
+    surfaceSolid: "#ffffff",
+    surfaceElevated: "rgba(255, 255, 255, 0.96)",
+    surfaceGlass: "rgba(255, 255, 255, 0.65)",
+    surfaceGlassHover: "rgba(255, 255, 255, 0.9)",
+    cardSurface: "#ffffff",
+    panelBg: "#ffffff",
+    border: "rgba(20, 28, 60, 0.10)",
+    borderStrong: "rgba(20, 28, 60, 0.18)",
+    borderAccent: "rgba(75, 96, 232, 0.45)",
+    textPrimary: "#0b1024",
+    textSecondary: "#2a3150",
+    textMuted: "#5a6280",
+    textFaint: "#98a0ba",
+    accent: "#4b60e8",
+    accent2: "#7c3aed",
+    accentGradient:
+      "linear-gradient(135deg, #4b60e8 0%, #7c3aed 50%, #e94aa8 100%)",
+    accentSoft: "rgba(75,96,232,0.12)",
+    success: "#0b8f57",
+    successGradient: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+    successBg: "rgba(14,165,100,0.16)",
+    warning: "#c47908",
+    warningGradient: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+    warningBg: "rgba(217,119,6,0.16)",
+    danger: "#c81e1e",
+    dangerGradient: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+    dangerBg: "rgba(220,38,38,0.14)",
+    info: "#2563eb",
+    overlay: "rgba(20, 28, 60, 0.4)",
+    glowAccent: "0 10px 32px rgba(75,96,232,0.24)",
+    glowSuccess: "0 8px 24px rgba(14,165,100,0.26)",
+    glowDanger: "0 8px 24px rgba(220,38,38,0.26)",
+    inputBg: "#ffffff",
+  },
 };
-const CHAT_THEME = {
-  panelBg: C.panel,
-  surfaceGlass: C.card,
-  surfaceGlassHover: "#1f2e48",
-  border: C.line,
-  borderStrong: "#3b4f70",
-  textPrimary: C.text,
-  textSecondary: "#dbe6f5",
-  textMuted: C.muted,
-  accent: C.blue,
-  accentSoft: "rgba(91,140,255,0.16)",
-  danger: C.red,
-  dangerBg: "rgba(255,71,87,0.16)",
-  inputBg: "#0d1729",
-};
+
+function useSyncedTheme(themeProp) {
+  const [stored, setStored] = useState(() => {
+    try {
+      const v = localStorage.getItem(THEME_STORAGE_KEY);
+      if (v === "light" || v === "dark") return v;
+    } catch {}
+    return "dark";
+  });
+
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (
+        e.key === THEME_STORAGE_KEY &&
+        (e.newValue === "light" || e.newValue === "dark")
+      ) {
+        setStored(e.newValue);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const key = themeProp === "light" || themeProp === "dark" ? themeProp : stored;
+  return THEMES[key] || THEMES.dark;
+}
 
 const pick = (...v) => v.find((x) => x !== undefined && x !== null && x !== "");
 const title = (v) =>
   String(v || "Monitoring event")
     .replaceAll("_", " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
-const btn = (t) => ({
-  padding: "9px 13px",
-  borderRadius: 9,
-  border: `1px solid ${t}`,
-  background: `${t}20`,
-  color: "#fff",
-  fontWeight: 800,
-  cursor: "pointer",
-});
 
 function parseServerDateMs(value) {
   if (!value) return 0;
@@ -68,7 +138,7 @@ function formatCountdown(ms) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function LiveVideo({ stream, status }) {
+function LiveVideo({ stream, status, t }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -78,8 +148,8 @@ function LiveVideo({ stream, status }) {
   return (
     <div
       style={{
-        background: "#020617",
-        border: `1px solid ${C.line}`,
+        background: "#05060b",
+        border: `1px solid ${t.borderStrong}`,
         borderRadius: 14,
         overflow: "hidden",
         position: "relative",
@@ -106,13 +176,44 @@ function LiveVideo({ stream, status }) {
             display: "grid",
             placeItems: "center",
             textAlign: "center",
-            color: C.muted,
+            color: t.textMuted,
           }}
         >
           <div>
-            <div style={{ fontSize: 42 }}>◉</div>
-            <b style={{ color: C.text }}>Waiting for candidate camera</b>
-            <div style={{ marginTop: 8, fontSize: 13 }}>Connection: {status}</div>
+            <div
+              style={{
+                width: 54,
+                height: 54,
+                borderRadius: "50%",
+                margin: "0 auto 12px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: t.accentSoft,
+                border: `1px solid ${t.borderAccent}`,
+                color: t.accent,
+              }}
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M23 7l-7 5 7 5V7z" />
+                <rect x="1" y="5" width="15" height="14" rx="2" />
+              </svg>
+            </div>
+            <b style={{ color: "#f1f3fb", fontFamily: "'Space Grotesk', sans-serif" }}>
+              Waiting for candidate camera
+            </b>
+            <div style={{ marginTop: 6, fontSize: 12.5, color: "#98a0ba" }}>
+              Connection: {status}
+            </div>
           </div>
         </div>
       )}
@@ -121,12 +222,14 @@ function LiveVideo({ stream, status }) {
           position: "absolute",
           top: 12,
           left: 12,
-          padding: "6px 10px",
+          padding: "5px 11px",
           borderRadius: 999,
-          background: stream ? "#064e3b" : "#42161b",
-          color: stream ? "#86efac" : "#fecaca",
-          fontWeight: 900,
-          fontSize: 12,
+          background: stream ? t.successGradient : t.dangerGradient,
+          color: "#ffffff",
+          fontWeight: 800,
+          fontSize: 11,
+          letterSpacing: 0.4,
+          boxShadow: stream ? t.glowSuccess : t.glowDanger,
         }}
       >
         {stream ? "● LIVE" : "● CONNECTING"}
@@ -135,18 +238,19 @@ function LiveVideo({ stream, status }) {
   );
 }
 
-export default function InterviewLiveMonitor({ assignmentId }) {
+export default function InterviewLiveMonitor({ assignmentId, theme }) {
+  const t = useSyncedTheme(theme);
   const { accessToken, user } = useAuthStore();
   const socket = useSocket(accessToken);
   const headers = useMemo(
     () => ({ Authorization: `Bearer ${accessToken}` }),
-    [accessToken]
+    [accessToken],
   );
-  const [data, setData] = useState(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(""),
-    [images, setImages] = useState({}),
-    [loadingImages, setLoadingImages] = useState({});
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [images, setImages] = useState({});
+  const [loadingImages, setLoadingImages] = useState({});
 
   const [clock, setClock] = useState(() => Date.now());
   const [timeMenuOpen, setTimeMenuOpen] = useState(false);
@@ -154,6 +258,9 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   const [reduceMinutesInput, setReduceMinutesInput] = useState("");
   const [timeBusy, setTimeBusy] = useState(false);
   const [timeMessage, setTimeMessage] = useState("");
+  const [rejectModalViolation, setRejectModalViolation] = useState(null);
+  const [rejectReason, setRejectReason] = useState("False positive");
+  const [confirmTerminateOpen, setConfirmTerminateOpen] = useState(false);
   const timeMenuRef = useRef(null);
 
   useEffect(() => {
@@ -181,7 +288,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
     try {
       const r = await axios.get(
         `${API}/api/interviews/assignments/${assignmentId}/monitor`,
-        { headers }
+        { headers },
       );
       setData(r.data);
       setError("");
@@ -196,36 +303,36 @@ export default function InterviewLiveMonitor({ assignmentId }) {
     return () => clearInterval(x);
   }, [load]);
 
-  const assessment = data?.assessment || {},
-    exam = data?.exam || {},
-    assignment = data?.assignment || {},
-    interview = data?.interview || {},
-    candidate = data?.candidate || {},
-    violations = Array.isArray(data?.violations) ? data.violations : [],
-    warnings = Array.isArray(data?.warnings) ? data.warnings : [];
+  const assessment = data?.assessment || {};
+  const exam = data?.exam || {};
+  const assignment = data?.assignment || {};
+  const interview = data?.interview || {};
+  const candidate = data?.candidate || {};
+  const violations = Array.isArray(data?.violations) ? data.violations : [];
+  const warnings = Array.isArray(data?.warnings) ? data.warnings : [];
 
-  const examId = pick(exam.examid, exam.exam_id, `INTEX-${assignmentId}`),
-    assessmentId = pick(
-      assessment.assessmentid,
-      assessment.assessment_id,
-      `INTASM-${assignmentId}`
-    ),
-    candidateId = pick(
-      candidate.userid,
-      candidate.user_id,
-      assignment?.candidate_id
-    ),
-    candidateName = pick(
-      candidate.name,
-      candidate.full_name,
-      candidate.email,
-      candidateId
-    ),
-    interviewerId = pick(
-      user?.userid,
-      user?.user_id,
-      assignment?.interviewer_id
-    );
+  const examId = pick(exam.examid, exam.exam_id, `INTEX-${assignmentId}`);
+  const assessmentId = pick(
+    assessment.assessmentid,
+    assessment.assessment_id,
+    `INTASM-${assignmentId}`,
+  );
+  const candidateId = pick(
+    candidate.userid,
+    candidate.user_id,
+    assignment?.candidate_id,
+  );
+  const candidateName = pick(
+    candidate.name,
+    candidate.full_name,
+    candidate.email,
+    candidateId,
+  );
+  const interviewerId = pick(
+    user?.userid,
+    user?.user_id,
+    assignment?.interviewer_id,
+  );
 
   useEffect(() => {
     if (!socket || !examId) return undefined;
@@ -236,7 +343,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
       setData((previous) =>
         previous
           ? { ...previous, exam: { ...(previous.exam || {}), ...updated } }
-          : previous
+          : previous,
       );
     };
     socket.on("exam_updated", onExamUpdated);
@@ -246,32 +353,38 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   }, [socket, examId]);
 
   const examStatus = String(
-    pick(exam.status, exam.examstatus, exam.exam_status, assignment.interview_status, "SCHEDULED")
+    pick(
+      exam.status,
+      exam.examstatus,
+      exam.exam_status,
+      assignment.interview_status,
+      "SCHEDULED",
+    ),
   ).toUpperCase();
   const isRunning = examStatus === "RUNNING" || examStatus === "STARTED";
   const isPaused = examStatus === "PAUSED";
   const isCompleted = examStatus === "COMPLETED" || examStatus === "TERMINATED";
 
   const baseDurationMinutes = Number(
-    pick(exam.durationminutes, exam.duration_minutes, interview.duration_minutes, 60) || 60
+    pick(exam.durationminutes, exam.duration_minutes, interview.duration_minutes, 60) || 60,
   );
   const extensionMinutes = Number(
     pick(
       exam.timeextensionminutes,
       exam.time_extension_minutes,
       assignment.time_extension_minutes,
-      0
-    ) || 0
+      0,
+    ) || 0,
   );
   const deadlineMs = parseServerDateMs(
     pick(
       exam.sessiondeadlineat,
       exam.session_deadline_at,
-      assignment.session_deadline_at
-    )
+      assignment.session_deadline_at,
+    ),
   );
   const startedMs = parseServerDateMs(
-    pick(exam.startedat, exam.started_at, assignment.started_at)
+    pick(exam.startedat, exam.started_at, assignment.started_at),
   );
   const fallbackDeadlineMs =
     startedMs > 0
@@ -282,7 +395,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   const pausedRemainingRaw = pick(
     exam.pausedremainingseconds,
     exam.paused_remaining_seconds,
-    assignment.paused_remaining_seconds
+    assignment.paused_remaining_seconds,
   );
   const hasPausedRemaining =
     pausedRemainingRaw !== undefined &&
@@ -293,10 +406,10 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   const sessionRemainingMs = isCompleted
     ? 0
     : isPaused && hasPausedRemaining
-    ? Math.max(0, Number(pausedRemainingRaw) * 1000)
-    : isRunning && effectiveDeadlineMs > 0
-    ? Math.max(0, effectiveDeadlineMs - clock)
-    : Math.max(0, (baseDurationMinutes + extensionMinutes) * 60000);
+      ? Math.max(0, Number(pausedRemainingRaw) * 1000)
+      : isRunning && effectiveDeadlineMs > 0
+        ? Math.max(0, effectiveDeadlineMs - clock)
+        : Math.max(0, (baseDurationMinutes + extensionMinutes) * 60000);
 
   const sessionTimerText = formatCountdown(sessionRemainingMs);
   const isLowTime = isRunning && sessionRemainingMs > 0 && sessionRemainingMs <= 300000;
@@ -333,20 +446,20 @@ export default function InterviewLiveMonitor({ assignmentId }) {
         setData((previous) =>
           previous
             ? { ...previous, exam: { ...(previous.exam || {}), ...updatedExam } }
-            : previous
+            : previous,
         );
       }
       flashTimeMessage(
         direction === "add"
           ? `Added ${value} minute${value === 1 ? "" : "s"} to the interview.`
-          : `Reduced ${value} minute${value === 1 ? "" : "s"} from the interview.`
+          : `Reduced ${value} minute${value === 1 ? "" : "s"} from the interview.`,
       );
       setAddMinutesInput("");
       setReduceMinutesInput("");
       setTimeMenuOpen(false);
     } catch (e) {
       flashTimeMessage(
-        e.response?.data?.detail || e.message || "Unable to adjust interview time."
+        e.response?.data?.detail || e.message || "Unable to adjust interview time.",
       );
     } finally {
       setTimeBusy(false);
@@ -370,34 +483,34 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   }, [socket?.connected, candidateId, assessmentId, examId, interviewerId]);
 
   const vcount = Number(
-      pick(
-        assessment.violationcount,
-        assessment.violation_count,
-        violations.filter(
-          (v) => String(v.review_status || v.reviewstatus) !== "REJECTED"
-        ).length,
-        0
-      )
+    pick(
+      assessment.violationcount,
+      assessment.violation_count,
+      violations.filter(
+        (v) => String(v.review_status || v.reviewstatus) !== "REJECTED",
+      ).length,
+      0,
     ),
-    wcount = Number(
-      pick(assessment.warningcount, assessment.warning_count, warnings.length, 0)
+  );
+  const wcount = Number(
+    pick(assessment.warningcount, assessment.warning_count, warnings.length, 0),
+  );
+  const threshold = Number(
+    pick(
+      assessment.violationthreshold,
+      assessment.violation_threshold,
+      exam.violationthreshold,
+      exam.violation_threshold,
+      0,
     ),
-    threshold = Number(
-      pick(
-        assessment.violationthreshold,
-        assessment.violation_threshold,
-        exam.violationthreshold,
-        exam.violation_threshold,
-        0
-      )
+  );
+  const pending = Boolean(
+    pick(
+      assessment.interviewthresholdreviewpending,
+      assessment.interview_threshold_review_pending,
+      false,
     ),
-    pending = Boolean(
-      pick(
-        assessment.interviewthresholdreviewpending,
-        assessment.interview_threshold_review_pending,
-        false
-      )
-    );
+  );
 
   const getImage = useCallback(
     async (v) => {
@@ -412,7 +525,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
           r.data?.data_url,
           r.data?.dataurl,
           r.data?.image_url,
-          r.data?.imageurl
+          r.data?.imageurl,
         );
         setImages((x) => ({ ...x, [id]: src || "" }));
       } catch {
@@ -421,7 +534,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
         setLoadingImages((x) => ({ ...x, [id]: false }));
       }
     },
-    [headers, images, loadingImages]
+    [headers, images, loadingImages],
   );
 
   useEffect(() => {
@@ -432,29 +545,28 @@ export default function InterviewLiveMonitor({ assignmentId }) {
           v.evidence_available,
           v.evidenceobject,
           v.evidence_object,
-          false
-        )
+          false,
+        ),
       )
       .slice(0, 30)
       .forEach(getImage);
   }, [violations, getImage]);
 
-  const review = async (v, status) => {
+  const review = async (v, status, suppliedReason = "") => {
     const id = v.violationid || v.violation_id;
-    let reason = "";
-    if (status === "REJECTED") {
-      reason =
-        window.prompt("Reason for rejecting this evidence:", "False positive") ||
-        "";
-      if (!reason) return;
+    if (status === "REJECTED" && !suppliedReason.trim()) {
+      setRejectReason("False positive");
+      setRejectModalViolation(v);
+      return;
     }
     setBusy(id + status);
     try {
       await axios.patch(
         `${API}/api/violations/${id}/review`,
-        { status, reason },
-        { headers }
+        { status, reason: suppliedReason.trim() },
+        { headers },
       );
+      setRejectModalViolation(null);
       await load();
     } catch (e) {
       setError(e.response?.data?.detail || e.message);
@@ -464,15 +576,14 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   };
 
   const decide = async (decision) => {
-    if (decision === "TERMINATE" && !window.confirm("Terminate this interview now?"))
-      return;
     setBusy(decision);
     try {
       await axios.patch(
         `${API}/api/interviews/assignments/${assignmentId}/threshold-decision`,
         { decision },
-        { headers }
+        { headers },
       );
+      setConfirmTerminateOpen(false);
       await load();
     } catch (e) {
       setError(e.response?.data?.detail || e.message);
@@ -482,7 +593,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
   };
 
   return (
-    <div style={{ color: C.text, display: "grid", gap: 16 }}>
+    <div style={{ color: t.textPrimary, display: "grid", gap: 16 }}>
       {pending && (
         <div
           style={{
@@ -490,66 +601,101 @@ export default function InterviewLiveMonitor({ assignmentId }) {
             top: 8,
             zIndex: 50,
             padding: 18,
-            borderRadius: 14,
-            border: `2px solid ${C.red}`,
-            background: "linear-gradient(135deg,#49131b,#2a1017)",
-            boxShadow: "0 12px 34px #ff475733",
+            borderRadius: 16,
+            border: `1px solid ${t.danger}88`,
+            background: t.dangerBg,
+            backdropFilter: "blur(18px)",
+            WebkitBackdropFilter: "blur(18px)",
+            boxShadow: t.glowDanger,
           }}
         >
-          <b style={{ fontSize: 17, color: "#ffd2d7" }}>
-            VIOLATION THRESHOLD REACHED: INTERVIEWER DECISION REQUIRED
-          </b>
-          <p style={{ margin: "8px 0 12px" }}>
-            {vcount} of {threshold || "—"} active violations. Candidate monitoring
-            remains active.
+          <div
+            style={{
+              fontSize: 15.5,
+              fontWeight: 800,
+              color: t.danger,
+              fontFamily: "'Space Grotesk', sans-serif",
+            }}
+          >
+            VIOLATION THRESHOLD REACHED — INTERVIEWER DECISION REQUIRED
+          </div>
+          <p style={{ margin: "6px 0 14px", fontSize: 13, color: t.textSecondary }}>
+            {vcount} of {threshold || "—"} active violations. Candidate monitoring remains active.
           </p>
-          <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button
-              style={btn(C.green)}
+              type="button"
               onClick={() => decide("CONTINUE")}
               disabled={!!busy}
+              style={{
+                padding: "9px 18px",
+                borderRadius: 10,
+                border: "none",
+                background: t.successGradient,
+                color: "#fff",
+                fontWeight: 700,
+                fontSize: 12.5,
+                cursor: busy ? "wait" : "pointer",
+                boxShadow: t.glowSuccess,
+              }}
             >
-              Continue interview
+              Continue Interview
             </button>
             <button
-              style={btn(C.red)}
-              onClick={() => decide("TERMINATE")}
+              type="button"
+              onClick={() => setConfirmTerminateOpen(true)}
               disabled={!!busy}
+              style={{
+                padding: "9px 18px",
+                borderRadius: 10,
+                border: "none",
+                background: t.dangerGradient,
+                color: "#fff",
+                fontWeight: 700,
+                fontSize: 12.5,
+                cursor: busy ? "wait" : "pointer",
+                boxShadow: t.glowDanger,
+              }}
             >
-              Terminate interview
+              Terminate Interview
             </button>
           </div>
         </div>
       )}
+
       {error && (
         <div
           style={{
-            background: "#43141b",
-            border: `1px solid ${C.red}`,
-            padding: 12,
-            borderRadius: 10,
-            color: "#fecaca",
+            background: t.dangerBg,
+            border: `1px solid ${t.danger}66`,
+            padding: "12px 14px",
+            borderRadius: 12,
+            color: t.danger,
+            fontSize: 13,
+            fontWeight: 600,
           }}
         >
           {error}
         </div>
       )}
+
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(430px,1.15fr) minmax(320px,.85fr)",
+          gridTemplateColumns: "minmax(380px, 1.15fr) minmax(320px, 0.85fr)",
           gap: 16,
           alignItems: "start",
         }}
       >
+        {/* LIVE CAMERA / NATIVE CALL */}
         <section
           style={{
-            background: C.panel,
-            border: `1px solid ${C.line}`,
-            borderRadius: 16,
+            background: t.cardSurface,
+            backdropFilter: "blur(24px)",
+            WebkitBackdropFilter: "blur(24px)",
+            border: `1px solid ${t.border}`,
+            borderRadius: 18,
             padding: 16,
-            position: "sticky",
-            top: 100,
           }}
         >
           <div
@@ -558,35 +704,60 @@ export default function InterviewLiveMonitor({ assignmentId }) {
               justifyContent: "space-between",
               alignItems: "center",
               marginBottom: 12,
+              gap: 10,
             }}
           >
             <div>
-              <h3 style={{ margin: 0 }}>Live candidate camera</h3>
-              <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 16,
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  color: t.textPrimary,
+                }}
+              >
+                {nativeLive ? "Native Live Interview" : "Live Candidate Camera"}
+              </h3>
+              <div style={{ color: t.textMuted, fontSize: 12, marginTop: 3 }}>
                 {candidate.email || candidate.user_email || candidateId}
               </div>
             </div>
-            <span style={{ color: C.muted, fontSize: 12 }}>{live.status}</span>
+            <span
+              style={{
+                padding: "4px 10px",
+                borderRadius: 999,
+                background: t.surfaceGlass,
+                border: `1px solid ${t.border}`,
+                color: t.textMuted,
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: "uppercase",
+              }}
+            >
+              {live.status}
+            </span>
           </div>
           {nativeLive ? (
             <div style={{ height: 480 }}>
               <NativeInterviewCall assignmentId={assignmentId} role="interviewer" />
             </div>
           ) : (
-            <LiveVideo stream={live.stream} status={live.status} />
+            <LiveVideo stream={live.stream} status={live.status} t={t} />
           )}
         </section>
 
+        {/* TIMER + STATS + PRIVATE CHAT */}
         <div style={{ display: "grid", gap: 14 }}>
-          {/* Interview Session Timer + Add/Reduce Time Controls */}
           <div
             ref={timeMenuRef}
             style={{
               position: "relative",
-              background: C.card,
-              border: `1px solid ${isLowTime ? C.amber : isPaused ? C.amber : C.line}`,
-              borderRadius: 14,
-              padding: "13px 15px",
+              background: t.cardSurface,
+              backdropFilter: "blur(24px)",
+              WebkitBackdropFilter: "blur(24px)",
+              border: `1px solid ${isLowTime || isPaused ? `${t.warning}66` : t.border}`,
+              borderRadius: 16,
+              padding: "14px 16px",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -600,26 +771,26 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                   display: "flex",
                   alignItems: "center",
                   gap: 8,
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: 800,
                   letterSpacing: 0.7,
                   textTransform: "uppercase",
-                  color: C.muted,
+                  color: t.textMuted,
                 }}
               >
                 <span>Session Timer</span>
                 <span
                   style={{
-                    padding: "2px 7px",
+                    padding: "2px 8px",
                     borderRadius: 999,
                     fontSize: 9,
                     fontWeight: 900,
                     background: isRunning
-                      ? "rgba(32,201,120,0.16)"
+                      ? t.successBg
                       : isPaused
-                      ? "rgba(255,176,32,0.16)"
-                      : "rgba(158,177,202,0.14)",
-                    color: isRunning ? C.green : isPaused ? C.amber : C.muted,
+                        ? t.warningBg
+                        : t.surfaceGlass,
+                    color: isRunning ? t.success : isPaused ? t.warning : t.textMuted,
                   }}
                 >
                   {isRunning ? "RUNNING" : isPaused ? "PAUSED" : examStatus}
@@ -632,12 +803,12 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                   fontWeight: 900,
                   fontFamily: "'JetBrains Mono', monospace",
                   letterSpacing: 0.5,
-                  color: isLowTime ? C.amber : isPaused ? C.amber : C.text,
+                  color: isLowTime || isPaused ? t.warning : t.textPrimary,
                 }}
               >
                 {sessionTimerText}
               </div>
-              <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: t.textMuted, marginTop: 2 }}>
                 Duration: {baseDurationMinutes} min
                 {extensionMinutes !== 0
                   ? ` (${extensionMinutes > 0 ? "+" : ""}${extensionMinutes} min)`
@@ -653,9 +824,9 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                 height: 38,
                 padding: "0 13px",
                 borderRadius: 10,
-                border: `1px solid ${timeMenuOpen ? C.blue : C.line}`,
-                background: isRunning ? "rgba(91,140,255,0.16)" : C.panel,
-                color: isRunning ? "#dbe8ff" : C.muted,
+                border: `1px solid ${timeMenuOpen ? t.borderAccent : t.border}`,
+                background: isRunning ? t.accentSoft : t.surfaceGlass,
+                color: isRunning ? t.accent : t.textMuted,
                 fontWeight: 800,
                 fontSize: 12,
                 cursor: isRunning ? "pointer" : "not-allowed",
@@ -674,7 +845,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                 style={{
                   width: "100%",
                   fontSize: 11.5,
-                  color: C.green,
+                  color: t.success,
                   fontWeight: 700,
                 }}
               >
@@ -691,15 +862,15 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                   zIndex: 120,
                   width: 268,
                   padding: 12,
-                  borderRadius: 13,
-                  background: C.panel,
-                  border: `1px solid ${C.line}`,
+                  borderRadius: 14,
+                  background: t.surfaceSolid,
+                  border: `1px solid ${t.borderStrong}`,
                   boxShadow: "0 20px 50px rgba(0,0,0,0.55)",
                 }}
               >
                 <div
                   style={{
-                    color: C.text,
+                    color: t.textPrimary,
                     fontSize: 12.5,
                     fontWeight: 800,
                     marginBottom: 8,
@@ -710,7 +881,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
 
                 <div
                   style={{
-                    color: C.muted,
+                    color: t.textMuted,
                     fontSize: 9.5,
                     fontWeight: 800,
                     letterSpacing: 0.6,
@@ -720,13 +891,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                 >
                   Add time
                 </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(3,1fr)",
-                    gap: 6,
-                  }}
-                >
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }}>
                   {[5, 10, 15].map((m) => (
                     <button
                       key={`add-${m}`}
@@ -736,9 +901,9 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                       style={{
                         height: 34,
                         borderRadius: 8,
-                        border: `1px solid ${C.blue}66`,
-                        background: "rgba(91,140,255,0.14)",
-                        color: "#9ec0ff",
+                        border: `1px solid ${t.border}`,
+                        background: t.surfaceGlass,
+                        color: t.accent,
                         cursor: timeBusy ? "wait" : "pointer",
                         fontWeight: 800,
                       }}
@@ -765,9 +930,9 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                       height: 34,
                       padding: "0 9px",
                       borderRadius: 8,
-                      border: `1px solid ${C.line}`,
-                      background: C.bg,
-                      color: C.text,
+                      border: `1px solid ${t.border}`,
+                      background: t.inputBg,
+                      color: t.textPrimary,
                       outline: "none",
                     }}
                   />
@@ -779,7 +944,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                       border: 0,
                       borderRadius: 8,
                       padding: "0 12px",
-                      background: C.blue,
+                      background: t.accentGradient,
                       color: "#fff",
                       fontWeight: 800,
                       cursor: timeBusy || !addMinutesInput ? "not-allowed" : "pointer",
@@ -790,11 +955,11 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                   </button>
                 </div>
 
-                <div style={{ height: 1, background: C.line, margin: "11px 0" }} />
+                <div style={{ height: 1, background: t.border, margin: "11px 0" }} />
 
                 <div
                   style={{
-                    color: C.muted,
+                    color: t.textMuted,
                     fontSize: 9.5,
                     fontWeight: 800,
                     letterSpacing: 0.6,
@@ -804,13 +969,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                 >
                   Reduce time
                 </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(3,1fr)",
-                    gap: 6,
-                  }}
-                >
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }}>
                   {[1, 5, 10].map((m) => {
                     const tooLarge = m * 60000 >= sessionRemainingMs;
                     return (
@@ -822,9 +981,9 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                         style={{
                           height: 34,
                           borderRadius: 8,
-                          border: `1px solid ${C.red}66`,
-                          background: "rgba(255,71,87,0.14)",
-                          color: "#ff9aa3",
+                          border: `1px solid ${t.danger}55`,
+                          background: t.dangerBg,
+                          color: t.danger,
                           cursor: timeBusy || tooLarge ? "not-allowed" : "pointer",
                           opacity: tooLarge ? 0.45 : 1,
                           fontWeight: 800,
@@ -854,9 +1013,9 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                       height: 34,
                       padding: "0 9px",
                       borderRadius: 8,
-                      border: `1px solid ${C.red}55`,
-                      background: C.bg,
-                      color: C.text,
+                      border: `1px solid ${t.danger}55`,
+                      background: t.inputBg,
+                      color: t.textPrimary,
                       outline: "none",
                     }}
                   />
@@ -868,7 +1027,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                       border: 0,
                       borderRadius: 8,
                       padding: "0 12px",
-                      background: C.red,
+                      background: t.dangerGradient,
                       color: "#fff",
                       fontWeight: 800,
                       cursor:
@@ -881,7 +1040,7 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                 </div>
 
                 {extensionMinutes !== 0 && (
-                  <div style={{ marginTop: 9, color: C.muted, fontSize: 10.5 }}>
+                  <div style={{ marginTop: 9, color: t.textMuted, fontSize: 10.5 }}>
                     Net adjustment this session:{" "}
                     {extensionMinutes > 0 ? "+" : ""}
                     {extensionMinutes} min
@@ -894,22 +1053,58 @@ export default function InterviewLiveMonitor({ assignmentId }) {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(3,1fr)",
+              gridTemplateColumns: "repeat(3, 1fr)",
               gap: 10,
             }}
           >
-            <Stat n={wcount} t="Warnings" c={C.amber} />
-            <Stat n={`${vcount}/${threshold || "—"}`} t="Active violations" c={C.red} />
-            <Stat n={violations.length} t="Evidence" c={C.blue} />
+            {[
+              ["Warnings", wcount, t.warning],
+              ["Active Violations", `${vcount}/${threshold || "—"}`, t.danger],
+              ["Evidence", violations.length, t.accent],
+            ].map(([label, val, color]) => (
+              <div
+                key={label}
+                style={{
+                  padding: "12px 10px",
+                  borderRadius: 13,
+                  background: t.cardSurface,
+                  border: `1px solid ${t.border}`,
+                  textAlign: "center",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 9,
+                    color: t.textMuted,
+                    fontWeight: 800,
+                    letterSpacing: 0.5,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {label}
+                </div>
+                <div
+                  style={{
+                    marginTop: 5,
+                    fontSize: 21,
+                    fontWeight: 800,
+                    color,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                  }}
+                >
+                  {val}
+                </div>
+              </div>
+            ))}
           </div>
 
           <section
             style={{
-              background: C.panel,
-              border: `1px solid ${C.line}`,
+              background: t.cardSurface,
+              border: `1px solid ${t.border}`,
               borderRadius: 16,
               overflow: "hidden",
-              height: 440,
+              height: 420,
               display: "flex",
               flexDirection: "column",
             }}
@@ -924,226 +1119,465 @@ export default function InterviewLiveMonitor({ assignmentId }) {
                 conversationType="PRIVATE"
                 allowConversationSwitch={false}
                 embedded={true}
-                theme={CHAT_THEME}
+                theme={t}
               />
             ) : (
               <div
                 style={{
                   margin: "auto",
                   padding: 20,
-                  color: C.muted,
+                  color: t.textMuted,
                   fontSize: 13,
                   textAlign: "center",
                   lineHeight: 1.5,
                 }}
               >
-                <b style={{ display: "block", color: C.text, marginBottom: 6 }}>
+                <b style={{ display: "block", color: t.textPrimary, marginBottom: 6 }}>
                   Private Interview Chat
                 </b>
-                Chat will connect automatically once the candidate enters the
-                interview room.
+                Chat will connect automatically once the candidate enters the interview room.
               </div>
             )}
           </section>
         </div>
       </div>
 
+      {/* VIOLATION EVIDENCE REVIEW */}
       <section
         style={{
-          background: C.panel,
-          border: `1px solid ${C.line}`,
-          borderRadius: 16,
-          padding: 16,
+          background: t.cardSurface,
+          backdropFilter: "blur(24px)",
+          WebkitBackdropFilter: "blur(24px)",
+          border: `1px solid ${t.border}`,
+          borderRadius: 18,
+          padding: 18,
         }}
       >
-        <h3 style={{ marginTop: 0 }}>Violation evidence review</h3>
-        <p style={{ color: C.muted, marginTop: -4 }}>
-          Review the captured frame before accepting or rejecting each violation.
-        </p>
-        <div
+        <h3
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill,minmax(330px,1fr))",
-            gap: 14,
+            margin: "0 0 4px",
+            fontSize: 17,
+            fontFamily: "'Space Grotesk', sans-serif",
+            color: t.textPrimary,
           }}
         >
-          {violations.map((v, i) => {
-            const id = v.violationid || v.violation_id || i,
-              rs = String(
-                pick(v.reviewstatus, v.review_status, "PENDING")
-              ).toUpperCase(),
-              available = Boolean(
+          Violation Evidence Review
+        </h3>
+        <p style={{ color: t.textMuted, margin: "0 0 14px", fontSize: 12.5 }}>
+          Review the captured frame before accepting or rejecting each violation.
+        </p>
+
+        {violations.length === 0 ? (
+          <div
+            style={{
+              padding: "28px 16px",
+              borderRadius: 13,
+              border: `1px dashed ${t.borderStrong}`,
+              color: t.textMuted,
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            No violations recorded yet.
+          </div>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+              gap: 14,
+            }}
+          >
+            {violations.map((v, i) => {
+              const id = v.violationid || v.violation_id || i;
+              const rs = String(
+                pick(v.reviewstatus, v.review_status, "PENDING"),
+              ).toUpperCase();
+              const available = Boolean(
                 pick(
                   v.evidenceavailable,
                   v.evidence_available,
                   v.evidenceobject,
                   v.evidence_object,
-                  false
-                )
-              ),
-              src = images[id];
-            return (
-              <article
-                key={id}
-                style={{
-                  background: C.card,
-                  border: `1px solid ${
-                    rs === "ACCEPTED"
-                      ? C.green
-                      : rs === "REJECTED"
-                      ? C.red
-                      : C.line
-                  }`,
-                  borderRadius: 13,
-                  overflow: "hidden",
-                }}
-              >
-                <div
+                  false,
+                ),
+              );
+              const src = images[id];
+              const borderCol =
+                rs === "ACCEPTED"
+                  ? `${t.success}66`
+                  : rs === "REJECTED"
+                    ? `${t.danger}66`
+                    : t.border;
+
+              return (
+                <article
+                  key={id}
                   style={{
-                    height: 210,
-                    background: "#020617",
-                    display: "grid",
-                    placeItems: "center",
+                    background: t.surfaceGlass,
+                    border: `1px solid ${borderCol}`,
+                    borderRadius: 14,
+                    overflow: "hidden",
                   }}
                 >
-                  {src ? (
-                    <img
-                      src={src}
-                      alt="Violation evidence"
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "contain",
-                      }}
-                    />
-                  ) : (
-                    <div style={{ color: C.muted, textAlign: "center" }}>
-                      {loadingImages[id]
-                        ? "Loading evidence..."
-                        : available
-                        ? "Evidence could not be loaded"
-                        : "No evidence captured"}
-                    </div>
-                  )}
-                </div>
-                <div style={{ padding: 14 }}>
                   <div
                     style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: 8,
+                      height: 200,
+                      background: "#05060b",
+                      display: "grid",
+                      placeItems: "center",
                     }}
                   >
-                    <b style={{ color: C.amber }}>
-                      {title(
-                        pick(v.issue, v.detail, v.detectiontype, v.detection_type)
-                      )}
-                    </b>
-                    <span style={{ fontSize: 11, color: C.muted }}>
-                      {pick(v.createdat, v.created_at, v.timestamp)
-                        ? new Date(
-                            pick(v.createdat, v.created_at, v.timestamp)
-                          ).toLocaleString()
-                        : ""}
-                    </span>
+                    {src ? (
+                      <img
+                        src={src}
+                        alt="Violation evidence"
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "contain",
+                        }}
+                      />
+                    ) : (
+                      <div style={{ color: t.textMuted, fontSize: 12.5, textAlign: "center" }}>
+                        {loadingImages[id]
+                          ? "Loading evidence..."
+                          : available
+                            ? "Evidence could not be loaded"
+                            : "No evidence captured"}
+                      </div>
+                    )}
                   </div>
-                  <p style={{ color: C.muted, minHeight: 38 }}>
-                    {pick(v.message, v.detail, "Violation detected")}
-                  </p>
-                  <div style={{ fontSize: 12 }}>
-                    Confidence: <b>{Number(v.confidence || 0).toFixed(2)}</b> ·
-                    Review:{" "}
-                    <b
+                  <div style={{ padding: 14 }}>
+                    <div
                       style={{
-                        color:
-                          rs === "ACCEPTED"
-                            ? C.green
-                            : rs === "REJECTED"
-                            ? C.red
-                            : C.amber,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        alignItems: "center",
                       }}
                     >
-                      {rs}
-                    </b>
-                  </div>
-                  {pick(v.reviewreason, v.review_reason) && (
-                    <div style={{ fontSize: 12, color: C.muted, marginTop: 5 }}>
-                      Reason: {pick(v.reviewreason, v.review_reason)}
+                      <b style={{ color: t.warning, fontSize: 13.5 }}>
+                        {title(
+                          pick(v.issue, v.detail, v.detectiontype, v.detection_type),
+                        )}
+                      </b>
+                      <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                        {pick(v.createdat, v.created_at, v.timestamp)
+                          ? new Date(
+                              pick(v.createdat, v.created_at, v.timestamp),
+                            ).toLocaleString()
+                          : ""}
+                      </span>
                     </div>
-                  )}
-                  <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                    <button
-                      style={btn(C.green)}
-                      disabled={!!busy || rs === "ACCEPTED"}
-                      onClick={() => review(v, "ACCEPTED")}
+                    <p
+                      style={{
+                        color: t.textSecondary,
+                        fontSize: 12.5,
+                        margin: "8px 0 10px",
+                        minHeight: 34,
+                        lineHeight: 1.5,
+                      }}
                     >
-                      Accept evidence
-                    </button>
-                    <button
-                      style={btn(C.red)}
-                      disabled={!!busy || rs === "REJECTED"}
-                      onClick={() => review(v, "REJECTED")}
-                    >
-                      Reject evidence
-                    </button>
+                      {pick(v.message, v.detail, "Violation detected")}
+                    </p>
+                    <div style={{ fontSize: 11.5, color: t.textMuted }}>
+                      Confidence: <b style={{ color: t.textPrimary }}>{Number(v.confidence || 0).toFixed(2)}</b> • Review:{" "}
+                      <b
+                        style={{
+                          color:
+                            rs === "ACCEPTED"
+                              ? t.success
+                              : rs === "REJECTED"
+                                ? t.danger
+                                : t.warning,
+                        }}
+                      >
+                        {rs}
+                      </b>
+                    </div>
+                    {pick(v.reviewreason, v.review_reason) && (
+                      <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 4 }}>
+                        Reason: {pick(v.reviewreason, v.review_reason)}
+                      </div>
+                    )}
+                    <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                      <button
+                        type="button"
+                        disabled={!!busy || rs === "ACCEPTED"}
+                        onClick={() => review(v, "ACCEPTED")}
+                        style={{
+                          flex: 1,
+                          padding: "8px 12px",
+                          borderRadius: 9,
+                          border: "none",
+                          background:
+                            !!busy || rs === "ACCEPTED"
+                              ? t.borderStrong
+                              : t.successGradient,
+                          color: "#fff",
+                          fontWeight: 700,
+                          fontSize: 12,
+                          cursor: !!busy || rs === "ACCEPTED" ? "not-allowed" : "pointer",
+                          opacity: rs === "ACCEPTED" ? 0.6 : 1,
+                        }}
+                      >
+                        Accept Evidence
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!busy || rs === "REJECTED"}
+                        onClick={() => review(v, "REJECTED")}
+                        style={{
+                          flex: 1,
+                          padding: "8px 12px",
+                          borderRadius: 9,
+                          border: "none",
+                          background:
+                            !!busy || rs === "REJECTED"
+                              ? t.borderStrong
+                              : t.dangerGradient,
+                          color: "#fff",
+                          fontWeight: 700,
+                          fontSize: 12,
+                          cursor: !!busy || rs === "REJECTED" ? "not-allowed" : "pointer",
+                          opacity: rs === "REJECTED" ? 0.6 : 1,
+                        }}
+                      >
+                        Reject Evidence
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
+      {/* WARNINGS */}
       <section
         style={{
-          background: C.panel,
-          border: `1px solid ${C.line}`,
-          borderRadius: 16,
-          padding: 16,
+          background: t.cardSurface,
+          backdropFilter: "blur(24px)",
+          WebkitBackdropFilter: "blur(24px)",
+          border: `1px solid ${t.border}`,
+          borderRadius: 18,
+          padding: 18,
         }}
       >
-        <h3 style={{ marginTop: 0 }}>Warnings ({warnings.length})</h3>
-        <div style={{ maxHeight: 420, overflow: "auto", display: "grid", gap: 8 }}>
-          {warnings.map((w, i) => (
-            <div
-              key={w.warningid || w.warning_id || i}
-              style={{
-                background: C.card,
-                borderLeft: `3px solid ${C.amber}`,
-                padding: 11,
-                borderRadius: 8,
-              }}
-            >
-              <b>
-                {title(
-                  pick(w.issue, w.detail, w.detectiontype, w.detection_type)
-                )}
-              </b>
-              <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>
-                {pick(w.message, w.detail, "Warning detected")}
+        <h3
+          style={{
+            margin: "0 0 12px",
+            fontSize: 17,
+            fontFamily: "'Space Grotesk', sans-serif",
+            color: t.textPrimary,
+          }}
+        >
+          Warnings ({warnings.length})
+        </h3>
+        {warnings.length === 0 ? (
+          <div
+            style={{
+              padding: "24px 16px",
+              borderRadius: 13,
+              border: `1px dashed ${t.borderStrong}`,
+              color: t.textMuted,
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            No warnings recorded yet.
+          </div>
+        ) : (
+          <div style={{ maxHeight: 360, overflowY: "auto", display: "grid", gap: 8 }}>
+            {warnings.map((w, i) => (
+              <div
+                key={w.warningid || w.warning_id || i}
+                style={{
+                  background: t.surfaceGlass,
+                  border: `1px solid ${t.warning}44`,
+                  borderLeft: `4px solid ${t.warning}`,
+                  padding: "11px 13px",
+                  borderRadius: 11,
+                }}
+              >
+                <b style={{ color: t.warning, fontSize: 13 }}>
+                  {title(pick(w.issue, w.detail, w.detectiontype, w.detection_type))}
+                </b>
+                <div style={{ color: t.textSecondary, fontSize: 12, marginTop: 4 }}>
+                  {pick(w.message, w.detail, "Warning detected")}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
-    </div>
-  );
-}
 
-function Stat({ n, t, c }) {
-  return (
-    <div
-      style={{
-        background: C.card,
-        border: `1px solid ${c}55`,
-        borderRadius: 12,
-        padding: 13,
-      }}
-    >
-      <div style={{ fontSize: 11, color: C.muted }}>{t}</div>
-      <div style={{ fontSize: 24, fontWeight: 900, color: c, marginTop: 5 }}>
-        {n}
-      </div>
+      {/* REJECT EVIDENCE MODAL */}
+      {rejectModalViolation && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10000,
+            background: t.overlay,
+            backdropFilter: "blur(10px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !busy) setRejectModalViolation(null);
+          }}
+        >
+          <div
+            style={{
+              width: "min(440px, 100%)",
+              background: t.surfaceElevated,
+              border: `1px solid ${t.borderStrong}`,
+              borderRadius: 18,
+              padding: 24,
+              boxShadow: "0 28px 70px rgba(0,0,0,0.5)",
+            }}
+          >
+            <h3 style={{ margin: "0 0 8px", fontSize: 18, fontFamily: "'Space Grotesk', sans-serif" }}>
+              Reject Violation Evidence
+            </h3>
+            <p style={{ margin: "0 0 14px", fontSize: 12.5, color: t.textMuted }}>
+              Provide a short reason for dismissing this violation.
+            </p>
+            <textarea
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. False positive"
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                padding: 11,
+                borderRadius: 10,
+                border: `1px solid ${t.border}`,
+                background: t.inputBg,
+                color: t.textPrimary,
+                fontSize: 13,
+                outline: "none",
+                fontFamily: "'Inter', sans-serif",
+              }}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 16 }}>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => setRejectModalViolation(null)}
+                style={{
+                  padding: "9px 16px",
+                  borderRadius: 10,
+                  border: `1px solid ${t.borderStrong}`,
+                  background: t.surfaceGlass,
+                  color: t.textSecondary,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!!busy || !rejectReason.trim()}
+                onClick={() => review(rejectModalViolation, "REJECTED", rejectReason)}
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: t.dangerGradient,
+                  color: "#fff",
+                  fontWeight: 700,
+                  cursor: !!busy || !rejectReason.trim() ? "not-allowed" : "pointer",
+                  boxShadow: t.glowDanger,
+                }}
+              >
+                Reject Evidence
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRM TERMINATE MODAL */}
+      {confirmTerminateOpen && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10000,
+            background: t.overlay,
+            backdropFilter: "blur(10px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !busy) setConfirmTerminateOpen(false);
+          }}
+        >
+          <div
+            style={{
+              width: "min(420px, 100%)",
+              background: t.surfaceElevated,
+              border: `1px solid ${t.borderStrong}`,
+              borderRadius: 18,
+              padding: 24,
+              textAlign: "center",
+              boxShadow: "0 28px 70px rgba(0,0,0,0.5)",
+            }}
+          >
+            <h3 style={{ margin: "0 0 8px", fontSize: 18, fontFamily: "'Space Grotesk', sans-serif" }}>
+              Terminate Interview?
+            </h3>
+            <p style={{ margin: "0 0 20px", fontSize: 13, color: t.textSecondary, lineHeight: 1.55 }}>
+              This will immediately terminate the candidate's live interview session.
+            </p>
+            <div style={{ display: "flex", justifyContent: "center", gap: 10 }}>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => setConfirmTerminateOpen(false)}
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: 10,
+                  border: `1px solid ${t.borderStrong}`,
+                  background: t.surfaceGlass,
+                  color: t.textSecondary,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => decide("TERMINATE")}
+                style={{
+                  padding: "9px 18px",
+                  borderRadius: 10,
+                  border: "none",
+                  background: t.dangerGradient,
+                  color: "#fff",
+                  fontWeight: 700,
+                  cursor: busy ? "wait" : "pointer",
+                  boxShadow: t.glowDanger,
+                }}
+              >
+                Yes, Terminate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
