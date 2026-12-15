@@ -897,6 +897,15 @@ async def _find_interview_schedule_conflict(
 
     global_schedules = await _collect_global_reserved_schedules(db)
     for sched in global_schedules:
+        sched_iv_owner = str(sched.get("interviewerId") or "").strip()
+        sched_cand_id = str(sched.get("candidateId") or "").strip()
+        is_same_interviewer = bool(interviewer_id) and sched_iv_owner == str(interviewer_id).strip()
+        is_same_candidate = bool(candidate_id) and sched_cand_id == str(candidate_id).strip()
+
+        # Different interviewer AND different candidate -> no scheduling conflict
+        if not is_same_interviewer and not is_same_candidate:
+            continue
+
         iv_title = sched.get("interviewName") or sched.get("title") or "another interview"
         assigned_cand_name = sched.get("candidateName") or sched.get("candidateId") or "another candidate"
         for rd, rs, re in req_windows:
@@ -906,9 +915,15 @@ async def _find_interview_schedule_conflict(
                 ee = slot["endMin"]
                 if rd == ed and rs < ee and es < re:
                     dur = ee - es
+                    if is_same_interviewer:
+                        return (
+                            f"The interview '{iv_title}' has been assigned to candidate "
+                            f"{assigned_cand_name} for this time frame "
+                            f"{ed}, {slot['label']} ({dur} min)."
+                        )
                     return (
-                        f"The interview '{iv_title}' has been assigned to candidate "
-                        f"{assigned_cand_name} for this time frame "
+                        f"Candidate {assigned_cand_name} is already assigned to interview "
+                        f"'{iv_title}' (with another interviewer) for this time frame "
                         f"{ed}, {slot['label']} ({dur} min)."
                     )
 
@@ -1039,8 +1054,23 @@ async def get_eligible_interview_candidates(
             }
         )
 
-    # 3. Return globally reserved interview slots across ALL interviewers
-    existing_schedules = await _collect_global_reserved_schedules(db)
+    # 3. Return reserved slots relevant to this interviewer OR any eligible candidate
+    eligible_candidate_ids = {
+        c["id"]
+        for grp in groups
+        for c in grp.get("candidates", [])
+        if c.get("id")
+    }
+    all_reserved_schedules = await _collect_global_reserved_schedules(db)
+    if role == "Admin":
+        existing_schedules = all_reserved_schedules
+    else:
+        existing_schedules = [
+            s
+            for s in all_reserved_schedules
+            if str(s.get("interviewerId") or "").strip() == uid
+            or str(s.get("candidateId") or "").strip() in eligible_candidate_ids
+        ]
 
     # 4. Return existing interviews owned by this interviewer for reuse/autofill
     iv_query = {} if role == "Admin" else {"interviewer_id": uid}

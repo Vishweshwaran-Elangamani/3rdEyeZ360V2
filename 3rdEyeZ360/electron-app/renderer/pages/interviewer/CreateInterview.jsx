@@ -1058,7 +1058,7 @@ const formatMinutes12h = (totalMinutes) => {
   return `${h12}:${String(m).padStart(2, "0")} ${period}`;
 };
 
-const buildConflictDetails = (sched, slot) => {
+const buildConflictDetails = (sched, slot, currentInterviewerId = "") => {
   const interviewName = sched?.interviewName || sched?.title || "Scheduled Interview";
   const candidateName = sched?.candidateName || sched?.candidateId || "Assigned Candidate";
   const durationMinutes =
@@ -1069,26 +1069,57 @@ const buildConflictDetails = (sched, slot) => {
       ? `${formatMinutes12h(slot.startMin)} - ${formatMinutes12h(slot.endMin)}`
       : `${slot?.startTime || ""} - ${slot?.endTime || ""}`);
   const dateStr = slot?.date || "";
+  const isOwnSchedule =
+    !currentInterviewerId ||
+    String(sched?.interviewerId || "").trim() === String(currentInterviewerId).trim();
+  const message = isOwnSchedule
+    ? `The interview "${interviewName}" has been assigned to candidate ${candidateName} for this time frame ${dateStr}, ${timeRange} (${durationMinutes} min).`
+    : `Candidate ${candidateName} is already assigned to interview "${interviewName}" (with another interviewer) for this time frame ${dateStr}, ${timeRange} (${durationMinutes} min).`;
   return {
     interviewName,
     candidateName,
     date: dateStr,
     timeRange,
     durationMinutes,
-    message: `The interview "${interviewName}" has been assigned to candidate ${candidateName} for this time frame ${dateStr}, ${timeRange} (${durationMinutes} min).`,
+    isOwnSchedule,
+    message,
   };
 };
 
-const findGlobalConflictInSchedules = (existingSchedules, date, startTime, endTime) => {
+const filterRelevantSchedules = (existingSchedules, currentInterviewerId, selectedCandidateId) => {
+  const myId = String(currentInterviewerId || "").trim();
+  const candId = String(selectedCandidateId || "").trim();
+  return (existingSchedules || []).filter((sched) => {
+    const schedInterviewerId = String(sched?.interviewerId || "").trim();
+    const schedCandidateId = String(sched?.candidateId || "").trim();
+    const matchesInterviewer = Boolean(myId) && schedInterviewerId === myId;
+    const matchesCandidate = Boolean(candId) && schedCandidateId === candId;
+    return matchesInterviewer || matchesCandidate;
+  });
+};
+
+const findGlobalConflictInSchedules = (
+  existingSchedules,
+  date,
+  startTime,
+  endTime,
+  currentInterviewerId = "",
+  selectedCandidateId = "",
+) => {
   if (!date || !startTime || !endTime) return null;
   const rMin = toMinutes(startTime);
   const eMin = toMinutes(endTime);
   if (rMin === null || eMin === null || eMin <= rMin) return null;
 
-  for (const sched of existingSchedules || []) {
+  const scoped = filterRelevantSchedules(
+    existingSchedules,
+    currentInterviewerId,
+    selectedCandidateId,
+  );
+  for (const sched of scoped) {
     for (const slot of sched?.slots || []) {
       if (slot.date === date && rMin < slot.endMin && slot.startMin < eMin) {
-        return buildConflictDetails(sched, slot);
+        return buildConflictDetails(sched, slot, currentInterviewerId);
       }
     }
   }
@@ -1202,6 +1233,7 @@ export default function CreateInterview({ onBack, onCreated }) {
   const t = THEMES[theme];
 
   const { user, accessToken } = useAuthStore();
+  const currentInterviewerId = String(user?.user_id || user?.userid || "").trim();
   const [form, setForm] = useState(defaultForm);
   const [existingSchedules, setExistingSchedules] = useState([]);
   const [existingInterviews, setExistingInterviews] = useState([]);
@@ -1404,6 +1436,8 @@ export default function CreateInterview({ onBack, onCreated }) {
           fr.date,
           fr.start_time,
           fr.end_time,
+          currentInterviewerId,
+          form.candidate_id,
         );
         if (conflict) {
           if (form.exam_type === "MULTI_SESSION") {
@@ -1422,7 +1456,7 @@ export default function CreateInterview({ onBack, onCreated }) {
   };
 
   const setStartTime = (val) => {
-    const conflict = findGlobalConflictInSchedules(existingSchedules, form.date, val, form.end_time);
+    const conflict = findGlobalConflictInSchedules(existingSchedules, form.date, val, form.end_time, currentInterviewerId, form.candidate_id);
     if (conflict) {
       setConflictModal(conflict);
       setErrors((prev) => ({ ...prev, start_time: conflict.message }));
@@ -1437,7 +1471,7 @@ export default function CreateInterview({ onBack, onCreated }) {
   };
 
   const setEndTime = (val) => {
-    const conflict = findGlobalConflictInSchedules(existingSchedules, form.date, form.start_time, val);
+    const conflict = findGlobalConflictInSchedules(existingSchedules, form.date, form.start_time, val, currentInterviewerId, form.candidate_id);
     if (conflict) {
       setConflictModal(conflict);
       setErrors((prev) => ({ ...prev, end_time: conflict.message }));
@@ -1491,6 +1525,8 @@ export default function CreateInterview({ onBack, onCreated }) {
         tf.date,
         tf.start_time,
         tf.end_time,
+        currentInterviewerId,
+        form.candidate_id,
       );
       if (conflict) {
         setConflictModal(conflict);
@@ -1673,9 +1709,16 @@ export default function CreateInterview({ onBack, onCreated }) {
   };
 
   const handleTimetableSlotClick = (dateStr, startMin, endMin) => {
+    if (!form.candidate_id) {
+      setErrors((prev) => ({
+        ...prev,
+        candidate_id: "Choose a candidate first before selecting a time slot.",
+      }));
+      return;
+    }
     const startTime = minutesToHHMM(startMin);
     const endTime = minutesToHHMM(endMin);
-    const conflict = findGlobalConflictInSchedules(existingSchedules, dateStr, startTime, endTime);
+    const conflict = findGlobalConflictInSchedules(existingSchedules, dateStr, startTime, endTime, currentInterviewerId, form.candidate_id);
     if (conflict) {
       setConflictModal(conflict);
       return;
@@ -2088,6 +2131,30 @@ export default function CreateInterview({ onBack, onCreated }) {
                                             set("candidate_id", cand.id);
                                             setErrors((current) => ({ ...current, candidate_id: undefined }));
                                             setCandidatePickerOpen(false);
+                                            const framesToCheck =
+                                              form.exam_type === "MULTI_SESSION"
+                                                ? form.timeframes || []
+                                                : [{ date: form.date, start_time: form.start_time, end_time: form.end_time }];
+                                            for (const fr of framesToCheck) {
+                                              const conflict = findGlobalConflictInSchedules(
+                                                existingSchedules,
+                                                fr.date,
+                                                fr.start_time,
+                                                fr.end_time,
+                                                currentInterviewerId,
+                                                cand.id,
+                                              );
+                                              if (conflict) {
+                                                setConflictModal(conflict);
+                                                setErrors((current) => ({
+                                                  ...current,
+                                                  ...(form.exam_type === "MULTI_SESSION"
+                                                    ? { timeframes: conflict.message }
+                                                    : { start_time: conflict.message }),
+                                                }));
+                                                break;
+                                              }
+                                            }
                                           }}
                                           style={{
                                             width: "100%",
@@ -2421,7 +2488,7 @@ export default function CreateInterview({ onBack, onCreated }) {
                       minDate={todayStr()}
                       onChange={(val) => {
                         if (val) setTimetableDate(val);
-                        const conflict = findGlobalConflictInSchedules(existingSchedules, val, form.start_time, form.end_time);
+                        const conflict = findGlobalConflictInSchedules(existingSchedules, val, form.start_time, form.end_time, currentInterviewerId, form.candidate_id);
                         if (conflict) {
                           setConflictModal(conflict);
                           setErrors((prev) => ({ ...prev, start_time: conflict.message }));
@@ -2657,13 +2724,57 @@ export default function CreateInterview({ onBack, onCreated }) {
             title={
               <SectionHeading
                 theme={theme}
-                desc="Select any date to inspect globally reserved slots across all interviewers and click an available time frame to assign it directly."
+                desc={
+                  form.candidate_id
+                    ? "Shows your reserved slots and the selected candidate's busy slots. Click any available time frame to assign it directly."
+                    : "Choose a temporary candidate above to load available and reserved time slots."
+                }
               >
-                Global Availability Timetable
+                Availability Timetable
               </SectionHeading>
             }
           >
-            {(() => {
+            {!form.candidate_id ? (
+              <div
+                style={{
+                  padding: "28px 20px",
+                  borderRadius: 14,
+                  border: `1px dashed ${t.borderStrong}`,
+                  background: t.surfaceGlass,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 10,
+                  textAlign: "center",
+                }}
+              >
+                <div
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    background: t.accentSoft,
+                    border: `1px solid ${t.borderAccent}`,
+                    color: t.accent,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: t.textPrimary, fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Select a temporary candidate first
+                </div>
+                <div style={{ fontSize: 12, color: t.textMuted, maxWidth: 420, lineHeight: 1.5 }}>
+                  The availability timetable will appear once you choose a candidate, showing your schedule alongside that candidate's existing bookings.
+                </div>
+              </div>
+            ) : (() => {
               const lockedMultiDuration =
                 form.exam_type === "MULTI_SESSION" && timeframeDuration(form.timeframes?.[0]) > 0
                   ? timeframeDuration(form.timeframes[0])
@@ -2672,16 +2783,21 @@ export default function CreateInterview({ onBack, onCreated }) {
               const dayStartMin = timetableFullDay ? 0 : 6 * 60;
               const dayEndMin = timetableFullDay ? 24 * 60 : 23 * 60;
 
+              const relevantSchedules = filterRelevantSchedules(
+                existingSchedules,
+                currentInterviewerId,
+                form.candidate_id,
+              );
               const reservedOnDate = [];
               const reservedDatesSet = new Set();
-              for (const sched of existingSchedules || []) {
+              for (const sched of relevantSchedules) {
                 for (const slot of sched?.slots || []) {
                   if (slot.date) reservedDatesSet.add(slot.date);
                   if (slot.date === timetableDate) {
                     reservedOnDate.push({
                       sched,
                       slot,
-                      details: buildConflictDetails(sched, slot),
+                      details: buildConflictDetails(sched, slot, currentInterviewerId),
                     });
                   }
                 }
@@ -2934,7 +3050,7 @@ export default function CreateInterview({ onBack, onCreated }) {
                       </div>
                       {reservedOnDate.length === 0 ? (
                         <div style={{ fontSize: 12, color: t.textMuted, padding: "8px 0" }}>
-                          No interviews reserved on this date across any interviewer.
+                          No conflicting interviews reserved on this date.
                         </div>
                       ) : (
                         <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 220, overflowY: "auto" }}>
@@ -2961,8 +3077,11 @@ export default function CreateInterview({ onBack, onCreated }) {
                               <div style={{ fontSize: 12, fontWeight: 700, marginTop: 3 }}>
                                 {entry.details.interviewName}
                               </div>
-                              <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 2 }}>
-                                Candidate: {entry.details.candidateName}
+                              <div style={{ fontSize: 11, color: t.textSecondary, marginTop: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                                <span>Candidate: {entry.details.candidateName}</span>
+                                <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 6px", borderRadius: 999, background: t.surfaceGlass, color: entry.details.isOwnSchedule ? t.accent : t.danger }}>
+                                  {entry.details.isOwnSchedule ? "Your schedule" : "Candidate busy"}
+                                </span>
                               </div>
                             </button>
                           ))}
@@ -3050,7 +3169,7 @@ export default function CreateInterview({ onBack, onCreated }) {
                   Time Frame Already Reserved
                 </div>
                 <div style={{ fontSize: 12, color: t.textMuted }}>
-                  Overlapping interview slots are not permitted across any interviewer.
+                  This time frame overlaps with your schedule or the selected candidate's schedule.
                 </div>
               </div>
             </div>
