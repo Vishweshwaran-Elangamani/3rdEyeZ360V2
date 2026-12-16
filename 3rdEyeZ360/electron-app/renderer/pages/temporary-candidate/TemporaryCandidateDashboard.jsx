@@ -1105,6 +1105,557 @@ function InterviewCard({ assignment, theme, index, onOpenSetup, onEnterInterview
   );
 }
 
+
+const DOB_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const DOB_WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+
+function ThemedDobPicker({ value, onChange, maxDate, theme, hasError }) {
+  const t = THEMES[theme];
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState("days"); // "days" | "years" | "months"
+  const rootRef = useRef(null);
+
+  const parsed = value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? (() => {
+        const [y, m, d] = value.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      })()
+    : null;
+
+  const maxD = maxDate && /^\d{4}-\d{2}-\d{2}$/.test(maxDate)
+    ? (() => {
+        const [y, m, d] = maxDate.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      })()
+    : new Date();
+
+  const [viewYear, setViewYear] = useState(() =>
+    parsed ? parsed.getFullYear() : Math.min(2002, maxD.getFullYear() - 18),
+  );
+  const [viewMonth, setViewMonth] = useState(() =>
+    parsed ? parsed.getMonth() : 0,
+  );
+
+  useEffect(() => {
+    if (open) {
+      setMode("days");
+      if (parsed) {
+        setViewYear(parsed.getFullYear());
+        setViewMonth(parsed.getMonth());
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onEscape = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [open]);
+
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const fmtYmd = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+  const display = parsed
+    ? parsed.toLocaleDateString(undefined, {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+
+  const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < firstDay; i += 1) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d += 1) cells.push(d);
+
+  const years = [];
+  const maxYear = maxD.getFullYear();
+  for (let y = maxYear; y >= 1950; y -= 1) years.push(y);
+
+  const isDisabledDay = (d) => {
+    const dt = new Date(viewYear, viewMonth, d);
+    dt.setHours(0, 0, 0, 0);
+    const limit = new Date(maxD);
+    limit.setHours(0, 0, 0, 0);
+    return dt >= limit;
+  };
+
+  return (
+    <div ref={rootRef} style={{ position: "relative" }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        style={{
+          width: "100%",
+          boxSizing: "border-box",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          padding: "11px 13px",
+          borderRadius: 12,
+          border: `1px solid ${hasError ? t.danger : open ? t.accent : value ? t.borderAccent : t.borderStrong}`,
+          background: t.inputBg,
+          color: display ? t.textPrimary : t.textMuted,
+          fontSize: 13.5,
+          fontWeight: display ? 600 : 400,
+          cursor: "pointer",
+          outline: "none",
+          fontFamily: "'Inter', sans-serif",
+          boxShadow: open ? `0 0 0 3px ${t.accentSoft}` : "none",
+        }}
+      >
+        <span>{display || "Select date of birth"}</span>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={open ? t.accent : t.textMuted}
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 7px)",
+            left: 0,
+            zIndex: 1400,
+            width: 286,
+            padding: 14,
+            borderRadius: 16,
+            background: t.surfaceSolid,
+            border: `1px solid ${t.borderStrong}`,
+            boxShadow:
+              t.name === "dark"
+                ? "0 24px 60px rgba(0,0,0,0.65)"
+                : "0 20px 50px rgba(20,28,60,0.2)",
+          }}
+        >
+          {/* Header with Month & Year quick toggles */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 6,
+              marginBottom: 12,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMonth === 0) {
+                  setViewMonth(11);
+                  setViewYear((y) => Math.max(1950, y - 1));
+                } else {
+                  setViewMonth((m) => m - 1);
+                }
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                border: `1px solid ${t.borderStrong}`,
+                background: t.surfaceGlass,
+                color: t.textSecondary,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              ‹
+            </button>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button
+                type="button"
+                onClick={() => setMode((m) => (m === "months" ? "days" : "months"))}
+                style={{
+                  padding: "4px 9px",
+                  borderRadius: 8,
+                  border: `1px solid ${mode === "months" ? t.borderAccent : t.border}`,
+                  background: mode === "months" ? t.accentSoft : t.surfaceGlass,
+                  color: mode === "months" ? t.accent : t.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: "'Space Grotesk', sans-serif",
+                }}
+              >
+                {DOB_MONTHS[viewMonth].slice(0, 3)}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode((m) => (m === "years" ? "days" : "years"))}
+                style={{
+                  padding: "4px 9px",
+                  borderRadius: 8,
+                  border: `1px solid ${mode === "years" ? t.borderAccent : t.border}`,
+                  background: mode === "years" ? t.accentSoft : t.surfaceGlass,
+                  color: mode === "years" ? t.accent : t.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  fontFamily: "'Space Grotesk', sans-serif",
+                }}
+              >
+                {viewYear} ▾
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (viewMonth === 11) {
+                  setViewMonth(0);
+                  setViewYear((y) => Math.min(maxYear, y + 1));
+                } else {
+                  setViewMonth((m) => m + 1);
+                }
+              }}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                border: `1px solid ${t.borderStrong}`,
+                background: t.surfaceGlass,
+                color: t.textSecondary,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              ›
+            </button>
+          </div>
+
+          {mode === "years" ? (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(4, 1fr)",
+                gap: 6,
+                maxHeight: 210,
+                overflowY: "auto",
+                paddingRight: 2,
+              }}
+            >
+              {years.map((y) => {
+                const active = y === viewYear;
+                return (
+                  <button
+                    key={y}
+                    type="button"
+                    onClick={() => {
+                      setViewYear(y);
+                      setMode("days");
+                    }}
+                    style={{
+                      padding: "7px 0",
+                      borderRadius: 8,
+                      border: active ? "none" : `1px solid ${t.border}`,
+                      background: active ? t.accentGradient : t.surfaceGlass,
+                      color: active ? "#fff" : t.textPrimary,
+                      fontSize: 12,
+                      fontWeight: active ? 800 : 600,
+                      cursor: "pointer",
+                      fontFamily: "'Space Grotesk', sans-serif",
+                    }}
+                  >
+                    {y}
+                  </button>
+                );
+              })}
+            </div>
+          ) : mode === "months" ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+              {DOB_MONTHS.map((mName, idx) => {
+                const active = idx === viewMonth;
+                return (
+                  <button
+                    key={mName}
+                    type="button"
+                    onClick={() => {
+                      setViewMonth(idx);
+                      setMode("days");
+                    }}
+                    style={{
+                      padding: "9px 0",
+                      borderRadius: 8,
+                      border: active ? "none" : `1px solid ${t.border}`,
+                      background: active ? t.accentGradient : t.surfaceGlass,
+                      color: active ? "#fff" : t.textPrimary,
+                      fontSize: 12,
+                      fontWeight: active ? 800 : 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {mName.slice(0, 3)}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 6 }}>
+                {DOB_WEEKDAYS.map((w, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      textAlign: "center",
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: t.textMuted,
+                    }}
+                  >
+                    {w}
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 3 }}>
+                {cells.map((d, idx) => {
+                  if (!d) return <div key={`e-${idx}`} style={{ height: 32 }} />;
+                  const disabled = isDisabledDay(d);
+                  const ymdVal = fmtYmd(viewYear, viewMonth, d);
+                  const selected = value === ymdVal;
+                  return (
+                    <button
+                      key={ymdVal}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        onChange(ymdVal);
+                        setOpen(false);
+                      }}
+                      style={{
+                        height: 32,
+                        borderRadius: 8,
+                        border: "none",
+                        background: selected ? t.accentGradient : "transparent",
+                        color: selected ? "#ffffff" : disabled ? t.textFaint : t.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: selected ? 800 : 500,
+                        cursor: disabled ? "not-allowed" : "pointer",
+                        opacity: disabled ? 0.35 : 1,
+                        boxShadow: selected ? t.glowAccent : "none",
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!disabled && !selected) e.currentTarget.style.background = t.surfaceGlassHover;
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!disabled && !selected) e.currentTarget.style.background = "transparent";
+                      }}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThemedSessionSelect({ value, onChange, sessions, theme }) {
+  const t = THEMES[theme];
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onEscape = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [open]);
+
+  const list = Array.isArray(sessions) ? sessions : [];
+  const selectedItem = list.find((s) => String(s.session_id) === String(value));
+
+  return (
+    <div ref={rootRef} style={{ position: "relative" }}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        style={{
+          width: "100%",
+          boxSizing: "border-box",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          padding: "11px 13px",
+          borderRadius: 12,
+          border: `1px solid ${open ? t.accent : value ? t.borderAccent : t.borderStrong}`,
+          background: t.inputBg,
+          color: selectedItem ? t.textPrimary : t.textMuted,
+          fontSize: 13.5,
+          fontWeight: selectedItem ? 600 : 400,
+          cursor: "pointer",
+          outline: "none",
+          fontFamily: "'Inter', sans-serif",
+          boxShadow: open ? `0 0 0 3px ${t.accentSoft}` : "none",
+          textAlign: "left",
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={selectedItem ? t.accent : t.textMuted} strokeWidth="2.1" style={{ flexShrink: 0 }}>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          {selectedItem
+            ? `${new Date(selectedItem.start_at).toLocaleString()} (Available)`
+            : "Select a session"}
+        </span>
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={open ? t.accent : t.textMuted}
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            flexShrink: 0,
+            transform: open ? "rotate(180deg)" : "rotate(0deg)",
+            transition: "transform 0.2s ease",
+          }}
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          style={{
+            position: "absolute",
+            top: "calc(100% + 7px)",
+            left: 0,
+            right: 0,
+            zIndex: 1350,
+            maxHeight: 220,
+            overflowY: "auto",
+            padding: 6,
+            borderRadius: 13,
+            background: t.surfaceSolid,
+            border: `1px solid ${t.borderStrong}`,
+            boxShadow:
+              t.name === "dark"
+                ? "0 22px 52px rgba(0,0,0,0.65)"
+                : "0 18px 44px rgba(20,28,60,0.2)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+          }}
+        >
+          {list.length === 0 ? (
+            <div style={{ padding: "12px 10px", fontSize: 12.5, color: t.textMuted, textAlign: "center" }}>
+              No available sessions found.
+            </div>
+          ) : (
+            list.map((item) => {
+              const active = String(item.session_id) === String(value);
+              return (
+                <button
+                  key={item.session_id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onChange(item.session_id);
+                    setOpen(false);
+                  }}
+                  style={{
+                    width: "100%",
+                    padding: "10px 12px",
+                    borderRadius: 9,
+                    border: active ? `1px solid ${t.borderAccent}` : "1px solid transparent",
+                    background: active ? t.accentSoft : "transparent",
+                    color: active ? t.accent : t.textPrimary,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    cursor: "pointer",
+                    fontSize: 13,
+                    fontWeight: active ? 700 : 500,
+                    fontFamily: "'Inter', sans-serif",
+                    textAlign: "left",
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!active) e.currentTarget.style.background = t.surfaceGlassHover;
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!active) e.currentTarget.style.background = "transparent";
+                  }}
+                >
+                  <span>{new Date(item.start_at).toLocaleString()}</span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    <span
+                      style={{
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        fontSize: 10,
+                        fontWeight: 700,
+                        background: t.successBg,
+                        color: t.success,
+                      }}
+                    >
+                      Available
+                    </span>
+                    {active ? <span style={{ fontWeight: 800 }}>✓</span> : null}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TemporaryCandidateDashboard({ onLogout } = {}) {
   const { user, accessToken } = useAuthStore();
   const socket = useSocket(accessToken);
@@ -1164,6 +1715,11 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
   const [capturedImage, setCapturedImage] = useState("");
   const [photoStatus, setPhotoStatus] = useState("");
   const [photoError, setPhotoError] = useState("");
+  const [resumeFile, setResumeFile] = useState(null);
+  const [resumeError, setResumeError] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [dobError, setDobError] = useState("");
+  const resumeInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1264,6 +1820,10 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
     setCapturedImage("");
     setPhotoStatus("");
     setPhotoError("");
+    setResumeFile(null);
+    setResumeError("");
+    setDateOfBirth(assignment.date_of_birth || assignment.candidate?.date_of_birth || "");
+    setDobError("");
     setCameraOpen(false);
   };
 
@@ -1475,10 +2035,65 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
     }
   };
 
+  const handleResumeChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.includes(".")
+      ? "." + file.name.split(".").pop().toLowerCase()
+      : "";
+    const isPdfMime =
+      !file.type || file.type.toLowerCase() === "application/pdf";
+    if (ext !== ".pdf" || !isPdfMime) {
+      setResumeError("Only PDF files (.pdf) are allowed.");
+      setResumeFile(null);
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setResumeError("Resume is too large. Maximum allowed size is 5 MB.");
+      setResumeFile(null);
+      event.target.value = "";
+      return;
+    }
+    setResumeError("");
+    setResumeFile(file);
+  };
+
+  const formatFileSize = (bytes) => {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const todayIso = new Date().toISOString().split("T")[0];
+
   const completeSetup = async () => {
-    if (!active || !capturedImage || !session || (!setupLocation && !bypassLocation)) return;
+    if (
+      !active ||
+      !capturedImage ||
+      (!resumeFile && !active.has_resume) ||
+      !dateOfBirth ||
+      !session ||
+      (!setupLocation && !bypassLocation)
+    ) {
+      if (!resumeFile && !active.has_resume) {
+        setResumeError("Please upload your resume in PDF format.");
+      }
+      if (!dateOfBirth) {
+        setDobError("Date of birth is required.");
+      }
+      return;
+    }
+    if (dateOfBirth >= todayIso) {
+      setDobError("Please enter a valid date of birth in the past.");
+      return;
+    }
+
     setSaving(true);
     setPhotoError("");
+    setResumeError("");
+    setDobError("");
     try {
       await axios.post(
         `${API}/api/interviews/assignments/${active.assignment_id}/profile`,
@@ -1488,9 +2103,21 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
           face_count: 1,
           issues: [],
           suggestions: [],
+          date_of_birth: dateOfBirth,
         },
         { headers },
       );
+
+      if (resumeFile) {
+        const formData = new FormData();
+        formData.append("file", resumeFile);
+        await axios.post(
+          `${API}/api/interviews/assignments/${active.assignment_id}/resume`,
+          formData,
+          { headers },
+        );
+      }
+
       await axios.post(
         `${API}/api/interviews/assignments/${active.assignment_id}/session`,
         { session_id: session },
@@ -1499,6 +2126,8 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
       stopCamera();
       setActive(null);
       setCapturedImage("");
+      setResumeFile(null);
+      setDateOfBirth("");
       await load(true);
     } catch (error) {
       setPhotoError(
@@ -1515,6 +2144,10 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
     stopCamera();
     setActive(null);
     setCapturedImage("");
+    setResumeFile(null);
+    setResumeError("");
+    setDateOfBirth("");
+    setDobError("");
     setCameraOpen(false);
     setPhotoError("");
     setPhotoStatus("");
@@ -2224,10 +2857,10 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
             position: "fixed",
             inset: 0,
             zIndex: 9999,
-            overflowY: "auto",
-            display: "grid",
-            placeItems: "center",
-            padding: 20,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
             background: t.overlay,
             backdropFilter: "blur(10px)",
             WebkitBackdropFilter: "blur(10px)",
@@ -2236,9 +2869,11 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
         >
           <section
             style={{
-              width: "min(100%, 640px)",
-              maxHeight: "calc(100vh - 40px)",
-              overflowY: "auto",
+              width: "min(1080px, calc(100vw - 32px))",
+              maxHeight: "calc(100vh - 32px)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
               boxSizing: "border-box",
               borderRadius: 20,
               border: `1px solid ${t.borderStrong}`,
@@ -2249,14 +2884,16 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
               animation: "slideUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)",
             }}
           >
+            {/* MODAL HEADER */}
             <div
               style={{
-                padding: "22px 26px",
+                padding: "16px 24px",
                 borderBottom: `1px solid ${t.border}`,
                 display: "flex",
                 justifyContent: "space-between",
-                alignItems: "flex-start",
+                alignItems: "center",
                 gap: 14,
+                flexShrink: 0,
                 position: "relative",
                 overflow: "hidden",
               }}
@@ -2277,12 +2914,12 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
               <div style={{ position: "relative", zIndex: 1 }}>
                 <div
                   style={{
-                    fontSize: 10.5,
+                    fontSize: 10,
                     letterSpacing: 1.4,
                     textTransform: "uppercase",
                     fontWeight: 700,
                     color: t.accent,
-                    marginBottom: 6,
+                    marginBottom: 3,
                   }}
                 >
                   Profile Setup · {active.interview?.name || "Interview"}
@@ -2290,14 +2927,14 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
                 <h2
                   style={{
                     margin: 0,
-                    fontSize: 21,
+                    fontSize: 20,
                     fontWeight: 700,
                     color: t.textPrimary,
                     fontFamily: "'Space Grotesk', sans-serif",
                     letterSpacing: -0.3,
                   }}
                 >
-                  Capture your profile photo
+                  Complete your interview profile
                 </h2>
               </div>
               <button
@@ -2306,8 +2943,8 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
                 style={{
                   position: "relative",
                   zIndex: 1,
-                  width: 36,
-                  height: 36,
+                  width: 34,
+                  height: 34,
                   borderRadius: 10,
                   border: `1px solid ${t.borderStrong}`,
                   background: t.surfaceGlass,
@@ -2324,440 +2961,680 @@ export default function TemporaryCandidateDashboard({ onLogout } = {}) {
               </button>
             </div>
 
-            <div style={{ padding: "22px 26px" }}>
-              <p style={{ margin: "0 0 16px", fontSize: 13, color: t.textSecondary, lineHeight: 1.6 }}>
-                Use your camera. The face-reference validator checks your captured photo before it can be accepted. Only one clearly visible face is allowed.
-              </p>
+            {/* MODAL BODY — 2-column layout so everything fits on screen */}
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: "auto",
+                padding: "18px 24px",
+              }}
+            >
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0, 1.08fr) minmax(0, 0.92fr)",
+                  gap: 20,
+                  alignItems: "start",
+                }}
+              >
+                {/* LEFT COLUMN: Camera Verification + Resume Upload */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: 0.7,
+                      textTransform: "uppercase",
+                      color: t.textMuted,
+                    }}
+                  >
+                    1. Profile Photo Verification *
+                  </div>
 
-              {!capturedImage ? (
-                <div
-                  style={{
-                    position: "relative",
-                    width: "100%",
-                    aspectRatio: "16 / 9",
-                    overflow: "hidden",
-                    borderRadius: 16,
-                    border: `1px solid ${t.borderStrong}`,
-                    background: "#05070e",
-                    display: "grid",
-                    placeItems: "center",
-                  }}
-                >
-                  {cameraOpen ? (
-                    <>
-                      <video
-                        ref={videoRef}
-                        autoPlay
-                        muted
-                        playsInline
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          transform: "scaleX(-1)",
-                        }}
-                      />
-                      <div
-                        style={{
-                          position: "absolute",
-                          inset: 0,
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          pointerEvents: "none",
-                        }}
-                      >
+                  {!capturedImage ? (
+                    <div
+                      style={{
+                        position: "relative",
+                        width: "100%",
+                        height: 248,
+                        overflow: "hidden",
+                        borderRadius: 14,
+                        border: `1px solid ${t.borderStrong}`,
+                        background: "#05070e",
+                        display: "grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      {cameraOpen ? (
+                        <>
+                          <video
+                            ref={videoRef}
+                            autoPlay
+                            muted
+                            playsInline
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                              transform: "scaleX(-1)",
+                            }}
+                          />
+                          <div
+                            style={{
+                              position: "absolute",
+                              inset: 0,
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              pointerEvents: "none",
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: "min(38%, 155px)",
+                                height: "74%",
+                                border: `3px solid ${canAccept ? t.success : t.accent}`,
+                                borderRadius: "50%",
+                                boxShadow: "0 0 0 999px rgba(0,0,0,0.42), inset 0 0 18px rgba(0,0,0,0.35)",
+                                transition: "border-color 0.25s ease",
+                              }}
+                            />
+                            <div
+                              style={{
+                                marginTop: 8,
+                                padding: "5px 11px",
+                                borderRadius: 999,
+                                background: "rgba(7, 12, 24, 0.85)",
+                                color: "#ffffff",
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                              }}
+                            >
+                              Fit your complete face inside the oval
+                            </div>
+                          </div>
+                        </>
+                      ) : (
                         <div
                           style={{
-                            width: "min(43%, 190px)",
-                            height: "72%",
-                            border: `3px solid ${canAccept ? t.success : t.accent}`,
-                            borderRadius: "50%",
-                            boxShadow: "0 0 0 999px rgba(0,0,0,0.42), inset 0 0 18px rgba(0,0,0,0.35)",
-                            transition: "border-color 0.25s ease",
-                          }}
-                        />
-                        <div
-                          style={{
-                            marginTop: 10,
-                            padding: "6px 12px",
-                            borderRadius: 999,
-                            background: "rgba(7, 12, 24, 0.85)",
-                            color: "#ffffff",
-                            fontSize: 12,
-                            fontWeight: 700,
+                            display: "grid",
+                            placeItems: "center",
+                            gap: 7,
+                            color: "#a8afc7",
+                            textAlign: "center",
+                            padding: 16,
                           }}
                         >
-                          Fit your complete face inside the oval
+                          <div
+                            style={{
+                              width: 46,
+                              height: 46,
+                              borderRadius: "50%",
+                              background: t.accentGradientSoft,
+                              border: `1px solid ${t.borderAccent}`,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: t.accent,
+                            }}
+                          >
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                              <circle cx="12" cy="13" r="4" />
+                            </svg>
+                          </div>
+                          <b style={{ color: "#f1f3fb", fontSize: 13.5 }}>Camera photo required</b>
+                          <span style={{ fontSize: 12, maxWidth: 320, lineHeight: 1.45 }}>
+                            Only one clearly visible face is allowed. Allow camera access when prompted.
+                          </span>
                         </div>
-                      </div>
-                    </>
+                      )}
+                      <canvas ref={canvasRef} style={{ display: "none" }} />
+                    </div>
                   ) : (
                     <div
                       style={{
                         display: "grid",
-                        placeItems: "center",
+                        justifyItems: "center",
                         gap: 8,
-                        color: "#a8afc7",
-                        textAlign: "center",
-                        padding: 20,
+                        padding: 12,
+                        borderRadius: 14,
+                        background: t.surfaceGlass,
+                        border: `1px solid ${t.success}55`,
                       }}
                     >
-                      <div
+                      <img
+                        src={capturedImage}
+                        alt="Validated profile preview"
                         style={{
-                          width: 52,
-                          height: 52,
-                          borderRadius: "50%",
-                          background: t.accentGradientSoft,
-                          border: `1px solid ${t.borderAccent}`,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          color: t.accent,
+                          width: "min(100%, 310px)",
+                          maxHeight: 185,
+                          objectFit: "contain",
+                          borderRadius: 10,
                         }}
-                      >
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                          <circle cx="12" cy="13" r="4" />
+                      />
+                      <div style={{ color: t.success, fontWeight: 700, fontSize: 12.5, display: "flex", alignItems: "center", gap: 6 }}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+                          <polyline points="20 6 9 17 4 12" />
                         </svg>
+                        Photo passed face validation
                       </div>
-                      <b style={{ color: "#f1f3fb", fontSize: 14 }}>Camera photo required</b>
-                      <span style={{ fontSize: 12.5 }}>Allow camera access when prompted.</span>
                     </div>
                   )}
-                  <canvas ref={canvasRef} style={{ display: "none" }} />
-                </div>
-              ) : (
-                <div
-                  style={{
-                    display: "grid",
-                    justifyItems: "center",
-                    gap: 10,
-                    padding: 16,
-                    borderRadius: 16,
-                    background: t.surfaceGlass,
-                    border: `1px solid ${t.success}55`,
-                  }}
-                >
-                  <img
-                    src={capturedImage}
-                    alt="Validated profile preview"
+
+                  {cameraOpen && (
+                    <div
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: 10,
+                        background: canAccept ? t.successBg : t.warningBg,
+                        border: `1px solid ${canAccept ? `${t.success}55` : `${t.warning}55`}`,
+                        color: canAccept ? t.success : t.warning,
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {liveValidation}
+                    </div>
+                  )}
+
+                  {photoStatus && (
+                    <div
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: 10,
+                        background: t.infoBg,
+                        border: `1px solid ${t.borderAccent}`,
+                        color: t.info,
+                        fontSize: 12.5,
+                      }}
+                    >
+                      {photoStatus}
+                    </div>
+                  )}
+
+                  {photoError && (
+                    <div
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: 10,
+                        background: t.dangerBg,
+                        border: `1px solid ${t.danger}55`,
+                        color: t.danger,
+                        fontSize: 12.5,
+                      }}
+                    >
+                      {photoError}
+                    </div>
+                  )}
+
+                  {!capturedImage ? (
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      {!cameraOpen ? (
+                        <button
+                          type="button"
+                          onClick={startCamera}
+                          style={{
+                            padding: "10px 18px",
+                            border: "none",
+                            borderRadius: 10,
+                            background: t.accentGradient,
+                            color: "#ffffff",
+                            fontWeight: 700,
+                            fontSize: 13,
+                            cursor: "pointer",
+                            boxShadow: t.glowAccent,
+                          }}
+                        >
+                          Open Camera
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!cameraReady || !canAccept || saving}
+                          onClick={captureAndValidate}
+                          style={{
+                            padding: "10px 18px",
+                            border: "none",
+                            borderRadius: 10,
+                            background: !cameraReady || !canAccept || saving ? t.borderStrong : t.accentGradient,
+                            color: "#ffffff",
+                            fontWeight: 700,
+                            fontSize: 13,
+                            cursor: !cameraReady || !canAccept || saving ? "not-allowed" : "pointer",
+                            boxShadow: !cameraReady || !canAccept || saving ? "none" : t.glowAccent,
+                          }}
+                        >
+                          {saving ? "Checking photo..." : "Capture and Validate"}
+                        </button>
+                      )}
+                      {cameraOpen && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopCamera();
+                            setCameraOpen(false);
+                            setPhotoStatus("");
+                          }}
+                          style={{
+                            padding: "10px 15px",
+                            borderRadius: 10,
+                            border: `1px solid ${t.borderStrong}`,
+                            background: t.surfaceGlass,
+                            color: t.textSecondary,
+                            fontWeight: 600,
+                            fontSize: 12.5,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Turn Camera Off
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCapturedImage("");
+                          setPhotoStatus("");
+                          startCamera();
+                        }}
+                        style={{
+                          padding: "9px 15px",
+                          borderRadius: 10,
+                          border: `1px solid ${t.borderStrong}`,
+                          background: t.surfaceGlass,
+                          color: t.textSecondary,
+                          fontWeight: 600,
+                          fontSize: 12.5,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Retake Photo
+                      </button>
+                    </div>
+                  )}
+
+                  {/* RESUME UPLOAD CARD */}
+                  <div
                     style={{
-                      width: "min(100%, 360px)",
-                      maxHeight: 230,
-                      objectFit: "contain",
-                      borderRadius: 12,
+                      marginTop: 4,
+                      padding: "13px 14px",
+                      borderRadius: 14,
+                      border: `1px solid ${resumeFile || active.has_resume ? `${t.success}55` : t.borderStrong}`,
+                      background: t.surfaceGlass,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
                     }}
-                  />
-                  <div style={{ color: t.success, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    Photo passed face validation
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 8,
+                            background: resumeFile || active.has_resume ? t.successBg : t.accentSoft,
+                            border: `1px solid ${resumeFile || active.has_resume ? `${t.success}55` : t.borderAccent}`,
+                            color: resumeFile || active.has_resume ? t.success : t.accent,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="16" y1="13" x2="8" y2="13" />
+                            <line x1="16" y1="17" x2="8" y2="17" />
+                          </svg>
+                        </span>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: t.textPrimary, fontFamily: "'Space Grotesk', sans-serif" }}>
+                            2. Upload Resume *
+                            <span style={{ fontSize: 11, fontWeight: 600, color: t.warning, marginLeft: 6 }}>
+                              (Required · PDF only · Max 5 MB)
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <input
+                      ref={resumeInputRef}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={handleResumeChange}
+                      style={{ display: "none" }}
+                    />
+
+                    {resumeFile ? (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 10,
+                          padding: "8px 11px",
+                          borderRadius: 10,
+                          background: t.successBg,
+                          border: `1px solid ${t.success}44`,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              color: t.textPrimary,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {resumeFile.name}
+                          </div>
+                          <div style={{ fontSize: 11, color: t.success, fontWeight: 600 }}>
+                            {formatFileSize(resumeFile.size)} · Ready to upload
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => resumeInputRef.current?.click()}
+                            style={{
+                              padding: "6px 10px",
+                              borderRadius: 8,
+                              border: `1px solid ${t.borderStrong}`,
+                              background: t.surfaceGlass,
+                              color: t.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Change
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResumeFile(null);
+                              setResumeError("");
+                              if (resumeInputRef.current) resumeInputRef.current.value = "";
+                            }}
+                            style={{
+                              padding: "6px 10px",
+                              borderRadius: 8,
+                              border: `1px solid ${t.danger}55`,
+                              background: t.dangerBg,
+                              color: t.danger,
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                        <span style={{ fontSize: 12, color: t.textMuted, lineHeight: 1.45, flex: 1 }}>
+                          {active.resume_filename
+                            ? `Current resume: ${active.resume_filename}`
+                            : "Share your resume so your interviewer can review your background and projects."}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => resumeInputRef.current?.click()}
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: 9,
+                            border: `1px solid ${t.borderAccent}`,
+                            background: t.accentSoft,
+                            color: t.accent,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {active.resume_filename ? "Replace Resume" : "Choose File"}
+                        </button>
+                      </div>
+                    )}
+
+                    {resumeError && (
+                      <div style={{ fontSize: 12, color: t.danger, fontWeight: 600 }}>
+                        {resumeError}
+                      </div>
+                    )}
                   </div>
                 </div>
-              )}
 
-              {cameraOpen && (
-                <div
-                  style={{
-                    marginTop: 12,
-                    padding: "10px 13px",
-                    borderRadius: 12,
-                    background: canAccept ? t.successBg : t.warningBg,
-                    border: `1px solid ${canAccept ? `${t.success}55` : `${t.warning}55`}`,
-                    color: canAccept ? t.success : t.warning,
-                    fontSize: 13,
-                    fontWeight: 600,
-                  }}
-                >
-                  {liveValidation}
-                </div>
-              )}
-
-              {photoStatus && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    padding: "10px 13px",
-                    borderRadius: 12,
-                    background: t.infoBg,
-                    border: `1px solid ${t.borderAccent}`,
-                    color: t.info,
-                    fontSize: 13,
-                  }}
-                >
-                  {photoStatus}
-                </div>
-              )}
-
-              {photoError && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    padding: "10px 13px",
-                    borderRadius: 12,
-                    background: t.dangerBg,
-                    border: `1px solid ${t.danger}55`,
-                    color: t.danger,
-                    fontSize: 13,
-                  }}
-                >
-                  {photoError}
-                </div>
-              )}
-
-              {!capturedImage ? (
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
-                  {!cameraOpen ? (
-                    <button
-                      onClick={startCamera}
+                {/* RIGHT COLUMN: Date of Birth + Session Picker + Location Verification */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+                  <div>
+                    <label
                       style={{
-                        padding: "11px 18px",
-                        border: "none",
-                        borderRadius: 10,
-                        background: t.accentGradient,
-                        color: "#ffffff",
+                        display: "block",
+                        marginBottom: 7,
+                        fontSize: 11,
                         fontWeight: 700,
-                        fontSize: 13,
-                        cursor: "pointer",
-                        boxShadow: t.glowAccent,
+                        letterSpacing: 0.7,
+                        textTransform: "uppercase",
+                        color: t.textMuted,
                       }}
                     >
-                      Open Camera
-                    </button>
-                  ) : (
-                    <button
-                      disabled={!cameraReady || !canAccept || saving}
-                      onClick={captureAndValidate}
+                      3. Date of Birth *
+                    </label>
+                    <ThemedDobPicker
+                      value={dateOfBirth}
+                      maxDate={todayIso}
+                      theme={theme}
+                      hasError={Boolean(dobError)}
+                      onChange={(val) => {
+                        setDateOfBirth(val);
+                        setDobError("");
+                      }}
+                    />
+                    {dobError && (
+                      <div style={{ marginTop: 6, fontSize: 12, color: t.danger, fontWeight: 600 }}>
+                        {dobError}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
                       style={{
-                        padding: "11px 18px",
-                        border: "none",
-                        borderRadius: 10,
-                        background: !cameraReady || !canAccept || saving ? t.borderStrong : t.accentGradient,
-                        color: "#ffffff",
+                        display: "block",
+                        marginBottom: 7,
+                        fontSize: 11,
                         fontWeight: 700,
-                        fontSize: 13,
-                        cursor: !cameraReady || !canAccept || saving ? "not-allowed" : "pointer",
-                        boxShadow: !cameraReady || !canAccept || saving ? "none" : t.glowAccent,
+                        letterSpacing: 0.7,
+                        textTransform: "uppercase",
+                        color: t.textMuted,
                       }}
                     >
-                      {saving ? "Checking photo..." : "Capture and Validate"}
-                    </button>
-                  )}
-                  {cameraOpen && (
-                    <button
-                      onClick={() => {
-                        stopCamera();
-                        setCameraOpen(false);
-                        setPhotoStatus("");
-                      }}
+                      4. Choose an available interview session *
+                    </label>
+                    <ThemedSessionSelect
+                      value={session}
+                      sessions={active.sessions || []}
+                      theme={theme}
+                      onChange={setSession}
+                    />
+
+                    {!(active.sessions || []).length && (
+                      <p
+                        style={{
+                          marginTop: 8,
+                          marginBottom: 0,
+                          padding: "9px 12px",
+                          borderRadius: 10,
+                          background: t.dangerBg,
+                          border: `1px solid ${t.danger}55`,
+                          color: t.danger,
+                          fontSize: 12.5,
+                        }}
+                      >
+                        No available sessions found for this interview. Please ask the interviewer to check the scheduled sessions.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <div
                       style={{
-                        padding: "11px 16px",
-                        borderRadius: 10,
-                        border: `1px solid ${t.borderStrong}`,
-                        background: t.surfaceGlass,
-                        color: t.textSecondary,
-                        fontWeight: 600,
-                        fontSize: 13,
-                        cursor: "pointer",
+                        marginBottom: 7,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        letterSpacing: 0.7,
+                        textTransform: "uppercase",
+                        color: t.textMuted,
                       }}
                     >
-                      Turn Camera Off
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
-                  <button
-                    onClick={() => {
-                      setCapturedImage("");
-                      setPhotoStatus("");
-                      startCamera();
-                    }}
-                    style={{
-                      padding: "10px 16px",
-                      borderRadius: 10,
-                      border: `1px solid ${t.borderStrong}`,
-                      background: t.surfaceGlass,
-                      color: t.textSecondary,
-                      fontWeight: 600,
-                      fontSize: 13,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Retake Photo
-                  </button>
-                </div>
-              )}
+                      5. Location Verification *
+                    </div>
 
-              <label
-                style={{
-                  display: "block",
-                  marginTop: 20,
-                  marginBottom: 8,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: 0.7,
-                  textTransform: "uppercase",
-                  color: t.textMuted,
-                }}
-              >
-                Choose an available interview session
-              </label>
-              <select
-                value={session}
-                onChange={(event) => setSession(event.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "12px 14px",
-                  borderRadius: 12,
-                  border: `1px solid ${t.borderStrong}`,
-                  background: t.inputBg,
-                  color: t.textPrimary,
-                  fontSize: 13.5,
-                  outline: "none",
-                  fontFamily: "'Inter', sans-serif",
-                }}
-              >
-                <option value="" style={{ background: t.selectOptionBg, color: t.textPrimary }}>
-                  Select a session
-                </option>
-                {(active.sessions || []).map((item) => (
-                  <option
-                    key={item.session_id}
-                    value={item.session_id}
-                    style={{ background: t.selectOptionBg, color: t.textPrimary }}
-                  >
-                    {new Date(item.start_at).toLocaleString()} (Available)
-                  </option>
-                ))}
-              </select>
+                    <div
+                      style={{
+                        padding: "11px 13px",
+                        borderRadius: 12,
+                        border: `1px solid ${bypassLocation ? t.borderAccent : t.borderStrong}`,
+                        background: bypassLocation ? t.accentSoft : t.surfaceGlass,
+                        display: "grid",
+                        gap: 3,
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 9,
+                          fontSize: 13,
+                          color: t.textPrimary,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={bypassLocation}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            setBypassLocation(checked);
+                            if (checked) setPhotoError("");
+                          }}
+                          style={{ width: 16, height: 16, accentColor: t.accent, cursor: "pointer" }}
+                        />
+                        <span>
+                          <b>Bypass location verification</b> (Dev mode)
+                        </span>
+                      </label>
+                      <div style={{ fontSize: 11.5, color: t.textMuted, paddingLeft: 25, lineHeight: 1.4 }}>
+                        {bypassLocation
+                          ? "Location check bypassed for local testing. You can save without capturing location."
+                          : "Toggle on to skip location capture while testing in development."}
+                      </div>
+                    </div>
 
-              {!(active.sessions || []).length && (
-                <p
-                  style={{
-                    marginTop: 10,
-                    padding: "10px 13px",
-                    borderRadius: 12,
-                    background: t.dangerBg,
-                    border: `1px solid ${t.danger}55`,
-                    color: t.danger,
-                    fontSize: 13,
-                  }}
-                >
-                  No available sessions found for this interview. Please ask the interviewer to check the scheduled sessions.
-                </p>
-              )}
-
-              <div
-                style={{
-                  marginTop: 16,
-                  padding: "12px 14px",
-                  borderRadius: 12,
-                  border: `1px solid ${bypassLocation ? t.borderAccent : t.borderStrong}`,
-                  background: bypassLocation ? t.accentSoft : t.surfaceGlass,
-                  display: "grid",
-                  gap: 4,
-                }}
-              >
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 9,
-                    fontSize: 13,
-                    color: t.textPrimary,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={bypassLocation}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setBypassLocation(checked);
-                      if (checked) setPhotoError("");
-                    }}
-                    style={{ width: 16, height: 16, accentColor: t.accent, cursor: "pointer" }}
-                  />
-                  <span>
-                    <b>Bypass location verification</b> (Dev mode)
-                  </span>
-                </label>
-                <div style={{ fontSize: 12, color: t.textMuted, paddingLeft: 25, lineHeight: 1.45 }}>
-                  {bypassLocation
-                    ? "Location check bypassed for local testing. You can save without capturing location."
-                    : "Toggle on to skip location capture while testing in development."}
+                    {!bypassLocation && (
+                      <div style={{ marginTop: 12 }}>
+                        <LocationCapture
+                          assignmentId={active.assignment_id}
+                          token={accessToken}
+                          stage="setup"
+                          onSaved={setSetupLocation}
+                          theme={theme}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-
-              {!bypassLocation && (
-                <div style={{ marginTop: 14 }}>
-                  <LocationCapture
-                    assignmentId={active.assignment_id}
-                    token={accessToken}
-                    stage="setup"
-                    onSaved={setSetupLocation}
-                  />
-                </div>
-              )}
             </div>
 
+            {/* MODAL FOOTER */}
             <div
               style={{
                 display: "flex",
-                justifyContent: "flex-end",
+                justifyContent: "space-between",
+                alignItems: "center",
                 gap: 10,
-                padding: "18px 26px",
+                padding: "14px 24px",
                 borderTop: `1px solid ${t.border}`,
+                flexShrink: 0,
               }}
             >
-              <button
-                onClick={closeSetup}
-                disabled={saving}
-                style={{
-                  padding: "10px 20px",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  background: "transparent",
-                  color: t.textSecondary,
-                  border: `1px solid ${t.borderStrong}`,
-                  borderRadius: 10,
-                  cursor: saving ? "not-allowed" : "pointer",
-                  fontFamily: "'Inter', sans-serif",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                disabled={!capturedImage || !session || (!setupLocation && !bypassLocation) || saving}
-                onClick={completeSetup}
-                style={{
-                  padding: "10px 22px",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  background:
-                    !capturedImage || !session || (!setupLocation && !bypassLocation) || saving
-                      ? t.borderStrong
-                      : t.accentGradient,
-                  color: "#ffffff",
-                  border: "none",
-                  borderRadius: 10,
-                  cursor:
-                    !capturedImage || !session || (!setupLocation && !bypassLocation) || saving
-                      ? "not-allowed"
-                      : "pointer",
-                  fontFamily: "'Inter', sans-serif",
-                  boxShadow:
-                    !capturedImage || !session || (!setupLocation && !bypassLocation) || saving
-                      ? "none"
-                      : t.glowAccent,
-                }}
-              >
-                {saving ? "Saving..." : "Save Photo and Session"}
-              </button>
+              <div style={{ fontSize: 12, color: t.textMuted }}>
+                {!capturedImage
+                  ? "Capture & validate your photo to continue."
+                  : !resumeFile && !active.has_resume
+                    ? "Upload your resume (PDF format required)."
+                    : !dateOfBirth
+                      ? "Enter your date of birth."
+                      : !session
+                        ? "Select an available session slot."
+                        : !setupLocation && !bypassLocation
+                          ? "Confirm your location (or enable dev bypass)."
+                          : "All required details are ready."}
+              </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={closeSetup}
+                  disabled={saving}
+                  style={{
+                    padding: "10px 20px",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: "transparent",
+                    color: t.textSecondary,
+                    border: `1px solid ${t.borderStrong}`,
+                    borderRadius: 10,
+                    cursor: saving ? "not-allowed" : "pointer",
+                    fontFamily: "'Inter', sans-serif",
+                  }}
+                >
+                  Cancel
+                </button>
+                {(() => {
+                  const canSave =
+                    Boolean(capturedImage) &&
+                    Boolean(resumeFile || active.has_resume) &&
+                    Boolean(dateOfBirth) &&
+                    Boolean(session) &&
+                    Boolean(setupLocation || bypassLocation) &&
+                    !saving;
+                  return (
+                    <button
+                      type="button"
+                      disabled={!canSave}
+                      onClick={completeSetup}
+                      style={{
+                        padding: "10px 22px",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        background: canSave ? t.accentGradient : t.borderStrong,
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: 10,
+                        cursor: canSave ? "pointer" : "not-allowed",
+                        fontFamily: "'Inter', sans-serif",
+                        boxShadow: canSave ? t.glowAccent : "none",
+                      }}
+                    >
+                      {saving ? "Saving..." : "Save Profile & Session"}
+                    </button>
+                  );
+                })()}
+              </div>
             </div>
           </section>
         </div>

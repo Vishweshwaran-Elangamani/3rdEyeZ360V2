@@ -1,3 +1,4 @@
+import base64
 from datetime import datetime, timedelta, timezone
 from math import radians, sin, cos, asin, sqrt
 from bson import ObjectId
@@ -314,26 +315,58 @@ async def candidate_mine(user=Depends(require_role("TemporaryCandidate"))):
 @router.post("/assignments/{assignment_id}/profile")
 async def save_profile(
     assignment_id: str,
-    data: ProfilePictureValidation,
+    payload: dict,
     user=Depends(require_role("TemporaryCandidate")),
 ):
     db = get_db()
     await owned_assignment(db, assignment_id, user)
-    if not data.valid or data.face_count != 1:
+
+    image_url = str(payload.get("image_url") or "").strip()
+    valid = bool(payload.get("valid", False))
+    try:
+        face_count = int(payload.get("face_count", 0))
+    except (TypeError, ValueError):
+        face_count = 0
+
+    if not image_url or not valid or face_count != 1:
         raise HTTPException(400, "A clear image containing exactly one face is required")
+
+    dob_raw = str(payload.get("date_of_birth") or "").strip()
+    if not dob_raw:
+        raise HTTPException(400, "Date of birth is required")
+    try:
+        dob_dt = datetime.strptime(dob_raw, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(400, "Date of birth must be a valid YYYY-MM-DD date")
+    today_date = now().date()
+    if dob_dt >= today_date or dob_dt.year < 1900:
+        raise HTTPException(400, "Please enter a valid date of birth in the past")
+
+    validation_doc = {
+        "image_url": image_url,
+        "valid": valid,
+        "face_count": face_count,
+        "issues": payload.get("issues") or [],
+        "suggestions": payload.get("suggestions") or [],
+    }
     await db.interview_assignments.update_one(
         {"assignment_id": assignment_id},
         {
             "$set": {
-                "profile_picture_url": data.image_url,
-                "profile_validation": data.model_dump(),
+                "profile_picture_url": image_url,
+                "profile_validation": validation_doc,
+                "date_of_birth": dob_raw,
                 "profile_setup_status": "PICTURE_VALIDATED",
                 "updated_at": now(),
             }
         },
     )
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {"date_of_birth": dob_raw}},
+    )
     await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
-    return {"message": "Profile picture accepted"}
+    return {"message": "Profile picture and date of birth accepted", "date_of_birth": dob_raw}
 
 
 @router.post("/assignments/{assignment_id}/session")
@@ -346,6 +379,10 @@ async def choose_session(
     a = await owned_assignment(db, assignment_id, user)
     if a.get("selected_session_id"):
         raise HTTPException(409, "Your interview session is already fixed")
+    if not a.get("date_of_birth"):
+        raise HTTPException(400, "Date of birth is required before selecting a session")
+    if not a.get("has_resume"):
+        raise HTTPException(400, "A PDF resume is required before completing profile setup")
     session = await db.interview_sessions.find_one_and_update(
         {
             "session_id": data.session_id,
@@ -379,6 +416,114 @@ async def choose_session(
     await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"profile_setup_status": "COMPLETED"}})
     await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"message": "Setup completed. Your session is fixed.", "session": clean(session)}
+
+
+
+
+# CANDIDATE_RESUME_UPLOAD_V1
+ALLOWED_RESUME_EXTENSIONS = {".pdf"}
+MAX_RESUME_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+@router.post("/assignments/{assignment_id}/resume")
+async def upload_interview_resume(
+    assignment_id: str,
+    file: UploadFile = File(...),
+    user=Depends(require_role("TemporaryCandidate")),
+):
+    db = get_db()
+    await owned_assignment(db, assignment_id, user)
+
+    filename = str(file.filename or "resume.pdf").strip()
+    ext = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
+    if ext not in ALLOWED_RESUME_EXTENSIONS:
+        raise HTTPException(
+            400,
+            "Only PDF files (.pdf) are allowed for resume upload.",
+        )
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(400, "Uploaded resume file is empty.")
+    if len(raw_bytes) > MAX_RESUME_BYTES:
+        raise HTTPException(400, "Resume file is too large. Maximum allowed size is 5 MB.")
+    if not raw_bytes.startswith(b"%PDF"):
+        raise HTTPException(
+            400,
+            "Invalid PDF file. Please upload a valid PDF document.",
+        )
+
+    content_type = "application/pdf"
+
+    encoded = base64.b64encode(raw_bytes).decode("ascii")
+    data_url = f"data:{content_type};base64,{encoded}"
+    uploaded_at = now()
+
+    await db.interview_resumes.update_one(
+        {"assignment_id": assignment_id},
+        {
+            "$set": {
+                "assignment_id": assignment_id,
+                "candidate_id": user["user_id"],
+                "filename": filename,
+                "content_type": content_type,
+                "size_bytes": len(raw_bytes),
+                "data_url": data_url,
+                "uploaded_at": uploaded_at,
+                "updated_at": uploaded_at,
+            }
+        },
+        upsert=True,
+    )
+
+    await db.interview_assignments.update_one(
+        {"assignment_id": assignment_id},
+        {
+            "$set": {
+                "has_resume": True,
+                "resume_filename": filename,
+                "resume_content_type": content_type,
+                "resume_size_bytes": len(raw_bytes),
+                "resume_uploaded_at": uploaded_at,
+                "updated_at": uploaded_at,
+            }
+        },
+    )
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
+
+    return {
+        "message": "Resume uploaded successfully",
+        "resume": {
+            "filename": filename,
+            "content_type": content_type,
+            "size_bytes": len(raw_bytes),
+            "uploaded_at": uploaded_at,
+        },
+    }
+
+
+@router.get("/assignments/{assignment_id}/resume")
+async def get_interview_resume(
+    assignment_id: str,
+    user=Depends(require_role("TemporaryCandidate", "Interviewer", "Admin")),
+):
+    db = get_db()
+    assignment = await db.interview_assignments.find_one({"assignment_id": assignment_id})
+    if not assignment:
+        raise HTTPException(404, "Interview assignment not found")
+
+    uid = str(user.get("user_id") or user.get("userid") or "")
+    role = str(user.get("role") or "")
+    if role == "TemporaryCandidate" and uid != str(assignment.get("candidate_id")):
+        raise HTTPException(403, "Access denied")
+    if role == "Interviewer" and uid != str(assignment.get("interviewer_id")):
+        raise HTTPException(403, "Access denied")
+
+    doc = await db.interview_resumes.find_one({"assignment_id": assignment_id})
+    if not doc:
+        raise HTTPException(404, "No resume has been uploaded for this candidate")
+
+    return clean(doc)
 
 
 # INTERVIEW_LOCATION_VERIFICATION_V1

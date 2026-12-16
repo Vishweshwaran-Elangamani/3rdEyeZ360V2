@@ -153,7 +153,7 @@ function LiveVideo({ stream, status, t }) {
         borderRadius: 14,
         overflow: "hidden",
         position: "relative",
-        minHeight: 330,
+        minHeight: 490,
       }}
     >
       <video
@@ -164,7 +164,7 @@ function LiveVideo({ stream, status, t }) {
         style={{
           display: stream ? "block" : "none",
           width: "100%",
-          height: 380,
+          height: 490,
           objectFit: "contain",
           background: "#000",
         }}
@@ -172,7 +172,7 @@ function LiveVideo({ stream, status, t }) {
       {!stream && (
         <div
           style={{
-            height: 380,
+            height: 490,
             display: "grid",
             placeItems: "center",
             textAlign: "center",
@@ -261,6 +261,8 @@ export default function InterviewLiveMonitor({ assignmentId, theme }) {
   const [rejectModalViolation, setRejectModalViolation] = useState(null);
   const [rejectReason, setRejectReason] = useState("False positive");
   const [confirmTerminateOpen, setConfirmTerminateOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const timeMenuRef = useRef(null);
 
   useEffect(() => {
@@ -351,6 +353,41 @@ export default function InterviewLiveMonitor({ assignmentId, theme }) {
       socket.off("exam_updated", onExamUpdated);
     };
   }, [socket, examId]);
+
+  useEffect(() => {
+    if (!socket || !examId || !candidateId) return undefined;
+    const roomPayload = {
+      examid: examId,
+      assessmentid: assessmentId,
+      candidateid: candidateId,
+      conversationtype: "PRIVATE",
+    };
+    const joinRoom = () => {
+      if (socket.connected) socket.emit("chat_join", roomPayload);
+    };
+    const onIncoming = (msg) => {
+      const msgExamId = msg?.examid || msg?.exam_id;
+      const msgCandId = msg?.candidateid || msg?.candidate_id;
+      const role = String(msg?.senderrole || msg?.sender_role || "").toLowerCase();
+      if (String(msgExamId) !== String(examId)) return;
+      if (msgCandId && String(msgCandId) !== String(candidateId)) return;
+      if (role !== "candidate" && role !== "temporarycandidate") return;
+      if (!chatOpen) {
+        setUnreadChatCount((c) => c + 1);
+      }
+    };
+    joinRoom();
+    socket.on("connect", joinRoom);
+    socket.on("chat_message_created", onIncoming);
+    return () => {
+      socket.off("connect", joinRoom);
+      socket.off("chat_message_created", onIncoming);
+    };
+  }, [socket, examId, assessmentId, candidateId, chatOpen]);
+
+  useEffect(() => {
+    if (chatOpen) setUnreadChatCount(0);
+  }, [chatOpen]);
 
   const examStatus = String(
     pick(
@@ -682,9 +719,9 @@ export default function InterviewLiveMonitor({ assignmentId, theme }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(380px, 1.15fr) minmax(320px, 0.85fr)",
+          gridTemplateColumns: "minmax(0, 1fr) 310px",
           gap: 16,
-          alignItems: "start",
+          alignItems: "stretch",
         }}
       >
         {/* LIVE CAMERA / NATIVE CALL */}
@@ -738,7 +775,7 @@ export default function InterviewLiveMonitor({ assignmentId, theme }) {
             </span>
           </div>
           {nativeLive ? (
-            <div style={{ height: 480 }}>
+            <div style={{ height: 560 }}>
               <NativeInterviewCall assignmentId={assignmentId} role="interviewer" />
             </div>
           ) : (
@@ -746,399 +783,544 @@ export default function InterviewLiveMonitor({ assignmentId, theme }) {
           )}
         </section>
 
-        {/* TIMER + STATS + PRIVATE CHAT */}
-        <div style={{ display: "grid", gap: 14 }}>
-          <div
-            ref={timeMenuRef}
-            style={{
-              position: "relative",
-              background: t.cardSurface,
-              backdropFilter: "blur(24px)",
-              WebkitBackdropFilter: "blur(24px)",
-              border: `1px solid ${isLowTime || isPaused ? `${t.warning}66` : t.border}`,
-              borderRadius: 16,
-              padding: "14px 16px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-            }}
-          >
-            <div>
-              <div
+        {/* COMPACT RIGHT PANEL: TIMER + STATS + BOTTOM COLLAPSIBLE CHAT (ExaminerDashboard style) */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+            minHeight: 0,
+            background: t.panelBg,
+            border: `1px solid ${t.border}`,
+            borderRadius: 18,
+            overflow: "hidden",
+          }}
+        >
+          {chatOpen ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setChatOpen(false)}
                 style={{
+                  height: 48,
+                  minHeight: 48,
+                  width: "100%",
+                  padding: "0 16px",
+                  border: "none",
+                  borderBottom: `1px solid ${t.border}`,
+                  background: t.surfaceGlass,
+                  color: t.textSecondary,
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
-                  fontSize: 10,
-                  fontWeight: 800,
-                  letterSpacing: 0.7,
-                  textTransform: "uppercase",
-                  color: t.textMuted,
+                  justifyContent: "space-between",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                  fontFamily: "'Inter', sans-serif",
                 }}
               >
-                <span>Session Timer</span>
                 <span
                   style={{
-                    padding: "2px 8px",
-                    borderRadius: 999,
-                    fontSize: 9,
-                    fontWeight: 900,
-                    background: isRunning
-                      ? t.successBg
-                      : isPaused
-                        ? t.warningBg
-                        : t.surfaceGlass,
-                    color: isRunning ? t.success : isPaused ? t.warning : t.textMuted,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    letterSpacing: 0.6,
                   }}
                 >
-                  {isRunning ? "RUNNING" : isPaused ? "PAUSED" : examStatus}
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                  </svg>
+                  Session Controls
                 </span>
-              </div>
-              <div
-                style={{
-                  marginTop: 5,
-                  fontSize: 24,
-                  fontWeight: 900,
-                  fontFamily: "'JetBrains Mono', monospace",
-                  letterSpacing: 0.5,
-                  color: isLowTime || isPaused ? t.warning : t.textPrimary,
-                }}
-              >
-                {sessionTimerText}
-              </div>
-              <div style={{ fontSize: 11, color: t.textMuted, marginTop: 2 }}>
-                Duration: {baseDurationMinutes} min
-                {extensionMinutes !== 0
-                  ? ` (${extensionMinutes > 0 ? "+" : ""}${extensionMinutes} min)`
-                  : ""}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!isRunning}
-              onClick={() => setTimeMenuOpen((open) => !open)}
-              style={{
-                height: 38,
-                padding: "0 13px",
-                borderRadius: 10,
-                border: `1px solid ${timeMenuOpen ? t.borderAccent : t.border}`,
-                background: isRunning ? t.accentSoft : t.surfaceGlass,
-                color: isRunning ? t.accent : t.textMuted,
-                fontWeight: 800,
-                fontSize: 12,
-                cursor: isRunning ? "pointer" : "not-allowed",
-                opacity: isRunning ? 1 : 0.55,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 7,
-              }}
-            >
-              <span>Adjust Time</span>
-              <span style={{ fontSize: 14, lineHeight: 1 }}>±</span>
-            </button>
-
-            {timeMessage && (
-              <div
-                style={{
-                  width: "100%",
-                  fontSize: 11.5,
-                  color: t.success,
-                  fontWeight: 700,
-                }}
-              >
-                {timeMessage}
-              </div>
-            )}
-
-            {timeMenuOpen && (
-              <div
-                style={{
-                  position: "absolute",
-                  top: "calc(100% + 8px)",
-                  right: 0,
-                  zIndex: 120,
-                  width: 268,
-                  padding: 12,
-                  borderRadius: 14,
-                  background: t.surfaceSolid,
-                  border: `1px solid ${t.borderStrong}`,
-                  boxShadow: "0 20px 50px rgba(0,0,0,0.55)",
-                }}
-              >
-                <div
-                  style={{
-                    color: t.textPrimary,
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    marginBottom: 8,
-                  }}
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  Adjust interview session time
-                </div>
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
 
-                <div
-                  style={{
-                    color: t.textMuted,
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    letterSpacing: 0.6,
-                    textTransform: "uppercase",
-                    marginBottom: 6,
-                  }}
-                >
-                  Add time
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }}>
-                  {[5, 10, 15].map((m) => (
-                    <button
-                      key={`add-${m}`}
-                      type="button"
-                      disabled={timeBusy}
-                      onClick={() => void adjustTime("add", m)}
-                      style={{
-                        height: 34,
-                        borderRadius: 8,
-                        border: `1px solid ${t.border}`,
-                        background: t.surfaceGlass,
-                        color: t.accent,
-                        cursor: timeBusy ? "wait" : "pointer",
-                        fontWeight: 800,
-                      }}
-                    >
-                      +{m}m
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={addMinutesInput}
-                    disabled={timeBusy}
-                    onChange={(e) => setAddMinutesInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void adjustTime("add", addMinutesInput);
-                    }}
-                    placeholder="Custom min"
-                    style={{
-                      width: 0,
-                      flex: 1,
-                      height: 34,
-                      padding: "0 9px",
-                      borderRadius: 8,
-                      border: `1px solid ${t.border}`,
-                      background: t.inputBg,
-                      color: t.textPrimary,
-                      outline: "none",
-                    }}
+              <div style={{ flex: 1, minHeight: 460, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+                {chatReady ? (
+                  <ChatWindow
+                    examId={examId}
+                    assessmentId={assessmentId}
+                    candidateId={candidateId}
+                    selectedUserName={candidateName}
+                    title={`Chat with ${candidateName || "candidate"}`}
+                    conversationType="PRIVATE"
+                    allowConversationSwitch={false}
+                    embedded={true}
+                    theme={t}
                   />
-                  <button
-                    type="button"
-                    disabled={timeBusy || !addMinutesInput}
-                    onClick={() => void adjustTime("add", addMinutesInput)}
+                ) : (
+                  <div
                     style={{
-                      border: 0,
-                      borderRadius: 8,
-                      padding: "0 12px",
-                      background: t.accentGradient,
-                      color: "#fff",
-                      fontWeight: 800,
-                      cursor: timeBusy || !addMinutesInput ? "not-allowed" : "pointer",
-                      opacity: timeBusy || !addMinutesInput ? 0.55 : 1,
+                      margin: "auto",
+                      padding: 20,
+                      color: t.textMuted,
+                      fontSize: 12.5,
+                      textAlign: "center",
+                      lineHeight: 1.5,
                     }}
                   >
-                    Add
-                  </button>
-                </div>
-
-                <div style={{ height: 1, background: t.border, margin: "11px 0" }} />
-
-                <div
-                  style={{
-                    color: t.textMuted,
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    letterSpacing: 0.6,
-                    textTransform: "uppercase",
-                    marginBottom: 6,
-                  }}
-                >
-                  Reduce time
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }}>
-                  {[1, 5, 10].map((m) => {
-                    const tooLarge = m * 60000 >= sessionRemainingMs;
-                    return (
-                      <button
-                        key={`reduce-${m}`}
-                        type="button"
-                        disabled={timeBusy || tooLarge}
-                        onClick={() => void adjustTime("reduce", m)}
-                        style={{
-                          height: 34,
-                          borderRadius: 8,
-                          border: `1px solid ${t.danger}55`,
-                          background: t.dangerBg,
-                          color: t.danger,
-                          cursor: timeBusy || tooLarge ? "not-allowed" : "pointer",
-                          opacity: tooLarge ? 0.45 : 1,
-                          fontWeight: 800,
-                        }}
-                      >
-                        -{m}m
-                      </button>
-                    );
-                  })}
-                </div>
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={reduceMinutesInput}
-                    disabled={timeBusy}
-                    onChange={(e) => setReduceMinutesInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter")
-                        void adjustTime("reduce", reduceMinutesInput);
-                    }}
-                    placeholder="Custom min"
-                    style={{
-                      width: 0,
-                      flex: 1,
-                      height: 34,
-                      padding: "0 9px",
-                      borderRadius: 8,
-                      border: `1px solid ${t.danger}55`,
-                      background: t.inputBg,
-                      color: t.textPrimary,
-                      outline: "none",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={timeBusy || !reduceMinutesInput}
-                    onClick={() => void adjustTime("reduce", reduceMinutesInput)}
-                    style={{
-                      border: 0,
-                      borderRadius: 8,
-                      padding: "0 12px",
-                      background: t.dangerGradient,
-                      color: "#fff",
-                      fontWeight: 800,
-                      cursor:
-                        timeBusy || !reduceMinutesInput ? "not-allowed" : "pointer",
-                      opacity: timeBusy || !reduceMinutesInput ? 0.55 : 1,
-                    }}
-                  >
-                    Reduce
-                  </button>
-                </div>
-
-                {extensionMinutes !== 0 && (
-                  <div style={{ marginTop: 9, color: t.textMuted, fontSize: 10.5 }}>
-                    Net adjustment this session:{" "}
-                    {extensionMinutes > 0 ? "+" : ""}
-                    {extensionMinutes} min
+                    <b style={{ display: "block", color: t.textPrimary, marginBottom: 6 }}>
+                      Private Interview Chat
+                    </b>
+                    Chat connects automatically once the candidate enters the interview room.
                   </div>
                 )}
               </div>
-            )}
-          </div>
+            </>
+          ) : (
+            <>
+              <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, flex: 1 }}>
+                {/* Compact Session Timer */}
+                <div
+                  ref={timeMenuRef}
+                  style={{
+                    position: "relative",
+                    background: t.cardSurface,
+                    border: `1px solid ${isLowTime || isPaused ? `${t.warning}66` : t.border}`,
+                    borderRadius: 14,
+                    padding: "12px 14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <span
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 800,
+                        letterSpacing: 0.7,
+                        textTransform: "uppercase",
+                        color: t.textMuted,
+                      }}
+                    >
+                      Session Timer
+                    </span>
+                    <span
+                      style={{
+                        padding: "2px 8px",
+                        borderRadius: 999,
+                        fontSize: 9,
+                        fontWeight: 900,
+                        background: isRunning
+                          ? t.successBg
+                          : isPaused
+                            ? t.warningBg
+                            : t.surfaceGlass,
+                        color: isRunning ? t.success : isPaused ? t.warning : t.textMuted,
+                      }}
+                    >
+                      {isRunning ? "RUNNING" : isPaused ? "PAUSED" : examStatus}
+                    </span>
+                  </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, 1fr)",
-              gap: 10,
-            }}
-          >
-            {[
-              ["Warnings", wcount, t.warning],
-              ["Active Violations", `${vcount}/${threshold || "—"}`, t.danger],
-              ["Evidence", violations.length, t.accent],
-            ].map(([label, val, color]) => (
-              <div
-                key={label}
-                style={{
-                  padding: "12px 10px",
-                  borderRadius: 13,
-                  background: t.cardSurface,
-                  border: `1px solid ${t.border}`,
-                  textAlign: "center",
-                }}
-              >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div
+                      style={{
+                        fontSize: 22,
+                        fontWeight: 900,
+                        fontFamily: "'JetBrains Mono', monospace",
+                        letterSpacing: 0.4,
+                        color: isLowTime || isPaused ? t.warning : t.textPrimary,
+                      }}
+                    >
+                      {sessionTimerText}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!isRunning}
+                      onClick={() => setTimeMenuOpen((open) => !open)}
+                      title="Adjust interview time"
+                      style={{
+                        height: 32,
+                        padding: "0 10px",
+                        borderRadius: 8,
+                        border: `1px solid ${timeMenuOpen ? t.borderAccent : t.border}`,
+                        background: isRunning ? t.accentSoft : t.surfaceGlass,
+                        color: isRunning ? t.accent : t.textMuted,
+                        fontWeight: 800,
+                        fontSize: 11.5,
+                        cursor: isRunning ? "pointer" : "not-allowed",
+                        opacity: isRunning ? 1 : 0.5,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span>Adjust</span>
+                      <span>±</span>
+                    </button>
+                  </div>
+
+                  <div style={{ fontSize: 11, color: t.textMuted }}>
+                    Duration: {baseDurationMinutes} min
+                    {extensionMinutes !== 0
+                      ? ` (${extensionMinutes > 0 ? "+" : ""}${extensionMinutes} min)`
+                      : ""}
+                  </div>
+
+                  {timeMessage && (
+                    <div style={{ fontSize: 11, color: t.success, fontWeight: 700 }}>
+                      {timeMessage}
+                    </div>
+                  )}
+
+                  {timeMenuOpen && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "calc(100% + 8px)",
+                        right: 0,
+                        zIndex: 120,
+                        width: 268,
+                        padding: 12,
+                        borderRadius: 14,
+                        background: t.surfaceSolid,
+                        border: `1px solid ${t.borderStrong}`,
+                        boxShadow: "0 20px 50px rgba(0,0,0,0.55)",
+                      }}
+                    >
+                      <div style={{ color: t.textPrimary, fontSize: 12.5, fontWeight: 800, marginBottom: 8 }}>
+                        Adjust interview session time
+                      </div>
+
+                      <div style={{ color: t.textMuted, fontSize: 9.5, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 6 }}>
+                        Add time
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }}>
+                        {[5, 10, 15].map((m) => (
+                          <button
+                            key={`add-${m}`}
+                            type="button"
+                            disabled={timeBusy}
+                            onClick={() => void adjustTime("add", m)}
+                            style={{
+                              height: 32,
+                              borderRadius: 8,
+                              border: `1px solid ${t.border}`,
+                              background: t.surfaceGlass,
+                              color: t.accent,
+                              cursor: timeBusy ? "wait" : "pointer",
+                              fontWeight: 800,
+                            }}
+                          >
+                            +{m}m
+                          </button>
+                        ))}
+                      </div>
+                      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={addMinutesInput}
+                          disabled={timeBusy}
+                          onChange={(e) => setAddMinutesInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void adjustTime("add", addMinutesInput);
+                          }}
+                          placeholder="Custom min"
+                          style={{
+                            width: 0,
+                            flex: 1,
+                            height: 32,
+                            padding: "0 9px",
+                            borderRadius: 8,
+                            border: `1px solid ${t.border}`,
+                            background: t.inputBg,
+                            color: t.textPrimary,
+                            outline: "none",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={timeBusy || !addMinutesInput}
+                          onClick={() => void adjustTime("add", addMinutesInput)}
+                          style={{
+                            border: 0,
+                            borderRadius: 8,
+                            padding: "0 11px",
+                            background: t.accentGradient,
+                            color: "#fff",
+                            fontWeight: 800,
+                            cursor: timeBusy || !addMinutesInput ? "not-allowed" : "pointer",
+                            opacity: timeBusy || !addMinutesInput ? 0.55 : 1,
+                          }}
+                        >
+                          Add
+                        </button>
+                      </div>
+
+                      <div style={{ height: 1, background: t.border, margin: "10px 0" }} />
+
+                      <div style={{ color: t.textMuted, fontSize: 9.5, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 6 }}>
+                        Reduce time
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 6 }}>
+                        {[1, 5, 10].map((m) => {
+                          const tooLarge = m * 60000 >= sessionRemainingMs;
+                          return (
+                            <button
+                              key={`reduce-${m}`}
+                              type="button"
+                              disabled={timeBusy || tooLarge}
+                              onClick={() => void adjustTime("reduce", m)}
+                              style={{
+                                height: 32,
+                                borderRadius: 8,
+                                border: `1px solid ${t.danger}55`,
+                                background: t.dangerBg,
+                                color: t.danger,
+                                cursor: timeBusy || tooLarge ? "not-allowed" : "pointer",
+                                opacity: tooLarge ? 0.45 : 1,
+                                fontWeight: 800,
+                              }}
+                            >
+                              -{m}m
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={reduceMinutesInput}
+                          disabled={timeBusy}
+                          onChange={(e) => setReduceMinutesInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void adjustTime("reduce", reduceMinutesInput);
+                          }}
+                          placeholder="Custom min"
+                          style={{
+                            width: 0,
+                            flex: 1,
+                            height: 32,
+                            padding: "0 9px",
+                            borderRadius: 8,
+                            border: `1px solid ${t.danger}55`,
+                            background: t.inputBg,
+                            color: t.textPrimary,
+                            outline: "none",
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={timeBusy || !reduceMinutesInput}
+                          onClick={() => void adjustTime("reduce", reduceMinutesInput)}
+                          style={{
+                            border: 0,
+                            borderRadius: 8,
+                            padding: "0 11px",
+                            background: t.dangerGradient,
+                            color: "#fff",
+                            fontWeight: 800,
+                            cursor: timeBusy || !reduceMinutesInput ? "not-allowed" : "pointer",
+                            opacity: timeBusy || !reduceMinutesInput ? 0.55 : 1,
+                          }}
+                        >
+                          Reduce
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact 3-column Stats */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                  {[
+                    ["Warnings", wcount, t.warning],
+                    ["Violations", `${vcount}/${threshold || "—"}`, t.danger],
+                    ["Evidence", violations.length, t.accent],
+                  ].map(([label, val, color]) => (
+                    <div
+                      key={label}
+                      style={{
+                        padding: "10px 6px",
+                        borderRadius: 11,
+                        background: t.cardSurface,
+                        border: `1px solid ${t.border}`,
+                        textAlign: "center",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 8.5,
+                          color: t.textMuted,
+                          fontWeight: 800,
+                          letterSpacing: 0.4,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {label}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 4,
+                          fontSize: 18,
+                          fontWeight: 800,
+                          color,
+                          fontFamily: "'Space Grotesk', sans-serif",
+                        }}
+                      >
+                        {val}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Compact Recent Alerts Preview */}
                 <div
                   style={{
-                    fontSize: 9,
-                    color: t.textMuted,
+                    flex: 1,
+                    minHeight: 120,
+                    padding: 12,
+                    borderRadius: 13,
+                    background: t.surfaceGlass,
+                    border: `1px solid ${t.border}`,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    overflowY: "auto",
+                  }}
+                >
+                  <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: t.textMuted }}>
+                    Recent Activity
+                  </div>
+                  {violations.length === 0 && warnings.length === 0 ? (
+                    <div style={{ margin: "auto", fontSize: 12, color: t.textMuted, textAlign: "center" }}>
+                      No warnings or violations recorded yet.
+                    </div>
+                  ) : (
+                    [...violations.slice(0, 3).map((v) => ({ kind: "violation", item: v })), ...warnings.slice(0, 3).map((w) => ({ kind: "warning", item: w }))].slice(0, 5).map(({ kind, item }, idx) => (
+                      <div
+                        key={`act-${kind}-${idx}`}
+                        style={{
+                          padding: "7px 9px",
+                          borderRadius: 9,
+                          background: t.cardSurface,
+                          borderLeft: `3px solid ${kind === "violation" ? t.danger : t.warning}`,
+                          fontSize: 11.5,
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, color: kind === "violation" ? t.danger : t.warning }}>
+                          {title(pick(item.issue, item.detail, item.detectiontype, item.detection_type))}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: t.textMuted, marginTop: 2 }}>
+                          {pick(item.message, item.detail, kind === "violation" ? "Violation detected" : "Warning detected")}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* COLLAPSIBLE CHAT BAR AT RIGHT BOTTOM (ExaminerDashboard.jsx style) */}
+              <button
+                type="button"
+                onClick={() => setChatOpen(true)}
+                style={{
+                  minHeight: 48,
+                  width: "100%",
+                  padding: "0 18px",
+                  border: "none",
+                  borderTop: `1px solid ${t.border}`,
+                  background: t.surfaceGlass,
+                  color: t.textSecondary,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                  fontFamily: "'Inter', sans-serif",
+                }}
+              >
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 11,
                     fontWeight: 800,
-                    letterSpacing: 0.5,
                     textTransform: "uppercase",
+                    letterSpacing: 0.6,
                   }}
                 >
-                  {label}
-                </div>
-                <div
-                  style={{
-                    marginTop: 5,
-                    fontSize: 21,
-                    fontWeight: 800,
-                    color,
-                    fontFamily: "'Space Grotesk', sans-serif",
-                  }}
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                  </svg>
+                  Chat
+                  {unreadChatCount > 0 ? (
+                    <span
+                      style={{
+                        minWidth: 20,
+                        height: 20,
+                        padding: "0 6px",
+                        borderRadius: 999,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: t.danger,
+                        color: "#ffffff",
+                        fontSize: 10,
+                        fontWeight: 900,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {unreadChatCount > 99 ? "99+" : unreadChatCount}
+                    </span>
+                  ) : null}
+                </span>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  {val}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <section
-            style={{
-              background: t.cardSurface,
-              border: `1px solid ${t.border}`,
-              borderRadius: 16,
-              overflow: "hidden",
-              height: 420,
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            {chatReady ? (
-              <ChatWindow
-                examId={examId}
-                assessmentId={assessmentId}
-                candidateId={candidateId}
-                selectedUserName={candidateName}
-                title={`Chat with ${candidateName || "candidate"}`}
-                conversationType="PRIVATE"
-                allowConversationSwitch={false}
-                embedded={true}
-                theme={t}
-              />
-            ) : (
-              <div
-                style={{
-                  margin: "auto",
-                  padding: 20,
-                  color: t.textMuted,
-                  fontSize: 13,
-                  textAlign: "center",
-                  lineHeight: 1.5,
-                }}
-              >
-                <b style={{ display: "block", color: t.textPrimary, marginBottom: 6 }}>
-                  Private Interview Chat
-                </b>
-                Chat will connect automatically once the candidate enters the interview room.
-              </div>
-            )}
-          </section>
+                  <polyline points="18 15 12 9 6 15" />
+                </svg>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
