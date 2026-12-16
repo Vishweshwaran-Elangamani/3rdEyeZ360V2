@@ -2591,12 +2591,157 @@ export default function CreateInterview({ onBack, onCreated }) {
             </div>
           </SectionCard>
 
-          <div style={{gridColumn:"1 / -1",padding:18,border:`1px solid ${t.border}`,borderRadius:14,background:t.surfaceGlass}}>
-            <label style={{display:"flex",gap:14,alignItems:"center",cursor:"pointer",fontWeight:800}}>
-              <input type="checkbox" checked={form.interview_mode === "NATIVE_LIVE"} onChange={e=>set("interview_mode",e.target.checked?"NATIVE_LIVE":"EXTERNAL")}/>
-              Use 3rdEyeZ360 Native Live Interview
-            </label>
-            <p style={{fontSize:12,color:t.textMuted}}>Native mode uses the built-in interview workspace. No external website is required.</p>
+          <div
+            role="button"
+            tabIndex={0}
+            aria-pressed={form.interview_mode === "NATIVE_LIVE"}
+            onClick={() =>
+              set(
+                "interview_mode",
+                form.interview_mode === "NATIVE_LIVE" ? "EXTERNAL" : "NATIVE_LIVE",
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                set(
+                  "interview_mode",
+                  form.interview_mode === "NATIVE_LIVE" ? "EXTERNAL" : "NATIVE_LIVE",
+                );
+              }
+            }}
+            style={{
+              gridColumn: "1 / -1",
+              padding: "16px 20px",
+              borderRadius: 16,
+              border: `1px solid ${
+                form.interview_mode === "NATIVE_LIVE" ? t.borderAccent : t.border
+              }`,
+              background:
+                form.interview_mode === "NATIVE_LIVE"
+                  ? t.accentGradientSoft
+                  : t.cardSurface,
+              backdropFilter: "blur(18px)",
+              WebkitBackdropFilter: "blur(18px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 16,
+              cursor: "pointer",
+              userSelect: "none",
+              boxShadow:
+                t.name === "light"
+                  ? "0 6px 20px rgba(20,28,60,0.06)"
+                  : "0 4px 20px rgba(0,0,0,0.10)",
+              transition: "background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 11,
+                  background:
+                    form.interview_mode === "NATIVE_LIVE" ? t.accentSoft : t.surfaceGlass,
+                  border: `1px solid ${
+                    form.interview_mode === "NATIVE_LIVE" ? t.borderAccent : t.borderStrong
+                  }`,
+                  color:
+                    form.interview_mode === "NATIVE_LIVE" ? t.accent : t.textSecondary,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M23 7l-7 5 7 5V7z" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" />
+                </svg>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: t.textPrimary,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    letterSpacing: -0.2,
+                  }}
+                >
+                  Use 3rdEyeZ360 Native Live Interview
+                </div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: t.textMuted,
+                    marginTop: 3,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  Native mode uses the built-in interview workspace. No external website is required.
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: 0.4,
+                  textTransform: "uppercase",
+                  color:
+                    form.interview_mode === "NATIVE_LIVE" ? t.accent : t.textMuted,
+                }}
+              >
+                {form.interview_mode === "NATIVE_LIVE" ? "Enabled" : "Off"}
+              </span>
+              <span
+                aria-hidden="true"
+                style={{
+                  position: "relative",
+                  width: 46,
+                  height: 26,
+                  borderRadius: 999,
+                  background:
+                    form.interview_mode === "NATIVE_LIVE"
+                      ? t.accentGradient
+                      : t.surfaceGlassHover,
+                  border: `1px solid ${
+                    form.interview_mode === "NATIVE_LIVE" ? "transparent" : t.borderStrong
+                  }`,
+                  boxShadow:
+                    form.interview_mode === "NATIVE_LIVE" ? t.glowAccent : "none",
+                  transition: "background 0.25s ease, box-shadow 0.25s ease",
+                  display: "inline-block",
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    top: 2,
+                    left: form.interview_mode === "NATIVE_LIVE" ? 22 : 2,
+                    width: 20,
+                    height: 20,
+                    borderRadius: "50%",
+                    background: "#ffffff",
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.35)",
+                    transition: "left 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)",
+                  }}
+                />
+              </span>
+            </div>
           </div>
 
           <div style={{ gridRow: "1 / 2", minHeight: 0, display: "flex", flexDirection: "column", gap: 16, overflow: "hidden" }}>
