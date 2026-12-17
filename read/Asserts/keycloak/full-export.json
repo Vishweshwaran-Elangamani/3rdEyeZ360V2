@@ -46,6 +46,14 @@
   "failureFactor" : 30,
   "roles" : {
     "realm" : [ {
+      "id" : "6363d51a-e646-415c-9377-902802e2394e",
+      "name" : "Interviewer",
+      "description" : "",
+      "composite" : false,
+      "clientRole" : false,
+      "containerId" : "5f921bee-9a7a-4031-b521-7ab00ef2b2cd",
+      "attributes" : { }
+    }, {
       "id" : "879efe3a-9f49-41d9-8b15-9b3983e6f24a",
       "name" : "Admin",
       "description" : "System administrator",
@@ -87,6 +95,14 @@
       "id" : "2210ef6a-4ec3-4828-b85f-b69e3e7d4b27",
       "name" : "Candidate",
       "description" : "Assessment participant",
+      "composite" : false,
+      "clientRole" : false,
+      "containerId" : "5f921bee-9a7a-4031-b521-7ab00ef2b2cd",
+      "attributes" : { }
+    }, {
+      "id" : "9c6296b3-6b16-4be1-803e-3042311c34fa",
+      "name" : "TemporaryCandidate",
+      "description" : "",
       "composite" : false,
       "clientRole" : false,
       "containerId" : "5f921bee-9a7a-4031-b521-7ab00ef2b2cd",
@@ -424,6 +440,29 @@
     "notBefore" : 0,
     "groups" : [ ]
   }, {
+    "id" : "791a3087-9d5f-456a-b49e-ef6873633ee0",
+    "username" : "interviewer@gmail.com",
+    "firstName" : "Interviewer",
+    "lastName" : "RZ",
+    "email" : "interviewer@gmail.com",
+    "emailVerified" : true,
+    "createdTimestamp" : 1796989889675,
+    "enabled" : true,
+    "totp" : false,
+    "credentials" : [ {
+      "id" : "c645790f-17b5-4979-87f3-aa269d975ebd",
+      "type" : "password",
+      "userLabel" : "My password",
+      "createdDate" : 1796990034710,
+      "secretData" : "{\"value\":\"ngZ5IMWZ4TAYa+UccYKxT5bubkgo1nf8ErJ2kA2mQKzGLgrvEUJOvtYdyX4TB9TsyUvZb1tE/w2dbSm4ig3dBw==\",\"salt\":\"/nYFv/n/F8W7MalrL6vrZw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "Interviewer", "default-roles-3rdeyez360" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
     "id" : "d4916661-5bd0-4506-a705-58090741a531",
     "username" : "jeswanth@gmail.com",
     "firstName" : "Jeswanth",
@@ -444,6 +483,29 @@
     "disableableCredentialTypes" : [ ],
     "requiredActions" : [ ],
     "realmRoles" : [ "default-roles-3rdeyez360", "Candidate" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "9e5e413e-804d-44f1-9e9f-05c9a5655d23",
+    "username" : "mukesh@gmail.com",
+    "firstName" : "Mukesh",
+    "lastName" : "RZ",
+    "email" : "mukesh@gmail.com",
+    "emailVerified" : true,
+    "createdTimestamp" : 1796990132623,
+    "enabled" : true,
+    "totp" : false,
+    "credentials" : [ {
+      "id" : "4a7e63f3-81e6-4684-8a6f-144131476022",
+      "type" : "password",
+      "userLabel" : "My password",
+      "createdDate" : 1796990231775,
+      "secretData" : "{\"value\":\"NIQB3EyU3GdI8BksgabcVsruUqfhEUw1ingWE3Ra/YZgS1PTbInfTce0znd0kMzlm2SUADnXGxCooQD8SrnIHw==\",\"salt\":\"TtOIgJ7//vAO3SBFk2UfgA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-3rdeyez360", "TemporaryCandidate" ],
     "notBefore" : 0,
     "groups" : [ ]
   }, {
@@ -1277,7 +1339,7 @@
       "subType" : "authenticated",
       "subComponents" : { },
       "config" : {
-        "allowed-protocol-mapper-types" : [ "oidc-usermodel-property-mapper", "oidc-sha256-pairwise-sub-mapper", "oidc-full-name-mapper", "oidc-usermodel-attribute-mapper", "saml-user-attribute-mapper", "saml-user-property-mapper", "oidc-address-mapper", "saml-role-list-mapper" ]
+        "allowed-protocol-mapper-types" : [ "oidc-sha256-pairwise-sub-mapper", "saml-role-list-mapper", "oidc-usermodel-property-mapper", "oidc-full-name-mapper", "saml-user-attribute-mapper", "saml-user-property-mapper", "oidc-address-mapper", "oidc-usermodel-attribute-mapper" ]
       }
     }, {
       "id" : "7a35abf4-95ca-472a-91cc-d333804a3802",
@@ -1303,7 +1365,7 @@
       "subType" : "anonymous",
       "subComponents" : { },
       "config" : {
-        "allowed-protocol-mapper-types" : [ "saml-role-list-mapper", "oidc-full-name-mapper", "oidc-sha256-pairwise-sub-mapper", "oidc-usermodel-attribute-mapper", "oidc-usermodel-property-mapper", "saml-user-attribute-mapper", "saml-user-property-mapper", "oidc-address-mapper" ]
+        "allowed-protocol-mapper-types" : [ "oidc-full-name-mapper", "oidc-sha256-pairwise-sub-mapper", "saml-role-list-mapper", "oidc-usermodel-property-mapper", "saml-user-property-mapper", "oidc-address-mapper", "oidc-usermodel-attribute-mapper", "saml-user-attribute-mapper" ]
       }
     }, {
       "id" : "0684f7d0-41c5-43de-af96-3211619fcf5e",

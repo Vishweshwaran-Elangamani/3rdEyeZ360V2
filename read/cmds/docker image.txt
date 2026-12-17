@@ -1,0 +1,79 @@
+# Restore required images and start 3rdEyeZ360 without modifying docker-compose.yml.
+# Run: powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-3rdEyeZ360.ps1
+param(
+    [string]$ProjectDirectory = ""
+)
+$ErrorActionPreference = 'Stop'
+
+function Invoke-Docker {
+    param([string[]]$DockerArgs)
+    & docker @DockerArgs
+    if ($LASTEXITCODE -ne 0) { throw "Docker command failed (exit $LASTEXITCODE): docker $($DockerArgs -join ' ')" }
+}
+function Has-Image {
+    param([string]$Image)
+    & docker image inspect $Image --format '{{.Id}}' 2>$null | Out-Null
+    return ($LASTEXITCODE -eq 0)
+}
+function Ensure-Image {
+    param([string]$Image)
+    if (Has-Image $Image) { Write-Host "[OK] Image available: $Image"; return }
+    Write-Host "[PULL] $Image"
+    Invoke-Docker @('pull', $Image)
+}
+
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker CLI not found. Install/start Docker Desktop first.' }
+Invoke-Docker @('info', '--format', '{{.ServerVersion}}')
+
+# Accept an explicit folder, current folder, script folder, or a single-level child folder.
+$roots = @()
+if ($ProjectDirectory) { $roots += $ProjectDirectory }
+$roots += (Get-Location).Path
+if ($PSScriptRoot) { $roots += $PSScriptRoot }
+$candidates = @()
+foreach ($root in ($roots | Select-Object -Unique)) {
+    $candidates += $root
+    $candidates += (Join-Path $root '3rdEyeZ360')
+}
+$composePath = $null
+foreach ($folder in $candidates) {
+    foreach ($filename in @('docker-compose.yml','docker-compose.yaml','compose.yml','compose.yaml')) {
+        $path = Join-Path $folder $filename
+        if (Test-Path -LiteralPath $path -PathType Leaf) { $composePath = (Resolve-Path -LiteralPath $path).Path; break }
+    }
+    if ($composePath) { break }
+}
+if (-not $composePath) { throw 'Compose file not found. Run from project root or pass -ProjectDirectory "D:\path\to\3rdEyeZ360".' }
+Write-Host "[CONFIG] $composePath"
+$composeArgs = @('compose', '-f', $composePath)
+Invoke-Docker ($composeArgs + @('config', '--quiet'))
+
+$ghcr = 'ghcr.io/vishweshwaran-elangamani/3rdeyez360v2/minio:legacy'
+$localMinio = 'minio/minio:latest'
+if (-not (Has-Image $localMinio)) {
+    Write-Host '[RESTORE] MinIO original tag is missing.'
+    if (-not (Has-Image $ghcr)) {
+        Write-Host '[PULL] MinIO from GHCR. If unauthorized, log in with YOUR OWN GitHub account and a token with read:packages, then rerun.'
+        Invoke-Docker @('pull', $ghcr)
+    }
+    Invoke-Docker @('tag', $ghcr, $localMinio)
+}
+if (-not (Has-Image $localMinio)) { throw 'MinIO tag restoration failed.' }
+Write-Host '[OK] minio/minio:latest is available.'
+
+# Only pull images explicitly used by this Compose configuration.
+$images = @(& docker @composeArgs config --images)
+if ($LASTEXITCODE -ne 0) { throw 'Cannot list Compose images.' }
+foreach ($image in ($images | Where-Object { $_ -and $_ -ne $localMinio } | Select-Object -Unique)) {
+    # Locally built backend images should be built by Compose, not pulled.
+    if ($image -eq '3rdeyez360-backend' -or $image -eq '3rdeyez360-backend:latest') { continue }
+    Ensure-Image $image
+}
+
+Write-Host '[DATA] Existing Docker volumes will not be deleted. Compose may create new empty volumes if its named volumes are absent.'
+Write-Host '[DATA] Verify the expected volume names and existing MinIO/MongoDB data before using a newly initialized environment.'
+Write-Host '[START] Starting Compose with local images; shared YAML unchanged.'
+Invoke-Docker ($composeArgs + @('up', '-d', '--build', '--pull', 'never'))
+Write-Host '[STATUS]'
+Invoke-Docker ($composeArgs + @('ps', '-a'))
+Write-Host '[DONE] Check service health and confirm your existing buckets/collections. No volumes were removed by this script.'
