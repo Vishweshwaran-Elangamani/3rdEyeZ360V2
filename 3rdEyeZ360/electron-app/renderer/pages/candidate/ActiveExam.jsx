@@ -7,7 +7,7 @@ import useExamStore from "../../store/examStore";
 import useSocket from "../../hooks/useSocket";
 import ChatWindow from "../../components/common/ChatWindow";
 import { startCandidateWebRTC, stopCandidateWebRTC } from "../../services/candidateWebRTC";
-import { stopCameraStream } from "../../services/cameraStream";
+import { stopCameraStream, startMonitoringCapture, getMonitoringCaptureState } from "../../services/cameraStream";
 
 const API = "http://localhost:3000";
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
@@ -949,6 +949,31 @@ export default function ActiveExam({
 
     monitoringStartedRef.current = true;
     try {
+      // INTERVIEW_CONTINUITY_RUNTIME_V4
+      let identityReference = precheckMetadata;
+      if (String(assessmentId).startsWith("INTASM-IASN-") && accessToken) {
+        try {
+          const response = await axios.get(
+            `${API}/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+            {headers: {Authorization: `Bearer ${accessToken}`}, timeout: 10000},
+          );
+          const ref = response.data || {};
+          const id = ref.reference_id || ref.referenceid;
+          const object = ref.evidence_object || ref.evidenceobject;
+          if (String(ref.status).toUpperCase() === "VALIDATED" && id && object) {
+            identityReference = {
+              ...precheckMetadata, completed: true,
+              referenceId: id, referenceObject: object,
+              referenceBucket: ref.evidence_bucket || ref.evidencebucket || precheckMetadata.referenceBucket,
+            };
+            console.info("[INTERVIEW BIOMETRIC] Validated reference ready", {assessmentId, referenceId: id});
+          }
+        } catch (error) {
+          console.error("[INTERVIEW BIOMETRIC] Validated reference unavailable", {
+            assessmentId, status: error?.response?.status, message: error?.message,
+          });
+        }
+      }
       await window.electronAPI.startCapture({
         assessmentId,
         candidateId,
@@ -958,17 +983,17 @@ export default function ActiveExam({
         monitoringMode: "full",
         monitoring_mode: "full",
         reason,
-        precheck: precheckMetadata,
-        identityComparisonEnabled: precheckMetadata.completed,
-        identity_comparison_enabled: precheckMetadata.completed,
-        identityReferenceId: precheckMetadata.referenceId,
-        identity_reference_id: precheckMetadata.referenceId,
-        identityReferenceObject: precheckMetadata.referenceObject,
-        identity_reference_object: precheckMetadata.referenceObject,
-        identityReferenceBucket: precheckMetadata.referenceBucket,
-        identity_reference_bucket: precheckMetadata.referenceBucket,
-        identityReferenceCapturedAt: precheckMetadata.photoCapturedAt,
-        identity_reference_captured_at: precheckMetadata.photoCapturedAt,
+        precheck: identityReference,
+        identityComparisonEnabled: identityReference.completed,
+        identity_comparison_enabled: identityReference.completed,
+        identityReferenceId: identityReference.referenceId,
+        identity_reference_id: identityReference.referenceId,
+        identityReferenceObject: identityReference.referenceObject,
+        identity_reference_object: identityReference.referenceObject,
+        identityReferenceBucket: identityReference.referenceBucket,
+        identity_reference_bucket: identityReference.referenceBucket,
+        identityReferenceCapturedAt: identityReference.photoCapturedAt,
+        identity_reference_captured_at: identityReference.photoCapturedAt,
       });
       return true;
     } catch (error) {
@@ -1481,6 +1506,59 @@ export default function ActiveExam({
     if (entryGrantedRef.current || entryRequestRef.current) return;
     void obtainEntryPermission();
   }, [isExamRunning, assessmentId, accessToken, obtainEntryPermission]);
+
+  // INTERVIEW_MONITORING_RETRY_V1
+  // Browser interviews and 3rdEye live interviews both use ActiveExam.
+  // Recover from an initial capture startup failure without resetting the
+  // admission/session or touching the independent interview media connection.
+  useEffect(() => {
+    if (!isExamRunning || !assessmentId || !accessToken) return undefined;
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (busy || completedRef.current || intentionalExitRef.current ||
+          !entryGrantedRef.current || monitoringStartedRef.current) return;
+      busy = true;
+      try {
+        await startAiMonitoring("INTERVIEW_MONITORING_RETRY");
+      } finally {
+        busy = false;
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [isExamRunning, assessmentId, accessToken, startAiMonitoring]);
+  // NATIVE_INTERVIEW_CAPTURE_HEALTH_V1
+  // Native call media and proctoring use independent consumers of the shared camera.
+  // IPC success alone does not mean the renderer is actually sending frames.
+  useEffect(() => {
+    if (!nativeLive || !isExamRunning || !assessmentId || !candidateId || !examId || !accessToken) return undefined;
+    let cancelled = false;
+    let busy = false;
+    const ensureFrames = async () => {
+      if (cancelled || busy || completedRef.current || intentionalExitRef.current || !entryGrantedRef.current) return;
+      const health = getMonitoringCaptureState();
+      if (health.frameCaptureRunning && health.cameraTrackLive && health.monitoringMode === "full" &&
+          String(health.session?.assessmentId || health.session?.assessmentid || health.session?.assessment_id || "") === String(assessmentId)) return;
+      busy = true;
+      try {
+        await startAiMonitoring("NATIVE_LIVE_CAPTURE_HEALTH");
+        await startMonitoringCapture({
+          assessmentId, candidateId, examId, token: accessToken,
+          sessionId: sessionIdRef.current, monitoringMode: "full", monitoring_mode: "full",
+        });
+        const updated = getMonitoringCaptureState();
+        if (!updated.frameCaptureRunning || !updated.cameraTrackLive) {
+          console.error("[NATIVE LIVE] AI capture not healthy", updated);
+          setStatusMsg("AI monitoring camera is unavailable. Check permissions and detection logs.");
+        }
+      } catch (error) {
+        console.error("[NATIVE LIVE] AI monitoring startup failed", error);
+        setStatusMsg(error?.message || "Native interview AI monitoring failed.");
+      } finally { busy = false; }
+    };
+    void ensureFrames();
+    const timer = setInterval(ensureFrames, 10000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [nativeLive, isExamRunning, assessmentId, candidateId, examId, accessToken, startAiMonitoring]);
 
   const resizeBrowserToArea = useCallback(async () => {
     if (
@@ -2391,7 +2469,7 @@ export default function ActiveExam({
               <div style={{ color: t.danger, fontSize: 11, fontWeight: 900, letterSpacing: 1.7, textTransform: "uppercase" }}>Identity verification required</div>
               <h2 style={{ margin: "10px 0 0", color: "#ffffff", fontSize: 28, fontWeight: 800, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: -0.5 }}>Different Person Detected</h2>
               <p style={{ margin: "14px 0 0", color: "rgba(255,255,255,0.78)", fontSize: 15, maxWidth: 520, lineHeight: 1.7 }}>{identityBlockDetails?.message || "The person currently visible does not match the validated PreCheck reference photo."}</p>
-              <div style={{ marginTop: 18, padding: "12px 16px", borderRadius: 12, background: t.dangerBg, border: `1px solid ${t.danger}55`, color: "rgba(255,255,255,0.9)", fontSize: 13.5, lineHeight: 1.6, maxWidth: 520 }}>Please ensure the registered candidate is present in front of the camera. The exam website remains hidden while identity verification is unresolved.</div>
+              <div style={{ marginTop: 18, padding: "12px 16px", borderRadius: 12, background: t.dangerBg, border: `1px solid ${t.danger}55`, color: "rgba(255,255,255,0.9)", fontSize: 13.5, lineHeight: 1.6, maxWidth: 520 }}>Please ensure the registered candidate is present in front of the camera. The interview view remains blocked while identity verification is unresolved.</div>
               {identityBlockDetails?.similarity !== undefined && identityBlockDetails?.similarity !== null ? <div style={{ marginTop: 14, color: "rgba(255,255,255,0.5)", fontSize: 10.5, fontFamily: "'JetBrains Mono', monospace" }}>Comparison score: {Number(identityBlockDetails.similarity).toFixed(4)}</div> : null}
             </div>
           ) : null}

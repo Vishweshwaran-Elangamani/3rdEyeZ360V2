@@ -894,33 +894,10 @@ export default function PreCheck({
   );
 
   const loadExistingIdentityReference = useCallback(async () => {
-    if (interviewAssignmentId) {
-      if (!interviewProfilePictureUrl) {
-        setIdentityReferenceLoading(false);
-        return null;
-      }
-
-      const reference = {
-        referencePhoto: interviewProfilePictureUrl,
-        photoCapturedAt: null,
-        referenceId: null,
-        referenceObject: null,
-        referenceBucket: null,
-        status: "VALIDATED",
-        validation: null,
-        reused: true,
-      };
-
-      setIdentityReference(reference);
-      setIdentityReferenceReused(true);
-      setIdentityState("passed");
-      setIdentityMessage(
-        "Interview identity photo already registered. Existing photo will be reused.",
-      );
-      setIdentityReferenceLoading(false);
-      return reference;
-    }
-
+    // INTERVIEW_BIOMETRIC_REUSE_FIX_V2
+    // Never treat the interview profile URL alone as a validated continuous
+    // biometric reference. The detector requires an assessment reference ID
+    // and an evidence object. Load the same reference used by assessments.
     const assessmentId = examView.assessmentid;
     const token = accessToken || readToken();
     if (!assessmentId || assessmentId === "—" || !token) {
@@ -937,9 +914,43 @@ export default function PreCheck({
           cache: "no-store",
         },
       );
-      if (response.status === 404) return null;
-      const existing = await response.json().catch(() => ({}));
-      if (!response.ok)
+      // INTERVIEW_EXISTING_PHOTO_MIGRATION_V3
+      // Older interview profiles already have a validated photo, but their
+      // temporary assessment may not have a biometric evidence reference.
+      // Migrate the existing photo once without resubmitting DOB/profile.
+      let referenceResponse = response;
+      if (response.status === 404 && interviewAssignmentId && interviewProfilePictureUrl) {
+        const savedPhoto = String(interviewProfilePictureUrl);
+        const match = savedPhoto.match(/^data:image[/](?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+        if (match) {
+          const migrated = await fetch(
+            `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                image_b64: match[1],
+                captured_at: new Date().toISOString(),
+                validation: {valid: true, source: "existing_interview_profile"},
+              }),
+            },
+          );
+          if (!migrated.ok) {
+            const details = await migrated.json().catch(() => ({}));
+            throw new Error(details.detail || "Existing interview photo could not be linked to biometric monitoring.");
+          }
+          referenceResponse = await fetch(
+            `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+            {headers: {Authorization: `Bearer ${token}`}, cache: "no-store"},
+          );
+        } else {
+          setIdentityMessage("Existing interview photo is not an embedded image. Restore its original image data before biometric setup.");
+          return null;
+        }
+      }
+      if (referenceResponse.status === 404) return null;
+      const existing = await referenceResponse.json().catch(() => ({}));
+      if (!referenceResponse.ok)
         throw new Error(
           existing?.detail ||
             existing?.message ||
@@ -953,7 +964,7 @@ export default function PreCheck({
         existing?.identity_reference_id ||
         existing?.identityReferenceId ||
         null;
-      if (status !== "VALIDATED" || (!referencePhoto && !referenceId))
+      if (status !== "VALIDATED" || !referenceId || !(existing?.evidence_object || existing?.evidenceobject || existing?.object_name || existing?.objectName))
         return null;
       const reference = {
         referencePhoto,
@@ -1394,41 +1405,37 @@ export default function PreCheck({
       let storedReferencePhoto = image;
 
       if (interviewAssignmentId) {
+        if (!interviewProfilePictureUrl) {
+          throw new Error("Complete interview profile setup, including date of birth, before biometric PreCheck.");
+        }
         const interviewImageUrl = String(image).startsWith("data:")
           ? image
           : `data:image/jpeg;base64,${image}`;
 
-        const storedResponse = await fetch(
-          `http://127.0.0.1:3000/api/interviews/assignments/${encodeURIComponent(interviewAssignmentId)}/profile`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              image_url: interviewImageUrl,
-              valid: true,
-              face_count: Number(result?.face_count ?? result?.count ?? 0),
-              issues: Array.isArray(result?.issues) ? result.issues : [],
-              suggestions: Array.isArray(result?.suggestions)
-                ? result.suggestions
-                : [],
-            }),
-          },
-        );
-
-        stored = await storedResponse.json().catch(() => ({}));
-
-        if (!storedResponse.ok) {
-          throw new Error(
-            stored?.detail ||
-              stored?.message ||
-              "Interview profile photo storage failed.",
-          );
-        }
+        // Existing interview profile is already persisted with DOB.
+        // Do not call /profile again from PreCheck: it requires DOB.
+        stored = {};
 
         storedReferencePhoto = interviewImageUrl;
+        // INTERVIEW_IDENTITY_REFERENCE_V1: also register with the assessment
+        // identity endpoint used by continuous face biometric comparison.
+        const assessmentId = examView.assessmentid;
+        if (!assessmentId || assessmentId === "—") {
+          throw new Error("Interview assessment ID missing for biometric reference.");
+        }
+        const identityResponse = await fetch(
+          `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({image_b64: image, captured_at: capturedAt, validation: result}),
+          },
+        );
+        const identityStored = await identityResponse.json().catch(() => ({}));
+        if (!identityResponse.ok || String(identityStored.status || "").toUpperCase() !== "VALIDATED") {
+          throw new Error(identityStored.detail || identityStored.message || "Interview biometric reference storage failed.");
+        }
+        stored = identityStored;
       } else {
         const assessmentId = examView.assessmentid;
 

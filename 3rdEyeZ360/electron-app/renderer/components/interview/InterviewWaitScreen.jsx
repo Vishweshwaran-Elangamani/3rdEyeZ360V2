@@ -594,7 +594,6 @@ export default function InterviewWaitScreen({
   const [errorMsg, setErrorMsg] = useState("");
   const [returning, setReturning] = useState(false);
   const [monitoringReady, setMonitoringReady] = useState(false);
-
   const enteringRef = useRef(false);
   const requestingRef = useRef(false);
   const approvedRef = useRef(onApproved);
@@ -688,7 +687,7 @@ export default function InterviewWaitScreen({
       setSuccessfulReentries(Number(data?.successful_reentries || 0));
       setErrorMsg("");
 
-      if (nextAdmission === "APPROVED" && !enteringRef.current) {
+      if (["APPROVED", "ADMITTED"].includes(nextAdmission) && ["STARTED", "PAUSED"].includes(nextInterview) && !enteringRef.current) { // INTERVIEW_ADMITTED_RESUME_V1
         enteringRef.current = true;
         setActionMsg("Entry approved. Opening your interview workspace...");
         try {

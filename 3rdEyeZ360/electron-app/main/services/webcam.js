@@ -276,17 +276,17 @@ async function getIdentityReference() {
     "identity_reference_id",
   );
 
-  if (!enabled || !assessmentId || !token || !sessionReferenceId) {
+  // INTERVIEW_CONTINUITY_RUNTIME_V4
+  const interviewSession = String(assessmentId || "").startsWith("INTASM-IASN-");
+  if ((!enabled && !interviewSession) || !assessmentId || !token || (!sessionReferenceId && !interviewSession)) {
     console.warn("[FACE CONTINUITY] Identity comparison skipped.", {
-      enabled,
-      assessmentId,
-      referenceId: sessionReferenceId,
-      tokenAvailable: Boolean(token),
+      enabled, interviewSession, assessmentId,
+      referenceId: sessionReferenceId, tokenAvailable: Boolean(token),
     });
     return null;
   }
 
-  const cacheKey = `${assessmentId}:${sessionReferenceId}`;
+  const cacheKey = `${assessmentId}:${sessionReferenceId || "SERVER_VALIDATED_REFERENCE"}`;
   if (cachedIdentityReference && cachedIdentityReferenceKey === cacheKey) {
     return cachedIdentityReference;
   }

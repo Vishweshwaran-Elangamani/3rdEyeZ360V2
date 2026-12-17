@@ -1414,7 +1414,26 @@ async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, curren
             raise HTTPException(403, "Interview admission denied")
         if str(assignment.get("interview_status") or "").upper() not in {"STARTED", "PAUSED"}:
             raise HTTPException(403, "Waiting for interviewer to start")
-        if assignment.get("admission_status") != "APPROVED":
+        # INTERVIEW_ADMITTED_RESUME_V1
+        # An approved entry becomes ADMITTED after /enter succeeds. A renderer
+        # reload must resume the existing authorized session, not require a
+        # second approval or increment admission_generation again.
+        admission_state = str(assignment.get("admission_status") or "").upper()
+        if admission_state == "ADMITTED":
+            previous_session = assessment.get("activesessionid") or assessment.get("active_session_id")
+            previous_status = _assessment_status(assessment)
+            if previous_session and previous_status in {"ACTIVE", "PAUSED"}:
+                existing_exam = await _get_exam_doc(db, assessment.get("examid") or assessment.get("exam_id"))
+                if not existing_exam:
+                    raise HTTPException(404, "Interview exam not found")
+                return {
+                    "success": True, "waiting": False, "temporary_interview": True,
+                    "resumed": True, "sessionid": previous_session,
+                    "session_id": previous_session,
+                    "assessment": _merge_exam_into_assessment(assessment, existing_exam),
+                }
+            raise HTTPException(409, "Admitted interview has no resumable active session")
+        if admission_state != "APPROVED":
             raise HTTPException(403, "Waiting for interviewer entry approval")
         await db.assessments.update_one(
             _assessment_query(assessment_id),

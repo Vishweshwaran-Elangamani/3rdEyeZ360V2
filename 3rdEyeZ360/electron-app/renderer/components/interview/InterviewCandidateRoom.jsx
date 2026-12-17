@@ -201,7 +201,7 @@ export default function InterviewCandidateRoom({ assignment, onExit }) {
   if (phase === "PRECHECK") {
     return (
       <PreCheck
-        exam={exam}
+        exam={{...exam, assessmentid: assessment?.assessmentid || assessment?.assessment_id, assessment_id: assessment?.assessmentid || assessment?.assessment_id}}
         accessToken={accessToken}
         interviewAssignmentId={assignment.assignment_id}
         interviewProfilePictureUrl={assignment.profile_picture_url || ""}
