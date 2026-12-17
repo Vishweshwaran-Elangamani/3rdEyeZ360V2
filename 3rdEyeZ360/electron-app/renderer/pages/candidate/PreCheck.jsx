@@ -859,8 +859,70 @@ export default function PreCheck({
     [exam, interviewAssignmentId],
   );
 
-  const examView = useMemo(
-    () => ({
+  const examView = useMemo(() => {
+    const parseIso = (val) => {
+      if (!val) return null;
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+    const schedStart = parseIso(exam?.scheduled_start_at || exam?.scheduledStartAt);
+    const schedEnd = parseIso(exam?.scheduled_end_at || exam?.scheduledEndAt);
+
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const fmtDate = (d) =>
+      `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    const fmtHHMM = (d) => `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+
+    const rawDate =
+      exam?.date || (schedStart ? fmtDate(schedStart) : "");
+    const rawStart =
+      exam?.starttime ||
+      exam?.start_time ||
+      (schedStart ? fmtHHMM(schedStart) : "");
+    const rawEnd =
+      exam?.endtime ||
+      exam?.end_time ||
+      (schedEnd ? fmtHHMM(schedEnd) : "");
+
+    const format12h = (hhmm) => {
+      if (!hhmm || !/^\d{1,2}:\d{2}$/.test(String(hhmm).trim())) return hhmm || "—";
+      const [h, m] = String(hhmm).trim().split(":").map(Number);
+      const period = h >= 12 ? "PM" : "AM";
+      const h12 = h % 12 || 12;
+      return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+    };
+
+    const formatDisplayDate = (dateStr) => {
+      if (!dateStr) return "—";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr).trim())) {
+        const [y, mo, da] = String(dateStr).trim().split("-").map(Number);
+        const dt = new Date(y, mo - 1, da);
+        if (!Number.isNaN(dt.getTime())) {
+          return dt.toLocaleDateString(undefined, {
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          });
+        }
+      }
+      return dateStr;
+    };
+
+    const websites = Array.isArray(exam?.allowedwebsites)
+      ? exam.allowedwebsites
+      : Array.isArray(exam?.allowed_websites)
+        ? exam.allowed_websites
+        : [];
+    const apps = Array.isArray(exam?.allowedapplications)
+      ? exam.allowedapplications
+      : Array.isArray(exam?.allowed_applications)
+        ? exam.allowed_applications
+        : [];
+
+    const interviewMode = String(exam?.interview_mode || "").toUpperCase();
+
+    return {
       name:
         exam?.name || (isInterview ? "Upcoming Interview" : "Upcoming Exam"),
       assessmentid:
@@ -877,21 +939,18 @@ export default function PreCheck({
           exam?.assessment_id ||
           "—",
       examid: exam?.examid || exam?.examId || exam?.exam_id || "—",
-      durationminutes: exam?.durationminutes || "—",
-      date: exam?.date || "—",
-      starttime: exam?.starttime || "—",
-      endtime: exam?.endtime || "—",
-      status: exam?.status || "—",
-      examstatus: exam?.examstatus || "—",
-      allowedwebsites: Array.isArray(exam?.allowedwebsites)
-        ? exam.allowedwebsites
-        : [],
-      allowedapplications: Array.isArray(exam?.allowedapplications)
-        ? exam.allowedapplications
-        : [],
-    }),
-    [exam, isInterview, interviewAssignmentId],
-  );
+      durationminutes:
+        exam?.durationminutes || exam?.duration_minutes || "—",
+      date: formatDisplayDate(rawDate),
+      starttime: rawStart ? format12h(rawStart) : "—",
+      endtime: rawEnd ? format12h(rawEnd) : "—",
+      status: exam?.status || exam?.interview_status || "—",
+      examstatus: exam?.examstatus || exam?.exam_status || exam?.status || "—",
+      interviewMode,
+      allowedwebsites: websites,
+      allowedapplications: apps,
+    };
+  }, [exam, isInterview, interviewAssignmentId]);
 
   const loadExistingIdentityReference = useCallback(async () => {
     // INTERVIEW_BIOMETRIC_REUSE_FIX_V2
@@ -2815,6 +2874,23 @@ export default function PreCheck({
                           {site}
                         </span>
                       ))}
+                    </div>
+                  ) : isInterview && examView.interviewMode === "NATIVE_LIVE" ? (
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: 11.5,
+                        padding: "5px 10px",
+                        borderRadius: 999,
+                        background: t.successBg,
+                        border: `1px solid ${t.success}44`,
+                        color: t.success,
+                        fontWeight: 700,
+                      }}
+                    >
+                      Built-in 3rdEyeZ360 Native Live Workspace
                     </div>
                   ) : (
                     <div

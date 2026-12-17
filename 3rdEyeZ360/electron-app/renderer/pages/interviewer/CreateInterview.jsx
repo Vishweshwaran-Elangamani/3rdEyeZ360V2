@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
 
@@ -343,8 +344,9 @@ function Wheel({ items, index, onIndexChange, theme, width }) {
 function WheelTimePicker({ theme, value, onChange, minValue }) {
   const t = THEMES[theme];
   const [open, setOpen] = useState(false);
-  const [openUpward, setOpenUpward] = useState(false);
+  const [popupPos, setPopupPos] = useState({ top: 0, left: 0, openUpward: false });
   const rootRef = useRef(null);
+  const popupRef = useRef(null);
 
   const parsed = to12h(value) || { h12: 9, mm: 0, period: "AM" };
 
@@ -369,14 +371,42 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
     }
   };
 
+  const updatePopupPos = useCallback(() => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const popupW = 240;
+    const popupH = 285;
+    const roomBelow = window.innerHeight - rect.bottom;
+    const openUpward = roomBelow < popupH && rect.top > roomBelow;
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - popupW - 12));
+    const top = openUpward
+      ? Math.max(12, rect.top - popupH - 8)
+      : Math.min(window.innerHeight - popupH - 12, rect.bottom + 8);
+    setPopupPos({ top, left, openUpward });
+  }, []);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    updatePopupPos();
     const onDoc = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+      const inRoot = rootRef.current && rootRef.current.contains(e.target);
+      const inPopup = popupRef.current && popupRef.current.contains(e.target);
+      if (!inRoot && !inPopup) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", updatePopupPos);
+    window.addEventListener("scroll", updatePopupPos, true);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", updatePopupPos);
+      window.removeEventListener("scroll", updatePopupPos, true);
+    };
+  }, [open, updatePopupPos]);
 
   const display = value ? formatDisplay(value) : "";
 
@@ -385,10 +415,7 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
       setOpen(false);
       return;
     }
-    const rect = rootRef.current?.getBoundingClientRect();
-    const roomBelow = rect ? window.innerHeight - rect.bottom : window.innerHeight;
-    const roomAbove = rect ? rect.top : 0;
-    setOpenUpward(roomBelow < 290 && roomAbove > roomBelow);
+    updatePopupPos();
     setOpen(true);
   };
 
@@ -426,71 +453,73 @@ function WheelTimePicker({ theme, value, onChange, minValue }) {
         </svg>
       </button>
 
-      {open && (
-        <div
-          style={{
-            position: "absolute",
-            top: openUpward ? "auto" : "calc(100% + 8px)",
-            bottom: openUpward ? "calc(100% + 8px)" : "auto",
-            left: 0,
-            zIndex: 1000,
-            background: t.surfaceElevated,
-            backdropFilter: "blur(24px)",
-            WebkitBackdropFilter: "blur(24px)",
-            border: `1px solid ${t.borderStrong}`,
-            borderRadius: 16,
-            padding: 12,
-            boxShadow: "0 24px 60px rgba(0,0,0,0.45)",
-            animation: "pickerIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)",
-            minWidth: 230,
-          }}
-        >
-          <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "stretch", gap: 4 }}>
-            <div
-              style={{
-                position: "absolute",
-                top: ITEM_H * PAD,
-                left: 6,
-                right: 6,
-                height: ITEM_H,
-                borderRadius: 10,
-                background: t.accentSoft,
-                border: `1px solid ${t.borderAccent}`,
-                pointerEvents: "none",
-                zIndex: 1,
-              }}
-            />
-            <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: ITEM_H * PAD, background: `linear-gradient(${t.wheelMask}, ${t.wheelMask}00)`, pointerEvents: "none", zIndex: 2, borderRadius: "12px 12px 0 0" }} />
-            <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: ITEM_H * PAD, background: `linear-gradient(${t.wheelMask}00, ${t.wheelMask})`, pointerEvents: "none", zIndex: 2, borderRadius: "0 0 12px 12px" }} />
-
-            <Wheel theme={theme} items={hours} index={hIndex} width={58} onIndexChange={(i) => emit(hours[i].val, parsed.mm, parsed.period)} />
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700, color: t.textMuted, fontFamily: "'Space Grotesk', sans-serif", zIndex: 3 }}>:</div>
-            <Wheel theme={theme} items={minutes} index={mIndex} width={58} onIndexChange={(i) => emit(parsed.h12, minutes[i].val, parsed.period)} />
-            <Wheel theme={theme} items={periods} index={pIndex} width={54} onIndexChange={(i) => emit(parsed.h12, parsed.mm, periods[i].val)} />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
+      {open &&
+        createPortal(
+          <div
+            ref={popupRef}
             style={{
-              marginTop: 10,
-              width: "100%",
-              padding: "9px 0",
-              fontSize: 13,
-              fontWeight: 700,
-              borderRadius: 10,
-              background: t.accentGradient,
-              color: "#fff",
-              border: "none",
-              cursor: "pointer",
-              fontFamily: "'Inter', sans-serif",
-              boxShadow: t.glowAccent,
+              position: "fixed",
+              top: popupPos.top,
+              left: popupPos.left,
+              zIndex: 9999,
+              background: t.surfaceElevated,
+              backdropFilter: "blur(24px)",
+              WebkitBackdropFilter: "blur(24px)",
+              border: `1px solid ${t.borderStrong}`,
+              borderRadius: 16,
+              padding: 12,
+              boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+              animation: "pickerIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)",
+              minWidth: 230,
             }}
           >
-            Done
-          </button>
-        </div>
-      )}
+            <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "stretch", gap: 4 }}>
+              <div
+                style={{
+                  position: "absolute",
+                  top: ITEM_H * PAD,
+                  left: 6,
+                  right: 6,
+                  height: ITEM_H,
+                  borderRadius: 10,
+                  background: t.accentSoft,
+                  border: `1px solid ${t.borderAccent}`,
+                  pointerEvents: "none",
+                  zIndex: 1,
+                }}
+              />
+              <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: ITEM_H * PAD, background: `linear-gradient(${t.wheelMask}, ${t.wheelMask}00)`, pointerEvents: "none", zIndex: 2, borderRadius: "12px 12px 0 0" }} />
+              <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: ITEM_H * PAD, background: `linear-gradient(${t.wheelMask}00, ${t.wheelMask})`, pointerEvents: "none", zIndex: 2, borderRadius: "0 0 12px 12px" }} />
+
+              <Wheel theme={theme} items={hours} index={hIndex} width={58} onIndexChange={(i) => emit(hours[i].val, parsed.mm, parsed.period)} />
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700, color: t.textMuted, fontFamily: "'Space Grotesk', sans-serif", zIndex: 3 }}>:</div>
+              <Wheel theme={theme} items={minutes} index={mIndex} width={58} onIndexChange={(i) => emit(parsed.h12, minutes[i].val, parsed.period)} />
+              <Wheel theme={theme} items={periods} index={pIndex} width={54} onIndexChange={(i) => emit(parsed.h12, parsed.mm, periods[i].val)} />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              style={{
+                marginTop: 10,
+                width: "100%",
+                padding: "9px 0",
+                fontSize: 13,
+                fontWeight: 700,
+                borderRadius: 10,
+                background: t.accentGradient,
+                color: "#fff",
+                border: "none",
+                cursor: "pointer",
+                fontFamily: "'Inter', sans-serif",
+                boxShadow: t.glowAccent,
+              }}
+            >
+              Done
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -638,8 +667,9 @@ function formatDateDisplay(str) {
 function DatePicker({ theme, value, onChange, minDate }) {
   const t = THEMES[theme];
   const [open, setOpen] = useState(false);
-  const [openUpward, setOpenUpward] = useState(false);
+  const [popupPos, setPopupPos] = useState({ top: 0, left: 0 });
   const rootRef = useRef(null);
+  const popupRef = useRef(null);
 
   const selected = parseYmd(value);
   const today = new Date();
@@ -652,6 +682,20 @@ function DatePicker({ theme, value, onChange, minDate }) {
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
 
+  const updatePopupPos = useCallback(() => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const popupW = 296;
+    const popupH = 340;
+    const roomBelow = window.innerHeight - rect.bottom;
+    const openUpward = roomBelow < popupH && rect.top > roomBelow;
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - popupW - 12));
+    const top = openUpward
+      ? Math.max(12, rect.top - popupH - 8)
+      : Math.min(window.innerHeight - popupH - 12, rect.bottom + 8);
+    setPopupPos({ top, left });
+  }, []);
+
   useEffect(() => {
     if (open) {
       const base = selected || new Date();
@@ -661,13 +705,27 @@ function DatePicker({ theme, value, onChange, minDate }) {
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
+    updatePopupPos();
     const onDoc = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+      const inRoot = rootRef.current && rootRef.current.contains(e.target);
+      const inPopup = popupRef.current && popupRef.current.contains(e.target);
+      if (!inRoot && !inPopup) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", updatePopupPos);
+    window.addEventListener("scroll", updatePopupPos, true);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", updatePopupPos);
+      window.removeEventListener("scroll", updatePopupPos, true);
+    };
+  }, [open, updatePopupPos]);
 
   const year = viewMonth.getFullYear();
   const month = viewMonth.getMonth();
@@ -697,10 +755,7 @@ function DatePicker({ theme, value, onChange, minDate }) {
       setOpen(false);
       return;
     }
-    const rect = rootRef.current?.getBoundingClientRect();
-    const roomBelow = rect ? window.innerHeight - rect.bottom : window.innerHeight;
-    const roomAbove = rect ? rect.top : 0;
-    setOpenUpward(roomBelow < 390 && roomAbove > roomBelow);
+    updatePopupPos();
     setOpen(true);
   };
 
@@ -737,92 +792,94 @@ function DatePicker({ theme, value, onChange, minDate }) {
         </svg>
       </button>
 
-      {open && (
-        <div
-          style={{
-            position: "absolute",
-            top: openUpward ? "auto" : "calc(100% + 8px)",
-            bottom: openUpward ? "calc(100% + 8px)" : "auto",
-            left: 0,
-            zIndex: 1000,
-            background: t.surfaceElevated,
-            backdropFilter: "blur(24px)",
-            WebkitBackdropFilter: "blur(24px)",
-            border: `1px solid ${t.borderStrong}`,
-            borderRadius: 16,
-            padding: 14,
-            boxShadow: "0 24px 60px rgba(0,0,0,0.45)",
-            animation: "pickerIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)",
-            width: 268,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <button type="button" onClick={() => gotoMonth(-1)} style={{ width: 30, height: 30, borderRadius: 8, background: t.surfaceGlass, border: `1px solid ${t.border}`, color: t.textSecondary, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
-            </button>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: t.textPrimary, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: 0.2 }}>
-              {MONTHS[month]} {year}
+      {open &&
+        createPortal(
+          <div
+            ref={popupRef}
+            style={{
+              position: "fixed",
+              top: popupPos.top,
+              left: popupPos.left,
+              zIndex: 9999,
+              background: t.surfaceElevated,
+              backdropFilter: "blur(24px)",
+              WebkitBackdropFilter: "blur(24px)",
+              border: `1px solid ${t.borderStrong}`,
+              borderRadius: 16,
+              padding: 14,
+              boxShadow: "0 24px 60px rgba(0,0,0,0.55)",
+              animation: "pickerIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)",
+              width: 268,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <button type="button" onClick={() => gotoMonth(-1)} style={{ width: 30, height: 30, borderRadius: 8, background: t.surfaceGlass, border: `1px solid ${t.border}`, color: t.textSecondary, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              </button>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: t.textPrimary, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: 0.2 }}>
+                {MONTHS[month]} {year}
+              </div>
+              <button type="button" onClick={() => gotoMonth(1)} style={{ width: 30, height: 30, borderRadius: 8, background: t.surfaceGlass, border: `1px solid ${t.border}`, color: t.textSecondary, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              </button>
             </div>
-            <button type="button" onClick={() => gotoMonth(1)} style={{ width: 30, height: 30, borderRadius: 8, background: t.surfaceGlass, border: `1px solid ${t.border}`, color: t.textSecondary, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
-            </button>
-          </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 6 }}>
-            {WEEKDAYS.map((w, i) => (
-              <div key={i} style={{ textAlign: "center", fontSize: 10.5, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: 0.4 }}>{w}</div>
-            ))}
-          </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 6 }}>
+              {WEEKDAYS.map((w, i) => (
+                <div key={i} style={{ textAlign: "center", fontSize: 10.5, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: 0.4 }}>{w}</div>
+              ))}
+            </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2 }}>
-            {cells.map((d, i) => {
-              if (!d) return <div key={`e-${i}`} style={{ height: 32 }} />;
-              const disabled = isDisabled(d);
-              const sel = isSelected(d);
-              const tod = isToday(d);
-              return (
-                <button
-                  key={ymd(d)}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => { onChange(ymd(d)); setOpen(false); }}
-                  style={{
-                    height: 32,
-                    borderRadius: 8,
-                    border: sel ? "none" : tod ? `1px solid ${t.borderAccent}` : "1px solid transparent",
-                    background: sel ? t.accentGradient : "transparent",
-                    color: sel ? "#fff" : disabled ? t.textFaint : t.textPrimary,
-                    fontSize: 12.5,
-                    fontWeight: sel || tod ? 700 : 500,
-                    cursor: disabled ? "not-allowed" : "pointer",
-                    opacity: disabled ? 0.4 : 1,
-                    fontFamily: "'Inter', sans-serif",
-                    boxShadow: sel ? t.glowAccent : "none",
-                    transition: "background 0.15s ease, color 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => { if (!disabled && !sel) e.currentTarget.style.background = t.surfaceGlassHover; }}
-                  onMouseLeave={(e) => { if (!disabled && !sel) e.currentTarget.style.background = "transparent"; }}
-                >
-                  {d.getDate()}
-                </button>
-              );
-            })}
-          </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2 }}>
+              {cells.map((d, i) => {
+                if (!d) return <div key={`e-${i}`} style={{ height: 32 }} />;
+                const disabled = isDisabled(d);
+                const sel = isSelected(d);
+                const tod = isToday(d);
+                return (
+                  <button
+                    key={ymd(d)}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => { onChange(ymd(d)); setOpen(false); }}
+                    style={{
+                      height: 32,
+                      borderRadius: 8,
+                      border: sel ? "none" : tod ? `1px solid ${t.borderAccent}` : "1px solid transparent",
+                      background: sel ? t.accentGradient : "transparent",
+                      color: sel ? "#fff" : disabled ? t.textFaint : t.textPrimary,
+                      fontSize: 12.5,
+                      fontWeight: sel || tod ? 700 : 500,
+                      cursor: disabled ? "not-allowed" : "pointer",
+                      opacity: disabled ? 0.4 : 1,
+                      fontFamily: "'Inter', sans-serif",
+                      boxShadow: sel ? t.glowAccent : "none",
+                      transition: "background 0.15s ease, color 0.15s ease",
+                    }}
+                    onMouseEnter={(e) => { if (!disabled && !sel) e.currentTarget.style.background = t.surfaceGlassHover; }}
+                    onMouseLeave={(e) => { if (!disabled && !sel) e.currentTarget.style.background = "transparent"; }}
+                  >
+                    {d.getDate()}
+                  </button>
+                );
+              })}
+            </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
-            <button
-              type="button"
-              onClick={() => {
-                const tstr = ymd(today);
-                if (!minD || today >= minD) { onChange(tstr); setOpen(false); }
-              }}
-              style={{ padding: "7px 14px", fontSize: 12, fontWeight: 700, borderRadius: 9, background: t.accentSoft, color: t.accent, border: `1px solid ${t.borderAccent}`, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}
-            >
-              Today
-            </button>
-          </div>
-        </div>
-      )}
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const tstr = ymd(today);
+                  if (!minD || today >= minD) { onChange(tstr); setOpen(false); }
+                }}
+                style={{ padding: "7px 14px", fontSize: 12, fontWeight: 700, borderRadius: 9, background: t.accentSoft, color: t.accent, border: `1px solid ${t.borderAccent}`, cursor: "pointer", fontFamily: "'Inter', sans-serif" }}
+              >
+                Today
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -1660,6 +1717,16 @@ export default function CreateInterview({ onBack, onCreated }) {
   };
 
   const selectExistingInterview = (iv) => {
+    if (
+      form.candidate_id &&
+      (iv.assigned_candidate_ids || []).includes(form.candidate_id)
+    ) {
+      setErrors((prev) => ({
+        ...prev,
+        name: `This candidate is already assigned to "${iv.name}". Choose another interview or create a new one.`,
+      }));
+      return;
+    }
     setSelectedExistingInterview(iv);
     setInterviewPickerOpen(false);
     const websites =
@@ -1981,7 +2048,7 @@ export default function CreateInterview({ onBack, onCreated }) {
             animation: "cardEnter 0.5s ease",
           }}
         >
-          <SectionCard theme={theme} style={{ gridRow: "1 / 2", overflow: "visible", display: "flex", flexDirection: "column" }} title={<SectionHeading theme={theme}>Basic Information</SectionHeading>}>
+          <SectionCard theme={theme} style={{ gridRow: "1 / 2", overflow: "visible", display: "flex", flexDirection: "column", position: "relative", zIndex: 30 }} title={<SectionHeading theme={theme}>Basic Information</SectionHeading>}>
             <div style={{ overflowY: "visible", paddingRight: 6, flex: 1, minHeight: 0 }}>
               <Field label="Choose Candidate *" error={errors.candidate_id} theme={theme} hint="Each interview is created for one candidate only, grouped by their assigned project.">
                 <div ref={candidatePickerRef} style={{ position: "relative", zIndex: 120 }}>
@@ -2129,7 +2196,32 @@ export default function CreateInterview({ onBack, onCreated }) {
                                           aria-selected={active}
                                           onClick={() => {
                                             set("candidate_id", cand.id);
-                                            setErrors((current) => ({ ...current, candidate_id: undefined }));
+                                            const alreadyInSelectedIv =
+                                              selectedExistingInterview &&
+                                              (selectedExistingInterview.assigned_candidate_ids || []).includes(cand.id);
+                                            if (alreadyInSelectedIv) {
+                                              const prevName = selectedExistingInterview.name;
+                                              setSelectedExistingInterview(null);
+                                              setForm((prev) => ({
+                                                ...prev,
+                                                candidate_id: cand.id,
+                                                name: "",
+                                                description: "",
+                                                interview_mode: "EXTERNAL",
+                                                allowed_websites: [],
+                                                instructions: "",
+                                                violation_threshold: 10,
+                                              }));
+                                              setWebsitePreviews({});
+                                              setPreviewLoading({});
+                                              setErrors((current) => ({
+                                                ...current,
+                                                candidate_id: undefined,
+                                                name: `${cand.name} is already assigned to "${prevName}". Please pick a different interview or create a new one.`,
+                                              }));
+                                            } else {
+                                              setErrors((current) => ({ ...current, candidate_id: undefined, name: undefined }));
+                                            }
                                             setCandidatePickerOpen(false);
                                             const framesToCheck =
                                               form.exam_type === "MULTI_SESSION"
@@ -2396,16 +2488,34 @@ export default function CreateInterview({ onBack, onCreated }) {
                             <button
                               key={iv.interview_id}
                               type="button"
-                              onClick={() => selectExistingInterview(iv)}
+                              disabled={Boolean(alreadyHasCandidate)}
+                              aria-disabled={Boolean(alreadyHasCandidate)}
+                              title={
+                                alreadyHasCandidate
+                                  ? "This candidate is already assigned to this interview"
+                                  : `Reuse ${iv.name}`
+                              }
+                              onClick={() => {
+                                if (!alreadyHasCandidate) selectExistingInterview(iv);
+                              }}
                               style={{
                                 width: "100%",
                                 padding: "8px 10px",
                                 borderRadius: 9,
                                 border: 0,
-                                background: isSelected ? t.accentSoft : "transparent",
-                                color: isSelected ? t.accent : t.textPrimary,
+                                background: isSelected
+                                  ? t.accentSoft
+                                  : alreadyHasCandidate
+                                    ? t.surfaceGlass
+                                    : "transparent",
+                                color: isSelected
+                                  ? t.accent
+                                  : alreadyHasCandidate
+                                    ? t.textMuted
+                                    : t.textPrimary,
                                 textAlign: "left",
-                                cursor: "pointer",
+                                cursor: alreadyHasCandidate ? "not-allowed" : "pointer",
+                                opacity: alreadyHasCandidate ? 0.52 : 1,
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "space-between",
@@ -2413,10 +2523,14 @@ export default function CreateInterview({ onBack, onCreated }) {
                                 fontFamily: "'Inter', sans-serif",
                               }}
                               onMouseEnter={(e) => {
-                                if (!isSelected) e.currentTarget.style.background = t.surfaceGlassHover;
+                                if (!isSelected && !alreadyHasCandidate) {
+                                  e.currentTarget.style.background = t.surfaceGlassHover;
+                                }
                               }}
                               onMouseLeave={(e) => {
-                                if (!isSelected) e.currentTarget.style.background = "transparent";
+                                if (!isSelected && !alreadyHasCandidate) {
+                                  e.currentTarget.style.background = "transparent";
+                                }
                               }}
                             >
                               <div style={{ minWidth: 0 }}>

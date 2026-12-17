@@ -2,6 +2,7 @@ import base64
 from datetime import datetime, timedelta, timezone
 from math import radians, sin, cos, asin, sqrt
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from config.database import get_db
 from middleware.auth import require_role
@@ -546,26 +547,34 @@ def _location_payload(payload):
 
 
 def _location_comparison(setup, entry):
+    tolerance = 200
+    max_accuracy = 500
     if not setup or not entry:
-        return {"status": "UNVERIFIED", "distance_meters": None, "tolerance_meters": 200}
+        return {
+            "status": "UNVERIFIED",
+            "distance_meters": None,
+            "tolerance_meters": tolerance,
+        }
     a1, a2 = radians(setup["latitude"]), radians(entry["latitude"])
     da = a2 - a1
     dl = radians(entry["longitude"] - setup["longitude"])
     h = sin(da / 2) ** 2 + cos(a1) * cos(a2) * sin(dl / 2) ** 2
     distance = 6371000 * 2 * asin(min(1, sqrt(h)))
-    uncertainty = setup["accuracy_meters"] + entry["accuracy_meters"]
-    if max(setup["accuracy_meters"], entry["accuracy_meters"]) > 200:
+    setup_acc = float(setup["accuracy_meters"])
+    entry_acc = float(entry["accuracy_meters"])
+    uncertainty = setup_acc + entry_acc
+
+    if max(setup_acc, entry_acc) > max_accuracy:
         status = "UNVERIFIED"
-    elif distance + uncertainty <= 200:
+    elif distance <= tolerance:
         status = "MATCH"
-    elif distance - uncertainty > 200:
-        status = "MISMATCH"
     else:
-        status = "UNVERIFIED"
+        status = "MISMATCH"
+
     return {
         "status": status,
         "distance_meters": round(distance, 1),
-        "tolerance_meters": 200,
+        "tolerance_meters": tolerance,
         "combined_uncertainty_meters": round(uncertainty, 1),
     }
 
@@ -597,6 +606,7 @@ async def save_interview_location(
     updated = await db.interview_assignments.find_one({"_id": assignment["_id"]})
     comparison = _location_comparison(updated.get("setup_location"), updated.get("entry_location"))
     await db.interview_assignments.update_one({"_id": assignment["_id"]}, {"$set": {"location_verification": comparison}})
+    await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"location": point, "verification": comparison}
 
 
@@ -614,11 +624,19 @@ async def get_interview_location(
         raise HTTPException(403, "Access denied")
     if user.get("role") == "Interviewer" and uid != str(assignment.get("interviewer_id")):
         raise HTTPException(403, "Access denied")
+    comparison = _location_comparison(
+        assignment.get("setup_location"),
+        assignment.get("entry_location"),
+    )
+    if comparison != assignment.get("location_verification"):
+        await db.interview_assignments.update_one(
+            {"_id": assignment["_id"]},
+            {"$set": {"location_verification": comparison}},
+        )
     return {
         "setup_location": assignment.get("setup_location"),
         "entry_location": assignment.get("entry_location"),
-        "verification": assignment.get("location_verification")
-        or _location_comparison(assignment.get("setup_location"), assignment.get("entry_location")),
+        "verification": comparison,
     }
 
 
@@ -636,6 +654,17 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
 
     interview = await db.interviews.find_one({"interview_id": previous.get("interview_id")}) or {}
     existing_bridge_exam = await db.exams.find_one({"$or": [{"examid": exam_id}, {"exam_id": exam_id}]})
+    status_session_doc = None
+    if previous.get("selected_session_id"):
+        status_session_doc = await db.interview_sessions.find_one({"session_id": previous["selected_session_id"]})
+    if not status_session_doc:
+        status_session_doc = await db.interview_sessions.find_one(
+            {"assignment_id": assignment_id},
+            sort=[("start_at", 1)],
+        )
+    s_date_str, s_start_str, s_end_str, s_sched_start, s_sched_end = _format_assignment_window(
+        previous, status_session_doc, interview
+    )
 
     duration = int(
         (existing_bridge_exam or {}).get("durationminutes")
@@ -664,9 +693,17 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
     bridge_exam_update = {
         "examid": exam_id,
         "exam_id": exam_id,
+        "interview_id": previous.get("interview_id"),
         "name": interview.get("name") or (existing_bridge_exam or {}).get("name") or "Interview",
         "description": interview.get("description") or (existing_bridge_exam or {}).get("description") or "",
         "instructions": interview.get("instructions") or (existing_bridge_exam or {}).get("instructions") or "",
+        "date": s_date_str or (existing_bridge_exam or {}).get("date") or "",
+        "starttime": s_start_str or (existing_bridge_exam or {}).get("starttime") or "",
+        "start_time": s_start_str or (existing_bridge_exam or {}).get("start_time") or "",
+        "endtime": s_end_str or (existing_bridge_exam or {}).get("endtime") or "",
+        "end_time": s_end_str or (existing_bridge_exam or {}).get("end_time") or "",
+        "scheduled_start_at": s_sched_start or (existing_bridge_exam or {}).get("scheduled_start_at"),
+        "scheduled_end_at": s_sched_end or (existing_bridge_exam or {}).get("scheduled_end_at"),
         "allowedwebsites": websites,
         "allowed_websites": websites,
         "interview_mode": interview_mode,
@@ -810,11 +847,17 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
     )
 
     if data.status in {"STARTED", "PAUSED", "COMPLETED"}:
-        await db.exams.update_one(
-            {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
-            {"$set": bridge_exam_update, "$setOnInsert": {"created_at": utc_now, "createdat": utc_now}},
-            upsert=True,
-        )
+        try:
+            await db.exams.update_one(
+                {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
+                {"$set": bridge_exam_update, "$setOnInsert": {"created_at": utc_now, "createdat": utc_now}},
+                upsert=True,
+            )
+        except DuplicateKeyError:
+            await db.exams.update_one(
+                {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
+                {"$set": bridge_exam_update},
+            )
         saved_exam = await db.exams.find_one({"$or": [{"examid": exam_id}, {"exam_id": exam_id}]})
         if saved_exam:
             await emit_exam_event("exam_updated", clean(saved_exam))
@@ -1486,6 +1529,45 @@ async def create_exam_style_interview(payload: dict, user=Depends(require_role("
     }
 
 
+
+def _format_assignment_window(assignment: dict, session_doc: dict | None = None, interview_doc: dict | None = None):
+    """Extract (date_str, start_time_str, end_time_str, scheduled_start_at, scheduled_end_at) for bridge exam records."""
+    st = (assignment or {}).get("scheduled_start_at") or (session_doc or {}).get("start_at")
+    en = (assignment or {}).get("scheduled_end_at") or (session_doc or {}).get("end_at")
+
+    if isinstance(st, str):
+        try:
+            st = datetime.fromisoformat(st.replace("Z", "+00:00"))
+        except ValueError:
+            st = None
+    if isinstance(en, str):
+        try:
+            en = datetime.fromisoformat(en.replace("Z", "+00:00"))
+        except ValueError:
+            en = None
+
+    date_str = ""
+    start_str = ""
+    end_str = ""
+
+    if isinstance(st, datetime):
+        date_str = st.strftime("%Y-%m-%d")
+        start_str = st.strftime("%H:%M")
+    if isinstance(en, datetime):
+        if not date_str:
+            date_str = en.strftime("%Y-%m-%d")
+        end_str = en.strftime("%H:%M")
+
+    if not date_str and interview_doc:
+        date_str = str(interview_doc.get("date") or "").strip()
+    if not start_str and interview_doc:
+        start_str = str(interview_doc.get("start_time") or interview_doc.get("starttime") or "").strip()
+    if not end_str and interview_doc:
+        end_str = str(interview_doc.get("end_time") or interview_doc.get("endtime") or "").strip()
+
+    return date_str, start_str, end_str, st, en
+
+
 # TEMPORARY CANDIDATE CANDIDATE-FLOW BRIDGE
 @router.post("/assignments/{assignment_id}/candidate-flow")
 async def temporary_candidate_flow(
@@ -1497,6 +1579,23 @@ async def temporary_candidate_flow(
     assignment = await owned_assignment(db, assignment_id, user)
 
     interview = await db.interviews.find_one({"interview_id": assignment["interview_id"]}) or {}
+    session_doc = None
+    if assignment.get("selected_session_id"):
+        session_doc = await db.interview_sessions.find_one({"session_id": assignment["selected_session_id"]})
+    if not session_doc:
+        session_doc = await db.interview_sessions.find_one(
+            {"assignment_id": assignment_id},
+            sort=[("start_at", 1)],
+        )
+    if not session_doc:
+        session_doc = await db.interview_sessions.find_one(
+            {"interview_id": assignment["interview_id"]},
+            sort=[("start_at", 1)],
+        )
+
+    date_str, start_time_str, end_time_str, sched_start, sched_end = _format_assignment_window(
+        assignment, session_doc, interview
+    )
 
     exam_id = f"INTEX-{assignment_id}"
     assessment_id = f"INTASM-{assignment_id}"
@@ -1510,6 +1609,8 @@ async def temporary_candidate_flow(
         websites = [websites] if websites else []
 
     duration = int(assignment.get("duration_minutes") or interview.get("duration_minutes") or 60)
+    if not duration and isinstance(sched_start, datetime) and isinstance(sched_end, datetime) and sched_end > sched_start:
+        duration = max(1, int((sched_end - sched_start).total_seconds() // 60))
     threshold = int(interview.get("violation_threshold") or 10)
     stop_mode = "MANUAL"
     project_id = interview.get("project_id") or assignment.get("project_id")
@@ -1521,9 +1622,18 @@ async def temporary_candidate_flow(
     exam = {
         "examid": exam_id,
         "exam_id": exam_id,
+        "interview_id": assignment.get("interview_id"),
         "name": interview.get("name") or "Interview",
         "description": interview.get("description") or "",
         "instructions": interview.get("instructions") or "",
+        "date": date_str,
+        "starttime": start_time_str,
+        "start_time": start_time_str,
+        "endtime": end_time_str,
+        "end_time": end_time_str,
+        "scheduled_start_at": sched_start,
+        "scheduled_end_at": sched_end,
+        "selected_session_id": assignment.get("selected_session_id") or (session_doc or {}).get("session_id"),
         "project_id": project_id,
         "projectid": project_id,
         "project_name": project_name,
@@ -1684,11 +1794,35 @@ async def temporary_candidate_flow(
             exam["paused_remaining_seconds"] = int(assignment.get("paused_remaining_seconds"))
             exam["pausedremainingseconds"] = int(assignment.get("paused_remaining_seconds"))
 
-    await db.exams.update_one(
-        {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
-        {"$set": exam, "$setOnInsert": {"created_at": utc_now, "createdat": utc_now}},
-        upsert=True,
-    )
+    try:
+        await db.exams.update_one(
+            {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
+            {"$set": exam, "$setOnInsert": {"created_at": utc_now, "createdat": utc_now}},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        await db.exams.update_one(
+            {"$or": [{"examid": exam_id}, {"exam_id": exam_id}]},
+            {"$set": exam},
+        )
+
+    assessment_metadata_update = {
+        "examid": exam_id,
+        "exam_id": exam_id,
+        "project_id": project_id,
+        "projectid": project_id,
+        "project_name": project_name,
+        "projectname": project_name,
+        "is_global": is_global,
+        "isglobal": is_global,
+        "candidateid": assignment.get("candidate_id"),
+        "candidate_id": assignment.get("candidate_id"),
+        "source_type": "INTERVIEW",
+        "source_assignment_id": assignment_id,
+        "profile_picture_url": assignment.get("profile_picture_url"),
+        "updated_at": current_time,
+        "updatedat": current_time,
+    }
 
     existing_bridge_assessment = await db.assessments.find_one(
         {"$or": [{"assessmentid": assessment_id}, {"assessment_id": assessment_id}]}
@@ -1698,31 +1832,19 @@ async def temporary_candidate_flow(
         # session id, heartbeat, entered state, counters, or final state.
         await db.assessments.update_one(
             {"_id": existing_bridge_assessment["_id"]},
-            {
-                "$set": {
-                    "examid": exam_id,
-                    "exam_id": exam_id,
-                    "project_id": project_id,
-                    "projectid": project_id,
-                    "project_name": project_name,
-                    "projectname": project_name,
-                    "is_global": is_global,
-                    "isglobal": is_global,
-                    "candidateid": assignment.get("candidate_id"),
-                    "candidate_id": assignment.get("candidate_id"),
-                    "source_type": "INTERVIEW",
-                    "source_assignment_id": assignment_id,
-                    "profile_picture_url": assignment.get("profile_picture_url"),
-                    "updated_at": current_time,
-                    "updatedat": current_time,
-                }
-            },
+            {"$set": assessment_metadata_update},
         )
     else:
         assessment["created_at"] = current_time
         assessment["createdat"] = current_time
         assessment["updatedat"] = current_time
-        await db.assessments.insert_one(assessment)
+        try:
+            await db.assessments.insert_one(assessment)
+        except DuplicateKeyError:
+            await db.assessments.update_one(
+                {"$or": [{"assessmentid": assessment_id}, {"assessment_id": assessment_id}]},
+                {"$set": assessment_metadata_update},
+            )
 
     saved_assessment = await db.assessments.find_one(
         {"$or": [{"assessmentid": assessment_id}, {"assessment_id": assessment_id}]}

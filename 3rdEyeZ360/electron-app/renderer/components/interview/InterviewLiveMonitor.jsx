@@ -238,7 +238,7 @@ function LiveVideo({ stream, status, t }) {
   );
 }
 
-export default function InterviewLiveMonitor({ assignmentId, theme }) {
+export default function InterviewLiveMonitor({ assignmentId, theme, compactMode = false }) {
   const t = useSyncedTheme(theme);
   const { accessToken, user } = useAuthStore();
   const socket = useSocket(accessToken);
@@ -719,7 +719,7 @@ export default function InterviewLiveMonitor({ assignmentId, theme }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) 310px",
+          gridTemplateColumns: compactMode ? "minmax(0, 1fr)" : "minmax(0, 1fr) 310px",
           gap: 16,
           alignItems: "stretch",
         }}

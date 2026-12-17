@@ -560,7 +560,8 @@ export default function InterviewCandidates({ interview, onBack }) {
   const [candidateSearch, setCandidateSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [showDetails, setShowDetails] = useState(false);
-  const [resumeModalOpen, setResumeModalOpen] = useState(false);
+  const [resumePanelOpen, setResumePanelOpen] = useState(false);
+  const [resumeWide, setResumeWide] = useState(false);
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const [resumeData, setResumeData] = useState(null);
@@ -572,15 +573,21 @@ export default function InterviewCandidates({ interview, onBack }) {
     };
   }, [resumeBlobUrl]);
 
-  const closeResumeModal = useCallback(() => {
-    setResumeModalOpen(false);
+  const closeRightPanel = useCallback(() => {
+    setShowDetails(false);
+    setResumePanelOpen(false);
     setResumeError("");
   }, []);
 
-  const openResumeModal = useCallback(
+  const openResumePanel = useCallback(
     async (assignmentId) => {
       if (!assignmentId) return;
-      setResumeModalOpen(true);
+      setShowDetails(true);
+      setResumePanelOpen(true);
+      // Reuse already-loaded resume for the same assignment
+      if (resumeData && resumeData.assignment_id === assignmentId && resumeBlobUrl) {
+        return;
+      }
       setResumeLoading(true);
       setResumeError("");
       setResumeData(null);
@@ -611,7 +618,7 @@ export default function InterviewCandidates({ interview, onBack }) {
         setResumeLoading(false);
       }
     },
-    [headers, resumeBlobUrl],
+    [headers, resumeBlobUrl, resumeData],
   );
 
   const downloadResume = useCallback(() => {
@@ -1071,6 +1078,8 @@ export default function InterviewCandidates({ interview, onBack }) {
             theme={theme}
             onClick={() => {
               setOpened(null);
+              setShowDetails(false);
+              setResumePanelOpen(false);
               setError("");
               setNotice("");
               load({ silent: true });
@@ -1175,7 +1184,14 @@ export default function InterviewCandidates({ interview, onBack }) {
 
             <GhostButton
               theme={theme}
-              onClick={() => setShowDetails((prev) => !prev)}
+              onClick={() => {
+                if (showDetails) {
+                  closeRightPanel();
+                } else {
+                  setResumePanelOpen(false);
+                  setShowDetails(true);
+                }
+              }}
               style={
                 showDetails
                   ? {
@@ -1338,16 +1354,21 @@ export default function InterviewCandidates({ interview, onBack }) {
             <InterviewLiveMonitor
               assignmentId={opened.assignment_id}
               theme={theme}
+              compactMode={resumePanelOpen}
             />
           </div>
 
-          {/* RIGHT: Collapsible Candidate Detail & Verification Panel */}
+          {/* RIGHT: Docked Candidate Details / Side-by-Side Resume Panel */}
           {showDetails ? (
             <aside
               style={{
-                width: 390,
-                maxWidth: "36vw",
-                minWidth: 330,
+                width: resumePanelOpen
+                  ? resumeWide
+                    ? "min(680px, 52vw)"
+                    : "min(540px, 44vw)"
+                  : 390,
+                maxWidth: resumePanelOpen ? "54vw" : "36vw",
+                minWidth: resumePanelOpen ? 400 : 330,
                 flexShrink: 0,
                 borderLeft: `1px solid ${t.border}`,
                 background: t.panelBg,
@@ -1355,55 +1376,271 @@ export default function InterviewCandidates({ interview, onBack }) {
                 flexDirection: "column",
                 height: "100%",
                 minHeight: 0,
-                overflowY: "auto",
-                padding: "14px 20px 26px",
+                overflow: "hidden",
                 boxSizing: "border-box",
-                gap: 16,
+                transition: "width 0.25s ease",
               }}
             >
+              {/* Docked Panel Header with Details | Resume Switcher */}
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  paddingBottom: 10,
+                  gap: 8,
+                  padding: "12px 16px",
                   borderBottom: `1px solid ${t.border}`,
+                  flexShrink: 0,
                 }}
               >
-                <span
+                <div
                   style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    letterSpacing: 0.9,
-                    textTransform: "uppercase",
-                    color: t.textMuted,
-                  }}
-                >
-                  Candidate Details
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowDetails(false)}
-                  aria-label="Hide candidate details"
-                  title="Hide candidate details"
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 8,
-                    border: `1px solid ${t.border}`,
-                    background: t.surfaceGlass,
-                    color: t.textSecondary,
-                    cursor: "pointer",
                     display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 16,
-                    lineHeight: 1,
+                    padding: 3,
+                    borderRadius: 10,
+                    background: t.surfaceGlass,
+                    border: `1px solid ${t.border}`,
+                    gap: 3,
                   }}
                 >
-                  ×
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setResumePanelOpen(false)}
+                    style={{
+                      padding: "5px 11px",
+                      borderRadius: 7,
+                      border: "none",
+                      background: !resumePanelOpen ? t.accentSoft : "transparent",
+                      color: !resumePanelOpen ? t.accent : t.textMuted,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      fontFamily: "'Inter', sans-serif",
+                    }}
+                  >
+                    Details
+                  </button>
+                  {opened.has_resume ? (
+                    <button
+                      type="button"
+                      onClick={() => openResumePanel(opened.assignment_id)}
+                      style={{
+                        padding: "5px 11px",
+                        borderRadius: 7,
+                        border: "none",
+                        background: resumePanelOpen ? t.accentSoft : "transparent",
+                        color: resumePanelOpen ? t.accent : t.textMuted,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: "'Inter', sans-serif",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                      }}
+                    >
+                      Resume
+                    </button>
+                  ) : null}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {resumePanelOpen && resumeData ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setResumeWide((w) => !w)}
+                        title={resumeWide ? "Compact width" : "Expand width"}
+                        style={{
+                          height: 28,
+                          padding: "0 9px",
+                          borderRadius: 8,
+                          border: `1px solid ${t.border}`,
+                          background: t.surfaceGlass,
+                          color: t.textSecondary,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {resumeWide ? "Compact" : "Wide"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadResume}
+                        title="Download resume"
+                        style={{
+                          height: 28,
+                          padding: "0 10px",
+                          borderRadius: 8,
+                          border: "none",
+                          background: t.accentGradient,
+                          color: "#fff",
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Download
+                      </button>
+                    </>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={closeRightPanel}
+                    aria-label="Hide panel"
+                    title="Hide panel"
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
+                      border: `1px solid ${t.border}`,
+                      background: t.surfaceGlass,
+                      color: t.textSecondary,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 16,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
+
+              {resumePanelOpen ? (
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: "8px 16px",
+                      borderBottom: `1px solid ${t.border}`,
+                      background: t.surfaceGlass,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: t.textPrimary,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                      title={resumeData?.filename || opened.resume_filename || "Resume"}
+                    >
+                      {resumeData?.filename || opened.resume_filename || "Candidate Resume"}
+                    </span>
+                    {resumeData?.size_bytes ? (
+                      <span style={{ fontSize: 11, color: t.textMuted, flexShrink: 0 }}>
+                        {formatResumeSize(resumeData.size_bytes)}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      background: "#090c14",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding:
+                        resumeData &&
+                        (String(resumeData.content_type || "").toLowerCase().includes("pdf") ||
+                          String(resumeData.filename || "").toLowerCase().endsWith(".pdf"))
+                          ? 0
+                          : 20,
+                    }}
+                  >
+                    {resumeLoading ? (
+                      <div style={{ color: t.textMuted, fontSize: 13 }}>
+                        Loading candidate resume...
+                      </div>
+                    ) : resumeError ? (
+                      <div
+                        style={{
+                          padding: "14px 18px",
+                          borderRadius: 12,
+                          background: t.dangerBg,
+                          border: `1px solid ${t.danger}55`,
+                          color: t.danger,
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                        }}
+                      >
+                        {resumeError}
+                      </div>
+                    ) : resumeBlobUrl &&
+                      (String(resumeData?.content_type || "").toLowerCase().includes("pdf") ||
+                        String(resumeData?.filename || "").toLowerCase().endsWith(".pdf")) ? (
+                      <iframe
+                        title="Candidate Resume PDF"
+                        src={`${resumeBlobUrl}#navpanes=0&toolbar=1&view=FitH`}
+                        style={{ width: "100%", height: "100%", border: 0 }}
+                      />
+                    ) : resumeData ? (
+                      <div
+                        style={{
+                          maxWidth: 340,
+                          textAlign: "center",
+                          padding: 22,
+                          borderRadius: 14,
+                          background: t.cardSurface,
+                          border: `1px solid ${t.border}`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: 14.5,
+                            fontWeight: 700,
+                            color: t.textPrimary,
+                            marginBottom: 8,
+                          }}
+                        >
+                          {resumeData.filename}
+                        </div>
+                        <p
+                          style={{
+                            fontSize: 12.5,
+                            color: t.textSecondary,
+                            lineHeight: 1.5,
+                            margin: "0 0 14px",
+                          }}
+                        >
+                          Inline preview is available for PDF files. Click Download above to open this file.
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflowY: "auto",
+                  padding: "14px 20px 26px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 16,
+                }}
+              >
             {/* Candidate Identity Card */}
             <div
               style={{
@@ -1608,7 +1845,7 @@ export default function InterviewCandidates({ interview, onBack }) {
                   </div>
                   <GradientButton
                     theme={theme}
-                    onClick={() => openResumeModal(opened.assignment_id)}
+                    onClick={() => openResumePanel(opened.assignment_id)}
                     style={{ width: "100%", padding: "8px 12px" }}
                   >
                     View Resume
@@ -1819,207 +2056,11 @@ export default function InterviewCandidates({ interview, onBack }) {
                 ))
               )}
             </div>
+              </div>
+              )}
             </aside>
           ) : null}
         </div>
-
-        {/* CANDIDATE RESUME VIEWER MODAL */}
-        {resumeModalOpen ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Candidate Resume"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) closeResumeModal();
-            }}
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 10050,
-              background: t.overlay,
-              backdropFilter: "blur(12px)",
-              WebkitBackdropFilter: "blur(12px)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 20,
-            }}
-          >
-            <div
-              style={{
-                width: "min(980px, calc(100vw - 40px))",
-                height: "min(86vh, 840px)",
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-                borderRadius: 20,
-                background: t.surfaceSolid,
-                border: `1px solid ${t.borderStrong}`,
-                boxShadow: "0 32px 90px rgba(0,0,0,0.55)",
-              }}
-            >
-              <div
-                style={{
-                  padding: "16px 22px",
-                  borderBottom: `1px solid ${t.border}`,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 14,
-                  flexShrink: 0,
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 800,
-                      letterSpacing: 1.1,
-                      textTransform: "uppercase",
-                      color: t.accent,
-                      marginBottom: 3,
-                    }}
-                  >
-                    Candidate Resume · {name}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 16,
-                      fontWeight: 700,
-                      color: t.textPrimary,
-                      fontFamily: "'Space Grotesk', sans-serif",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {resumeData?.filename || opened.resume_filename || "Resume"}
-                    {resumeData?.size_bytes ? (
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 500,
-                          color: t.textMuted,
-                          marginLeft: 8,
-                        }}
-                      >
-                        ({formatResumeSize(resumeData.size_bytes)})
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                  {resumeData ? (
-                    <GradientButton
-                      theme={theme}
-                      onClick={downloadResume}
-                      style={{ padding: "8px 14px" }}
-                    >
-                      Download
-                    </GradientButton>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={closeResumeModal}
-                    aria-label="Close resume viewer"
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
-                      border: `1px solid ${t.borderStrong}`,
-                      background: t.surfaceGlass,
-                      color: t.textPrimary,
-                      fontSize: 19,
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  flex: 1,
-                  minHeight: 0,
-                  background: "#090c14",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: resumeData && String(resumeData.content_type || "").includes("pdf") ? 0 : 24,
-                }}
-              >
-                {resumeLoading ? (
-                  <div style={{ color: t.textMuted, fontSize: 13.5 }}>
-                    Loading candidate resume...
-                  </div>
-                ) : resumeError ? (
-                  <div
-                    style={{
-                      padding: "16px 20px",
-                      borderRadius: 12,
-                      background: t.dangerBg,
-                      border: `1px solid ${t.danger}55`,
-                      color: t.danger,
-                      fontSize: 13,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {resumeError}
-                  </div>
-                ) : resumeBlobUrl &&
-                  (String(resumeData?.content_type || "").toLowerCase().includes("pdf") ||
-                    String(resumeData?.filename || "").toLowerCase().endsWith(".pdf")) ? (
-                  <iframe
-                    title="Candidate Resume PDF"
-                    src={resumeBlobUrl}
-                    style={{ width: "100%", height: "100%", border: 0 }}
-                  />
-                ) : resumeData ? (
-                  <div
-                    style={{
-                      maxWidth: 440,
-                      textAlign: "center",
-                      padding: 28,
-                      borderRadius: 16,
-                      background: t.cardSurface,
-                      border: `1px solid ${t.border}`,
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: 16,
-                        fontWeight: 700,
-                        color: t.textPrimary,
-                        fontFamily: "'Space Grotesk', sans-serif",
-                        marginBottom: 8,
-                      }}
-                    >
-                      {resumeData.filename}
-                    </div>
-                    <p
-                      style={{
-                        fontSize: 13,
-                        color: t.textSecondary,
-                        lineHeight: 1.55,
-                        margin: "0 0 18px",
-                      }}
-                    >
-                      Inline preview is available for PDF files. Click below to download and open this Word document.
-                    </p>
-                    <GradientButton theme={theme} onClick={downloadResume}>
-                      Download Resume
-                    </GradientButton>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
       </div>
     );
   }
