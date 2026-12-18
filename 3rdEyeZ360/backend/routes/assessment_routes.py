@@ -1517,6 +1517,7 @@ async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, curren
     # Interviewer controls TemporaryCandidate entry. Waiting, late-entry,
     # and Candidate re-entry approval are not applicable to this role.
     if is_temporary_interview:
+        is_reentry_join = _has_entered(assessment)
         temporary_update = {
             "status": "ACTIVE",
             "assessmentstatus": "ACTIVE",
@@ -1547,26 +1548,64 @@ async def enter_assessment(assessment_id: str, body: EnterAssessmentBody, curren
             "interruptionsource": None,
             "interruption_source": None,
 
-            "activetime": now,
-            "active_time": now,
             "attendance_recorded": True,
             "attendancerecorded": True,
-            "attendance_joined_at": now,
-            "attendancejoinedat": now,
 
             "updatedat": now,
             "updated_at": now,
         }
+        if not (assessment.get("activetime") or assessment.get("active_time")):
+            temporary_update["activetime"] = now
+            temporary_update["active_time"] = now
+        if not (assessment.get("attendance_joined_at") or assessment.get("attendancejoinedat")):
+            temporary_update["attendance_joined_at"] = now
+            temporary_update["attendancejoinedat"] = now
+
+        event_doc = {
+            "event": "REJOINED" if is_reentry_join else "JOINED",
+            "timestamp": now,
+            "session_id": session_id,
+            "note": "Candidate rejoined the interview after re-entry approval" if is_reentry_join else "Candidate joined the live interview",
+        }
+        assignment_set = {
+            "admission_status": "ADMITTED",
+            "last_joined_at": now,
+            "updated_at": now,
+        }
+        if not assignment.get("first_joined_at"):
+            assignment_set["first_joined_at"] = now
+
+        assignment_inc = {"admission_generation": 1}
+        if is_reentry_join:
+            assignment_inc["successful_reentry_count"] = 1
 
         consumed = await db.interview_assignments.update_one(
             {"assignment_id": assignment_id, "admission_status": "APPROVED"},
-            {"$set": {"admission_status": "ADMITTED"}, "$inc": {"admission_generation": 1}},
+            {
+                "$set": assignment_set,
+                "$inc": assignment_inc,
+                "$push": {"attendance_events": event_doc},
+            },
         )
         if consumed.modified_count != 1:
             raise HTTPException(409, "Admission approval already used or revoked")
-        await db.assessments.update_one(_assessment_query(assessment_id), {"$set": temporary_update})
-        if _has_entered(assessment):
-            await db.interview_assignments.update_one({"assignment_id": assignment_id}, {"$inc": {"successful_reentry_count": 1}})
+        await db.assessments.update_one(
+            _assessment_query(assessment_id),
+            {
+                "$set": temporary_update,
+                "$push": {"attendance_events": event_doc},
+            },
+        )
+        if is_reentry_join:
+            latest_approved = await db.interview_reentry_requests.find_one(
+                {"assignment_id": assignment_id, "status": "APPROVED"},
+                sort=[("request_number", -1)],
+            )
+            if latest_approved and not latest_approved.get("rejoined_at"):
+                await db.interview_reentry_requests.update_one(
+                    {"_id": latest_approved["_id"]},
+                    {"$set": {"rejoined_at": now}},
+                )
         updated = await _get_assessment_doc(
             db,
             assessment_id,
@@ -1741,8 +1780,44 @@ async def interrupt(assessment_id: str, body: InterruptAssessmentBody, current_u
 
     if is_temporary_interview:
         assignment_id = assessment.get("source_assignment_id") or str(assessment_id).removeprefix("INTASM-")
-        await db.interview_assignments.update_one({"assignment_id": assignment_id, "admission_status": "ADMITTED"}, {"$set": {"admission_status": "DISCONNECTED", "admission_requested_at": datetime.utcnow()}})
-        await db.assessments.update_one(_assessment_query(assessment_id), {"$set": {"activesessionid": None, "active_session_id": None, "lastheartbeatat": None, "last_heartbeat_at": None}})
+        disconnect_now = datetime.utcnow()
+        disconnect_reason = body.reason or "Candidate left or disconnected from the interview"
+        disconnect_source = body.source or "CLIENT_EXIT"
+        disconnect_event = {
+            "event": "LEFT_DISCONNECTED",
+            "timestamp": disconnect_now,
+            "reason": disconnect_reason,
+            "source": disconnect_source,
+            "note": disconnect_reason,
+        }
+        await db.interview_assignments.update_one(
+            {"assignment_id": assignment_id, "admission_status": "ADMITTED"},
+            {
+                "$set": {
+                    "admission_status": "DISCONNECTED",
+                    "admission_requested_at": disconnect_now,
+                    "last_disconnected_at": disconnect_now,
+                    "updated_at": disconnect_now,
+                },
+                "$push": {"attendance_events": disconnect_event},
+            },
+        )
+        await db.assessments.update_one(
+            _assessment_query(assessment_id),
+            {
+                "$set": {
+                    "activesessionid": None,
+                    "active_session_id": None,
+                    "lastheartbeatat": None,
+                    "last_heartbeat_at": None,
+                    "attendance_left_at": disconnect_now,
+                    "attendanceleftat": disconnect_now,
+                    "exittime": disconnect_now,
+                    "exit_time": disconnect_now,
+                },
+                "$push": {"attendance_events": disconnect_event},
+            },
+        )
         return {"success": True, "status": status, "temporary_interview": True, "admission_status": "DISCONNECTED"}
 
     await _mark_reentry_required(

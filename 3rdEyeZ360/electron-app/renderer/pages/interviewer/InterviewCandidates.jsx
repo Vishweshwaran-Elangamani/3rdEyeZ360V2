@@ -7,6 +7,7 @@ import InterviewLiveMonitor, {
   InterviewAlertsPanel,
   useInterviewMonitor,
 } from "../../components/interview/InterviewLiveMonitor";
+import InterviewReportView from "../../components/interview/InterviewReportView";
 
 const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const ALL_PROJECTS_ID = "ALL";
@@ -557,6 +558,8 @@ export default function InterviewCandidates({ interview, onBack }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [opened, setOpened] = useState(null);
+  const [reportAssignmentId, setReportAssignmentId] = useState(null);
+  const [showReport, setShowReport] = useState(false);
   const [starting, setStarting] = useState(false);
   const [controlBusy, setControlBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -1046,6 +1049,19 @@ export default function InterviewCandidates({ interview, onBack }) {
       setControlBusy(false);
     }
   };
+
+  if (showReport) {
+    return (
+      <InterviewReportView
+        interview={interview}
+        initialAssignmentId={reportAssignmentId}
+        onBack={() => {
+          setShowReport(false);
+          setReportAssignmentId(null);
+        }}
+      />
+    );
+  }
 
   /* ============= MONITOR VIEW (opened candidate — matched to ExaminerDashboard monitor) ============= */
   if (opened) {
@@ -2320,6 +2336,15 @@ export default function InterviewCandidates({ interview, onBack }) {
           }}
         >
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          <GhostButton
+            theme={theme}
+            onClick={() => {
+              setReportAssignmentId(null);
+              setShowReport(true);
+            }}
+          >
+            Report
+          </GhostButton>
           <GhostButton theme={theme} onClick={() => load()}>
             <svg
               width="14"
@@ -2799,33 +2824,45 @@ export default function InterviewCandidates({ interview, onBack }) {
                       ) : null}
                     </div>
 
-                    <GradientButton
-                      theme={theme}
-                      disabled={!done}
-                      onClick={() => {
-                        setOpened(a);
-                        setError("");
-                        setNotice("");
-                      }}
-                      style={{ width: "100%", padding: "11px 0" }}
-                    >
-                      {done ? "Open Interview" : "Awaiting Profile Setup"}
-                      {done && (
-                        <svg
-                          width="15"
-                          height="15"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <line x1="5" y1="12" x2="19" y2="12" />
-                          <polyline points="12 5 19 12 12 19" />
-                        </svg>
-                      )}
-                    </GradientButton>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <GradientButton
+                        theme={theme}
+                        disabled={!done}
+                        onClick={() => {
+                          setOpened(a);
+                          setError("");
+                          setNotice("");
+                        }}
+                        style={{ flex: 1, padding: "11px 0" }}
+                      >
+                        {done ? "Open Interview" : "Awaiting Profile Setup"}
+                        {done && (
+                          <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <line x1="5" y1="12" x2="19" y2="12" />
+                            <polyline points="12 5 19 12 12 19" />
+                          </svg>
+                        )}
+                      </GradientButton>
+                      <GhostButton
+                        theme={theme}
+                        onClick={() => {
+                          setReportAssignmentId(a.assignment_id);
+                          setShowReport(true);
+                        }}
+                        style={{ padding: "11px 16px" }}
+                      >
+                        Report
+                      </GhostButton>
+                    </div>
                   </article>
                 );
               })}

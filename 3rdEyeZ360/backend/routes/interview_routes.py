@@ -841,9 +841,40 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
             }
         )
 
+    status_event_name = (
+        "RESUMED"
+        if data.status == "STARTED" and prev_status == "PAUSED"
+        else "INTERVIEW_STARTED"
+        if data.status == "STARTED"
+        else "PAUSED"
+        if data.status == "PAUSED"
+        else "INTERVIEW_COMPLETED"
+        if data.status == "COMPLETED"
+        else f"STATUS_{data.status}"
+    )
+    status_event_note = (
+        "Interviewer resumed the interview"
+        if status_event_name == "RESUMED"
+        else "Interviewer started the interview"
+        if status_event_name == "INTERVIEW_STARTED"
+        else "Interviewer paused the interview"
+        if status_event_name == "PAUSED"
+        else "Interviewer ended the interview"
+        if status_event_name == "INTERVIEW_COMPLETED"
+        else f"Interview status changed to {data.status}"
+    )
     await db.interview_assignments.update_one(
         {"assignment_id": assignment_id},
-        {"$set": assignment_update},
+        {
+            "$set": assignment_update,
+            "$push": {
+                "attendance_events": {
+                    "event": status_event_name,
+                    "timestamp": now(),
+                    "note": status_event_note,
+                }
+            },
+        },
     )
 
     if data.status in {"STARTED", "PAUSED", "COMPLETED"}:
@@ -874,6 +905,31 @@ async def status(assignment_id: str, data: InterviewStatusUpdate, user=Depends(r
                     "assessmentstatus": assessment_status,
                     "assessment_status": assessment_status,
                     "updated_at": now(),
+                }
+            },
+        )
+    elif data.status == "COMPLETED":
+        completed_now = now()
+        await db.assessments.update_one(
+            {"$or": [{"assessmentid": assessment_id}, {"assessment_id": assessment_id}]},
+            {
+                "$set": {
+                    "status": "COMPLETED",
+                    "assessmentstatus": "COMPLETED",
+                    "assessment_status": "COMPLETED",
+                    "finalstatus": "COMPLETED",
+                    "final_status": "COMPLETED",
+                    "isfinalized": True,
+                    "is_finalized": True,
+                    "activesessionid": None,
+                    "active_session_id": None,
+                    "attendance_left_at": completed_now,
+                    "attendanceleftat": completed_now,
+                    "exittime": completed_now,
+                    "exit_time": completed_now,
+                    "finalizedat": completed_now,
+                    "finalized_at": completed_now,
+                    "updated_at": completed_now,
                 }
             },
         )
@@ -1912,6 +1968,8 @@ async def request_interview_entry(assignment_id: str, user=Depends(require_role(
     if not updated:
         raise HTTPException(409, "Admission status changed")
     number = int(updated.get("reentry_request_count") or 1)
+    req_time = now()
+    disconnected_at = a.get("last_disconnected_at") or a.get("admission_requested_at")
     await db.interview_reentry_requests.insert_one(
         {
             "assignment_id": assignment_id,
@@ -1921,8 +1979,22 @@ async def request_interview_entry(assignment_id: str, user=Depends(require_role(
             "reason": "",
             "reason_status": "NOT_RECORDED",
             "status": "PENDING",
-            "requested_at": now(),
+            "disconnected_at": disconnected_at,
+            "requested_at": req_time,
         }
+    )
+    await db.interview_assignments.update_one(
+        {"_id": a["_id"]},
+        {
+            "$push": {
+                "attendance_events": {
+                    "event": "REENTRY_REQUESTED",
+                    "timestamp": req_time,
+                    "request_number": number,
+                    "note": f"Candidate submitted re-entry request #{number}",
+                }
+            }
+        },
     )
     await _emit_assignment_update(db, assignment_id, "interview_assignment_updated")
     return {"admission_status": "REJOIN_PENDING", "request_number": number}
@@ -1954,13 +2026,33 @@ async def decide_interview_entry(assignment_id: str, payload: dict, user=Depends
     )
     if result.modified_count != 1:
         raise HTTPException(409, "Admission state changed")
+    review_time = now()
+    final_dec = "APPROVED" if decision == "APPROVE" else "REJECTED"
     await db.interview_reentry_requests.update_one(
         {"_id": pending["_id"], "status": "PENDING"},
         {
             "$set": {
-                "status": "APPROVED" if decision == "APPROVE" else "REJECTED",
-                "reviewed_at": now(),
+                "status": final_dec,
+                "reviewed_at": review_time,
                 "reviewed_by": user.get("user_id"),
+            }
+        },
+    )
+    req_num = pending.get("request_number")
+    await db.interview_assignments.update_one(
+        {"_id": a["_id"]},
+        {
+            "$push": {
+                "attendance_events": {
+                    "event": "REENTRY_APPROVED" if decision == "APPROVE" else "REENTRY_REJECTED",
+                    "timestamp": review_time,
+                    "request_number": req_num,
+                    "note": (
+                        f"Interviewer approved re-entry request #{req_num}"
+                        if decision == "APPROVE"
+                        else f"Interviewer rejected re-entry request #{req_num}"
+                    ),
+                }
             }
         },
     )
@@ -2071,7 +2163,34 @@ async def decide_interview_threshold(
                 "finalized_at": current_time,
             }
         )
+    if decision == "TERMINATE":
+        update.update(
+            {
+                "attendance_left_at": current_time,
+                "attendanceleftat": current_time,
+                "exittime": current_time,
+                "exit_time": current_time,
+            }
+        )
     await db.assessments.update_one({"_id": assessment["_id"]}, {"$set": update})
+    if decision == "TERMINATE":
+        await db.interview_assignments.update_one(
+            {"_id": assignment["_id"]},
+            {
+                "$set": {
+                    "interview_status": "TERMINATED",
+                    "completed_at": current_time,
+                    "updated_at": current_time,
+                },
+                "$push": {
+                    "attendance_events": {
+                        "event": "INTERVIEW_TERMINATED",
+                        "timestamp": current_time,
+                        "note": "Interviewer terminated interview after violation threshold",
+                    }
+                },
+            },
+        )
     updated = await db.assessments.find_one({"_id": assessment["_id"]})
     return {"message": f"Interview threshold decision: {decision}", "assessment": clean(updated)}
 
@@ -2137,4 +2256,360 @@ async def monitor_interview_assignment(
         "assessment": clean(bridge_assessment),
         "violations": [clean(item) for item in violations],
         "warnings": [clean(item) for item in warnings],
+    }
+
+
+
+def _dt_sort_key(value):
+    if isinstance(value, datetime):
+        if value.tzinfo is not None:
+            return value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+            return parsed
+        except ValueError:
+            return datetime.max
+    return datetime.max
+
+
+def _calculate_interview_credibility(warning_count: int, violation_count: int) -> int:
+    warning_penalty = max(0, int(warning_count or 0)) * 1
+    violation_penalty = max(0, int(violation_count or 0)) * 10
+    return max(0, min(100, 100 - warning_penalty - violation_penalty))
+
+
+# INTERVIEW_CANDIDATE_REPORT_V1
+@router.get("/{interview_id}/report")
+async def get_interview_report(
+    interview_id: str,
+    user=Depends(require_role("Interviewer", "Admin")),
+):
+    """Return a comprehensive interview report matching the assessment report structure,
+    including join/leave timestamps, disconnect & re-entry request timeline,
+    and all violations with evidence availability for image proof."""
+    db = get_db()
+    uid = str(user.get("user_id") or user.get("userid") or "")
+    role = str(user.get("role") or "")
+
+    interview = await db.interviews.find_one({"interview_id": interview_id})
+    if not interview:
+        raise HTTPException(status_code=404, detail="Interview not found")
+    if role != "Admin" and str(interview.get("interviewer_id") or "") != uid:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    assignments = (
+        await db.interview_assignments.find({"interview_id": interview_id})
+        .sort("created_at", -1)
+        .to_list(500)
+    )
+
+    candidate_rows = []
+    all_starts = []
+    all_ends = []
+    total_active_violations = 0
+    total_warnings = 0
+    total_reentries = 0
+    credibility_scores = []
+
+    for a in assignments:
+        aid = a.get("assignment_id")
+        cid = str(a.get("candidate_id") or "")
+        bridge_exam_id = f"INTEX-{aid}"
+        bridge_assessment_id = f"INTASM-{aid}"
+
+        cand_doc = await db.users.find_one(
+            {"$or": [{"user_id": cid}, {"userid": cid}]}
+        ) or {}
+        bridge_exam = await db.exams.find_one(
+            {"$or": [{"examid": bridge_exam_id}, {"exam_id": bridge_exam_id}]}
+        ) or {}
+        bridge_assessment = await db.assessments.find_one(
+            {"$or": [{"assessmentid": bridge_assessment_id}, {"assessment_id": bridge_assessment_id}]}
+        ) or {}
+
+        reentry_docs = (
+            await db.interview_reentry_requests.find({"assignment_id": aid})
+            .sort("request_number", 1)
+            .to_list(200)
+        )
+        violation_docs = (
+            await db.violations.find(
+                {"$or": [{"assessmentid": bridge_assessment_id}, {"assessment_id": bridge_assessment_id}]}
+            )
+            .sort("created_at", 1)
+            .to_list(500)
+        )
+        warning_docs = (
+            await db.warnings.find(
+                {"$or": [{"assessmentid": bridge_assessment_id}, {"assessment_id": bridge_assessment_id}]}
+            )
+            .sort("created_at", 1)
+            .to_list(500)
+        )
+
+        # Resolve join / leave times
+        joined_at = (
+            a.get("first_joined_at")
+            or bridge_assessment.get("attendance_joined_at")
+            or bridge_assessment.get("attendancejoinedat")
+            or bridge_assessment.get("activetime")
+            or bridge_assessment.get("active_time")
+            or a.get("started_at")
+            or bridge_exam.get("startedat")
+            or bridge_exam.get("started_at")
+        )
+        left_at = (
+            a.get("completed_at")
+            or bridge_assessment.get("finalized_at")
+            or bridge_assessment.get("finalizedat")
+            or bridge_assessment.get("attendance_left_at")
+            or bridge_assessment.get("attendanceleftat")
+            or bridge_assessment.get("exittime")
+            or bridge_assessment.get("exit_time")
+            or bridge_exam.get("ended_at")
+            or bridge_exam.get("endedat")
+        )
+        if joined_at:
+            all_starts.append(joined_at)
+        if left_at:
+            all_ends.append(left_at)
+
+        # Format violations with review status and evidence flag
+        formatted_violations = []
+        active_violation_count = 0
+        for v in violation_docs:
+            vid = v.get("violationid") or v.get("violation_id") or ""
+            review_status = str(v.get("review_status") or v.get("reviewstatus") or "PENDING").upper()
+            if review_status not in {"REJECTED", "DISMISSED"}:
+                active_violation_count += 1
+            ev_available = bool(
+                v.get("evidenceavailable")
+                or v.get("evidence_available")
+                or v.get("evidenceobject")
+                or v.get("evidence_object")
+                or v.get("screenshotpath")
+                or v.get("screenshot_path")
+            )
+            formatted_violations.append(
+                {
+                    "violation_id": vid,
+                    "violationid": vid,
+                    "timestamp": v.get("created_at") or v.get("createdat") or v.get("timestamp"),
+                    "type": v.get("detail") or v.get("issue") or v.get("detection_type") or v.get("detectiontype") or "violation",
+                    "detail": v.get("detail") or v.get("issue") or "",
+                    "category": v.get("category") or "",
+                    "severity": v.get("severity") or "medium",
+                    "confidence": v.get("confidence"),
+                    "message": v.get("message") or v.get("detail") or "Violation recorded",
+                    "review_status": review_status,
+                    "review_reason": v.get("review_reason") or v.get("reviewreason") or "",
+                    "evidence_available": ev_available,
+                }
+            )
+
+        formatted_warnings = [
+            {
+                "warning_id": w.get("warningid") or w.get("warning_id") or "",
+                "timestamp": w.get("created_at") or w.get("createdat") or w.get("timestamp"),
+                "type": w.get("detail") or w.get("issue") or w.get("detection_type") or w.get("detectiontype") or "warning",
+                "message": w.get("message") or w.get("detail") or "Warning recorded",
+            }
+            for w in warning_docs
+        ]
+
+        warning_count = len(formatted_warnings)
+        raw_cred = bridge_assessment.get("credibilityscore")
+        if raw_cred is None:
+            raw_cred = bridge_assessment.get("credibility_score")
+        credibility_score = (
+            int(raw_cred)
+            if raw_cred is not None
+            else _calculate_interview_credibility(warning_count, active_violation_count)
+        )
+
+        # Build re-entry history
+        reentry_history = []
+        for r in reentry_docs:
+            reentry_history.append(
+                {
+                    "request_number": int(r.get("request_number") or 0),
+                    "status": str(r.get("status") or "PENDING").upper(),
+                    "disconnected_at": r.get("disconnected_at"),
+                    "requested_at": r.get("requested_at"),
+                    "reviewed_at": r.get("reviewed_at"),
+                    "rejoined_at": r.get("rejoined_at"),
+                    "reason": r.get("reason") or "",
+                    "reason_status": str(r.get("reason_status") or "NOT_RECORDED").upper(),
+                }
+            )
+
+        # Build unified chronological session timeline
+        raw_events = list(a.get("attendance_events") or [])
+        if not raw_events:
+            # Synthesize timeline from existing fields for interviews conducted before event logging
+            if a.get("started_at"):
+                raw_events.append(
+                    {
+                        "event": "INTERVIEW_STARTED",
+                        "timestamp": a.get("started_at"),
+                        "note": "Interviewer started the interview",
+                    }
+                )
+            if joined_at:
+                raw_events.append(
+                    {
+                        "event": "JOINED",
+                        "timestamp": joined_at,
+                        "note": "Candidate joined the live interview",
+                    }
+                )
+            for r in reentry_history:
+                if r.get("disconnected_at"):
+                    raw_events.append(
+                        {
+                            "event": "LEFT_DISCONNECTED",
+                            "timestamp": r.get("disconnected_at"),
+                            "request_number": r.get("request_number"),
+                            "note": "Candidate left or disconnected from the interview",
+                        }
+                    )
+                if r.get("requested_at"):
+                    raw_events.append(
+                        {
+                            "event": "REENTRY_REQUESTED",
+                            "timestamp": r.get("requested_at"),
+                            "request_number": r.get("request_number"),
+                            "note": f"Candidate submitted re-entry request #{r.get('request_number')}",
+                        }
+                    )
+                if r.get("reviewed_at"):
+                    st_r = r.get("status")
+                    raw_events.append(
+                        {
+                            "event": "REENTRY_APPROVED" if st_r == "APPROVED" else "REENTRY_REJECTED",
+                            "timestamp": r.get("reviewed_at"),
+                            "request_number": r.get("request_number"),
+                            "note": (
+                                f"Interviewer approved re-entry request #{r.get('request_number')}"
+                                + (f" — Reason: {r.get('reason')}" if r.get("reason") else "")
+                                if st_r == "APPROVED"
+                                else f"Interviewer rejected re-entry request #{r.get('request_number')}"
+                            ),
+                        }
+                    )
+                if r.get("rejoined_at"):
+                    raw_events.append(
+                        {
+                            "event": "REJOINED",
+                            "timestamp": r.get("rejoined_at"),
+                            "request_number": r.get("request_number"),
+                            "note": f"Candidate rejoined the interview (Re-entry #{r.get('request_number')})",
+                        }
+                    )
+            if left_at:
+                end_ev = (
+                    "INTERVIEW_TERMINATED"
+                    if str(a.get("interview_status") or "").upper() == "TERMINATED"
+                    else "INTERVIEW_COMPLETED"
+                )
+                raw_events.append(
+                    {
+                        "event": end_ev,
+                        "timestamp": left_at,
+                        "note": "Interview session ended",
+                    }
+                )
+
+        timeline = sorted(
+            [e for e in raw_events if e.get("timestamp")],
+            key=lambda e: _dt_sort_key(e.get("timestamp")),
+        )
+
+        # Attach recorded reasons onto REENTRY_APPROVED timeline entries if missing
+        reason_by_num = {
+            r["request_number"]: r["reason"]
+            for r in reentry_history
+            if r.get("reason")
+        }
+        for ev in timeline:
+            rnum = ev.get("request_number")
+            if rnum in reason_by_num and ev.get("event") in {"REENTRY_APPROVED", "REJOINED"}:
+                ev["recorded_reason"] = reason_by_num[rnum]
+
+        final_status = str(
+            bridge_assessment.get("finalstatus")
+            or bridge_assessment.get("final_status")
+            or a.get("interview_status")
+            or bridge_assessment.get("status")
+            or "ASSIGNED"
+        ).upper()
+
+        loc_verif = a.get("location_verification") or _location_comparison(
+            a.get("setup_location"), a.get("entry_location")
+        )
+
+        reentry_req_count = max(int(a.get("reentry_request_count") or 0), len(reentry_history))
+        reentry_ok_count = max(
+            int(a.get("successful_reentry_count") or 0),
+            sum(1 for r in reentry_history if r.get("status") == "APPROVED"),
+        )
+
+        total_active_violations += active_violation_count
+        total_warnings += warning_count
+        total_reentries += reentry_req_count
+        credibility_scores.append(credibility_score)
+
+        candidate_rows.append(
+            {
+                "assignment_id": aid,
+                "assessment_id": bridge_assessment_id,
+                "candidate_id": cid,
+                "candidate_name": cand_doc.get("name") or cand_doc.get("full_name") or cid or "Candidate",
+                "candidate_email": cand_doc.get("email") or "",
+                "date_of_birth": a.get("date_of_birth") or cand_doc.get("date_of_birth") or "",
+                "profile_picture_url": a.get("profile_picture_url") or "",
+                "selected_session_id": a.get("selected_session_id") or "",
+                "scheduled_start_at": a.get("scheduled_start_at"),
+                "scheduled_end_at": a.get("scheduled_end_at"),
+                "joined_at": joined_at,
+                "left_at": left_at,
+                "status": final_status,
+                "credibility_score": credibility_score,
+                "violation_count": active_violation_count,
+                "total_violation_records": len(formatted_violations),
+                "warning_count": warning_count,
+                "reentry_request_count": reentry_req_count,
+                "successful_reentry_count": reentry_ok_count,
+                "reentry_history": reentry_history,
+                "timeline": timeline,
+                "location_verification": loc_verif,
+                "has_resume": bool(a.get("has_resume")),
+                "resume_filename": a.get("resume_filename") or "",
+                "violations": formatted_violations,
+                "warnings": formatted_warnings,
+            }
+        )
+
+    avg_credibility = (
+        round(sum(credibility_scores) / len(credibility_scores))
+        if credibility_scores
+        else 100
+    )
+
+    return {
+        "interview": clean(interview),
+        "summary": {
+            "total_candidates": len(candidate_rows),
+            "total_violations": total_active_violations,
+            "total_warnings": total_warnings,
+            "total_reentries": total_reentries,
+            "average_credibility": avg_credibility,
+            "started_at": min(all_starts, key=_dt_sort_key) if all_starts else None,
+            "ended_at": max(all_ends, key=_dt_sort_key) if all_ends else None,
+        },
+        "candidates": candidate_rows,
     }

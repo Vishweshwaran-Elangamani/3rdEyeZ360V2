@@ -4,6 +4,7 @@ import useAuthStore from "../../store/authStore";
 import useSocket from "../../hooks/useSocket";
 import CreateInterview from "./CreateInterview";
 import InterviewCandidates from "./InterviewCandidates";
+import InterviewReportView from "../../components/interview/InterviewReportView";
 
 const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
@@ -691,7 +692,7 @@ function interviewStatusMeta(item, t) {
   return { label: "Published", color: t.accent, gradient: t.accentGradient, key: "published" };
 }
 
-function InterviewCard({ item, theme, index, onOpen }) {
+function InterviewCard({ item, theme, index, onOpen, onReport }) {
   const t = THEMES[theme];
   const [hover, setHover] = useState(false);
   const [mouse, setMouse] = useState({ x: 0.5, y: 0.5 });
@@ -992,6 +993,16 @@ function InterviewCard({ item, theme, index, onOpen }) {
             <polyline points="12 5 19 12 12 19" />
           </svg>
         </GradientButton>
+        <GhostButton
+          theme={theme}
+          onClick={(e) => {
+            e.stopPropagation();
+            onReport?.(item);
+          }}
+          style={{ flex: 1, justifyContent: "center", padding: "11px 0" }}
+        >
+          Report
+        </GhostButton>
       </div>
     </article>
   );
@@ -1014,6 +1025,7 @@ export default function InterviewerDashboard() {
   const [items, setItems] = useState([]);
   const [today, setToday] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [reportInterview, setReportInterview] = useState(null);
   const [scheduleView, setScheduleView] = useState("list");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1196,6 +1208,18 @@ export default function InterviewerDashboard() {
           setTab("interviews");
           loadInterviews();
           loadToday();
+        }}
+      />
+    );
+  }
+
+  if (reportInterview) {
+    return (
+      <InterviewReportView
+        interview={reportInterview}
+        onBack={() => {
+          setReportInterview(null);
+          loadInterviews(true);
         }}
       />
     );
@@ -2206,6 +2230,7 @@ export default function InterviewerDashboard() {
                       index={idx}
                       theme={theme}
                       onOpen={setSelected}
+                      onReport={setReportInterview}
                     />
                   ))}
                 </div>
