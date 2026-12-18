@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useSocket from "../../hooks/useSocket";
-import FloatingCameraPreview from "../candidate/FloatingCameraPreview";
 import ChatWindow from "../common/ChatWindow";
 import { startCandidateWebRTC } from "../../services/candidateWebRTC";
 
@@ -872,8 +871,6 @@ export default function InterviewWaitScreen({
         position: "relative",
       }}
     >
-      <FloatingCameraPreview />
-
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 

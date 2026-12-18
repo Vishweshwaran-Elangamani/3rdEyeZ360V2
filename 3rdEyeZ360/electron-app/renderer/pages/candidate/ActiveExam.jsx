@@ -1078,6 +1078,18 @@ export default function ActiveExam({
 
   const isTemporaryInterview = String(assessmentId || "")
     .startsWith("INTASM-IASN-");
+  const isInterviewSession = Boolean(
+    isTemporaryInterview ||
+      String(
+        exam?.source_type ||
+          assessment?.source_type ||
+          liveExam?.source_type ||
+          liveAssessment?.source_type ||
+          "",
+      ).toUpperCase() === "INTERVIEW" ||
+      String(examId || "").toUpperCase().startsWith("INTEX-") ||
+      String(assessmentId || "").toUpperCase().startsWith("INTASM-"),
+  );
 
   const exitForViolationThreshold = useCallback(
     async (payload = {}) => {
@@ -2272,7 +2284,7 @@ export default function ActiveExam({
         position: "relative",
       }}
     >
-      <FloatingCameraPreview nativeOverlay />
+      {!isInterviewSession ? <FloatingCameraPreview nativeOverlay /> : null}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 

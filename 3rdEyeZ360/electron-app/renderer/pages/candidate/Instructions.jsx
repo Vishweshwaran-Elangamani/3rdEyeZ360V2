@@ -401,7 +401,7 @@ export default function Instructions({ exam, assessment, onStart, onLogout }) {
   return (
     <main className="instructions" data-theme={theme}>
       <AnimatedBackground />
-      <FloatingCameraPreview />
+      {!isInterview ? <FloatingCameraPreview /> : null}
       <header className="instructions__header">
         <div>
           <strong className="instructions__header-title">

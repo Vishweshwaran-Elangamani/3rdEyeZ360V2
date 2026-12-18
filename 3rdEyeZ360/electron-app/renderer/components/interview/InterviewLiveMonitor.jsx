@@ -138,13 +138,28 @@ function formatCountdown(ms) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function LiveVideo({ stream, status, t }) {
+function LiveVideo({ stream, status, t, waitingForStart = false }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!ref.current) return;
     ref.current.srcObject = stream || null;
     if (stream) ref.current.play().catch(() => {});
   }, [stream]);
+
+  const badgeText = stream
+    ? waitingForStart
+      ? "● IN WAITING ROOM · LIVE"
+      : "● LIVE"
+    : waitingForStart
+      ? "● WAITING FOR CANDIDATE"
+      : "● CONNECTING";
+
+  const badgeBg = stream
+    ? t.successGradient
+    : waitingForStart
+      ? t.warningGradient
+      : t.dangerGradient;
+
   return (
     <div
       style={{
@@ -177,6 +192,7 @@ function LiveVideo({ stream, status, t }) {
             placeItems: "center",
             textAlign: "center",
             color: t.textMuted,
+            padding: 20,
           }}
         >
           <div>
@@ -209,10 +225,14 @@ function LiveVideo({ stream, status, t }) {
               </svg>
             </div>
             <b style={{ color: "#f1f3fb", fontFamily: "'Space Grotesk', sans-serif" }}>
-              Waiting for candidate camera
+              {waitingForStart
+                ? "Waiting for candidate to join the waiting room"
+                : "Waiting for candidate camera"}
             </b>
             <div style={{ marginTop: 6, fontSize: 12.5, color: "#98a0ba" }}>
-              Connection: {status}
+              {waitingForStart
+                ? "Candidate's live camera will appear here as soon as they enter the waiting screen."
+                : `Connection: ${status}`}
             </div>
           </div>
         </div>
@@ -224,7 +244,7 @@ function LiveVideo({ stream, status, t }) {
           left: 12,
           padding: "5px 11px",
           borderRadius: 999,
-          background: stream ? t.successGradient : t.dangerGradient,
+          background: badgeBg,
           color: "#ffffff",
           fontWeight: 800,
           fontSize: 11,
@@ -232,8 +252,36 @@ function LiveVideo({ stream, status, t }) {
           boxShadow: stream ? t.glowSuccess : t.glowDanger,
         }}
       >
-        {stream ? "● LIVE" : "● CONNECTING"}
+        {badgeText}
       </span>
+      {waitingForStart && stream ? (
+        <div
+          style={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            bottom: 12,
+            padding: "9px 14px",
+            borderRadius: 10,
+            background: "rgba(7, 8, 13, 0.78)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
+            border: "1px solid rgba(87, 224, 160, 0.35)",
+            color: "#d5daea",
+            fontSize: 12,
+            fontWeight: 600,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+          }}
+        >
+          <span>Candidate is ready in the waiting room.</span>
+          <span style={{ color: "#57e0a0", fontWeight: 700 }}>
+            Click Start Interview to begin the live call
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1556,11 +1604,34 @@ export default function InterviewLiveMonitor({
       : "waiting",
   };
 
+  const showNativeCall = nativeLive && (isRunning || isPaused);
+
   useEffect(() => {
-    if (socket?.connected && candidateId && assessmentId) {
-      rtc.requestStream(candidateId, assessmentId, true);
+    if (!socket?.connected || !candidateId || !assessmentId || showNativeCall) {
+      return undefined;
     }
-  }, [socket?.connected, candidateId, assessmentId, examId, interviewerId]);
+    const requestIfNeeded = () => {
+      const currentStatus = String(
+        rtc.states[String(candidateId)] || "waiting",
+      ).toLowerCase();
+      const hasStream = Boolean(rtc.streams[String(candidateId)]);
+      if (!hasStream && currentStatus !== "connecting") {
+        rtc.requestStream(candidateId, assessmentId, true);
+      }
+    };
+    requestIfNeeded();
+    const timer = setInterval(requestIfNeeded, 4000);
+    return () => clearInterval(timer);
+  }, [
+    socket?.connected,
+    candidateId,
+    assessmentId,
+    examId,
+    interviewerId,
+    showNativeCall,
+    live.stream,
+    live.status,
+  ]);
 
   const handleTerminateConfirm = async () => {
     await decide("TERMINATE");
@@ -1700,7 +1771,11 @@ export default function InterviewLiveMonitor({
                   color: t.textPrimary,
                 }}
               >
-                {nativeLive ? "Native Live Interview" : "Live Candidate Camera"}
+                {nativeLive
+                  ? showNativeCall
+                    ? "Native Live Interview"
+                    : "Candidate Waiting Room Preview"
+                  : "Live Candidate Camera"}
               </h3>
               <div style={{ color: t.textMuted, fontSize: 12, marginTop: 3 }}>
                 {candidate.email || candidate.user_email || candidateId}
@@ -1710,26 +1785,32 @@ export default function InterviewLiveMonitor({
               style={{
                 padding: "4px 10px",
                 borderRadius: 999,
-                background: t.surfaceGlass,
-                border: `1px solid ${t.border}`,
-                color: t.textMuted,
+                background: live.stream ? t.successBg : t.surfaceGlass,
+                border: `1px solid ${live.stream ? `${t.success}55` : t.border}`,
+                color: live.stream ? t.success : t.textMuted,
                 fontSize: 11,
                 fontWeight: 700,
                 textTransform: "uppercase",
               }}
             >
-              {live.status}
+              {!showNativeCall && live.stream ? "In Waiting Room" : live.status}
             </span>
           </div>
-          {nativeLive ? (
+          {showNativeCall ? (
             <div style={{ height: 560 }}>
               <NativeInterviewCall
                 assignmentId={assignmentId}
                 role="interviewer"
+                paused={isPaused}
               />
             </div>
           ) : (
-            <LiveVideo stream={live.stream} status={live.status} t={t} />
+            <LiveVideo
+              stream={live.stream}
+              status={live.status}
+              t={t}
+              waitingForStart={nativeLive && !isCompleted}
+            />
           )}
         </section>
 
