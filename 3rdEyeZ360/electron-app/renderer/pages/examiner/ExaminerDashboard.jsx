@@ -1,4 +1,4 @@
-﻿import React, {
+import React, {
   useState,
   useEffect,
   useCallback,
@@ -14,7 +14,7 @@ import AssignCandidates from "./AssignCandidates";
 import CandidateVideoTile from "../../components/CandidateVideoTile";
 import useExaminerWebRTC from "../../services/examinerWebRTC";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 
 /* ============= Theme system ============= */

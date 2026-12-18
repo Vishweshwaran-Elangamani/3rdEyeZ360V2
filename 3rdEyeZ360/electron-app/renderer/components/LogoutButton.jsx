@@ -3,7 +3,7 @@ import axios from "axios";
 import useAuthStore from "../store/authStore";
 import useExamStore from "../store/examStore";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const SCREEN_STORAGE_KEY = "app-screen";
 
 async function cleanupElectronAssessmentSession() {

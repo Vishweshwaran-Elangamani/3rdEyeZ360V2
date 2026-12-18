@@ -1,13 +1,13 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useSocket from "../../hooks/useSocket";
 import InterviewCandidateRoom from "../../components/interview/InterviewCandidateRoom";
 import LocationCapture from "../../components/interview/InterviewLocation";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const FACE_VALIDATION_API =
-  "http://127.0.0.1:5001/detect/face/reference/validate";
+  `${import.meta.env.VITE_DETECTION_URL || "http://localhost:5001"}/detect/face/reference/validate`;
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 
 const THEMES = {

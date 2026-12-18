@@ -9,7 +9,7 @@ import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import ProjectManagement from "./ProjectManagement";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 const TABS = [
   "Dashboard",

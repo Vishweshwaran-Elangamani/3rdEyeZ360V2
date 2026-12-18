@@ -3,7 +3,7 @@ import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useSocket from "../../hooks/useSocket";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 
 function pick(...values) {
   return values.find(

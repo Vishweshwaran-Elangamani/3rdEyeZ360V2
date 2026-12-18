@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import useAuthStore from "../../store/authStore";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const ALL_PROJECTS_ID = "ALL";
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 

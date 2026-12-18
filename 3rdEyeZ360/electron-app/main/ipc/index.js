@@ -1,4 +1,4 @@
-﻿const { ipcMain, BrowserWindow, powerMonitor, app } = require("electron");
+const { ipcMain, BrowserWindow, powerMonitor, app } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const { setupLockdown, removeLockdown } = require("../lockdown/window");
@@ -24,7 +24,7 @@ const {
 } = require("../services/webcam");
 const axios = require("axios");
 
-const BACKEND_URL = "http://localhost:3000";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:3000";
 const DETECTION_URL = process.env.DETECTION_URL || "http://127.0.0.1:5001";
 
 const TYPING_GRACE_MS = 7000;

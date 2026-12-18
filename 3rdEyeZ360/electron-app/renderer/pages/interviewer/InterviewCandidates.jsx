@@ -5,7 +5,7 @@ import useSocket, { getSocket } from "../../hooks/useSocket";
 import { LocationMap } from "../../components/interview/InterviewLocation";
 import InterviewLiveMonitor from "../../components/interview/InterviewLiveMonitor";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const ALL_PROJECTS_ID = "ALL";
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 

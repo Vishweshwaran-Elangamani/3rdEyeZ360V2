@@ -4,7 +4,7 @@ import useAuthStore from "../../store/authStore";
 import useExamStore from "../../store/examStore";
 import useSocket from "../../hooks/useSocket";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 const ALL_PROJECTS_ID = "ALL";
 

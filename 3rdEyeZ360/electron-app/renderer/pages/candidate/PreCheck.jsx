@@ -966,7 +966,7 @@ export default function PreCheck({
     setIdentityReferenceLoading(true);
     try {
       const response = await fetch(
-        `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+        `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
         {
           method: "GET",
           headers: { Authorization: `Bearer ${token}` },
@@ -983,7 +983,7 @@ export default function PreCheck({
         const match = savedPhoto.match(/^data:image[/](?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
         if (match) {
           const migrated = await fetch(
-            `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+            `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -999,7 +999,7 @@ export default function PreCheck({
             throw new Error(details.detail || "Existing interview photo could not be linked to biometric monitoring.");
           }
           referenceResponse = await fetch(
-            `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+            `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
             {headers: {Authorization: `Bearer ${token}`}, cache: "no-store"},
           );
         } else {
@@ -1177,7 +1177,7 @@ export default function PreCheck({
   const checkInternet = useCallback(async () => {
     let online = false;
     try {
-      const response = await fetch("http://localhost:3000/health", {
+      const response = await fetch(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/health`, {
         cache: "no-store",
       });
       online = response.ok;
@@ -1396,7 +1396,7 @@ export default function PreCheck({
     try {
       const image = captureImage();
       const response = await fetch(
-        "http://127.0.0.1:5001/detect/face/reference/validate",
+        `${import.meta.env.VITE_DETECTION_URL || "http://localhost:5001"}/detect/face/reference/validate`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1483,7 +1483,7 @@ export default function PreCheck({
           throw new Error("Interview assessment ID missing for biometric reference.");
         }
         const identityResponse = await fetch(
-          `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+          `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -1499,7 +1499,7 @@ export default function PreCheck({
         const assessmentId = examView.assessmentid;
 
         const storedResponse = await fetch(
-          `http://127.0.0.1:3000/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
+          `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/assessments/${encodeURIComponent(assessmentId)}/identity-reference`,
           {
             method: "POST",
             headers: {

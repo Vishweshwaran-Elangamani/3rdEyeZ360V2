@@ -9,7 +9,7 @@ import ChatWindow from "../../components/common/ChatWindow";
 import { startCandidateWebRTC, stopCandidateWebRTC } from "../../services/candidateWebRTC";
 import { stopCameraStream, startMonitoringCapture, getMonitoringCaptureState } from "../../services/cameraStream";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 
 const TERMINAL_ASSESSMENT_STATUSES = new Set(["TERMINATED", "COMPLETED"]);

@@ -5,7 +5,7 @@ import useSocket from "../../hooks/useSocket";
 import CreateInterview from "./CreateInterview";
 import InterviewCandidates from "./InterviewCandidates";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 
 /* ============= Theme system (matched to ExaminerDashboard.jsx) ============= */

@@ -5,7 +5,7 @@ import useExamStore from "../store/examStore";
 import appIcon from "../../assets/icons/app-icon (2).png";
 import "../styles/Login.css";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 
 const LOCK_STATE = {
   IDLE: "idle",

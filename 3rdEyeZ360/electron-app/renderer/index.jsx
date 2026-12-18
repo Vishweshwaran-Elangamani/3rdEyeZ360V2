@@ -76,7 +76,7 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 
 const FLOW_SCREENS = new Set([
   "candidate-dashboard",

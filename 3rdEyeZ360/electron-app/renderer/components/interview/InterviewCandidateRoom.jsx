@@ -7,7 +7,7 @@ import ActiveExam from "../../pages/candidate/ActiveExam";
 import InterviewWaitScreen from "./InterviewWaitScreen";
 import { captureDeviceLocation } from "./InterviewLocation";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const inFlightCandidateFlow = new Map();
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 

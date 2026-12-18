@@ -7,7 +7,7 @@ import useSocket from "../../hooks/useSocket";
 import ChatWindow from "../../components/common/ChatWindow";
 import { startCandidateWebRTC } from "../../services/candidateWebRTC";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 
 /* ============= Theme system ============= */

@@ -3,7 +3,7 @@ import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useSocket from "../../hooks/useSocket";
 
-const API = "http://localhost:3000";
+const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const THEME_STORAGE_KEY = "3rdeyez360.theme";
 const MAX_CANDIDATES_PER_EXAM = 25;
 const ALL_PROJECTS_ID = "ALL";
