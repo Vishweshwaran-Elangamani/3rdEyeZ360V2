@@ -5,6 +5,7 @@ import path from 'path'
 export default defineConfig({
   plugins: [react()],
   root: 'renderer',
+  envDir: '..',
   base: './',
   build: {
     outDir: '../dist-renderer',
