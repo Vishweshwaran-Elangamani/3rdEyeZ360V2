@@ -3,7 +3,10 @@ import axios from "axios";
 import useAuthStore from "../../store/authStore";
 import useSocket, { getSocket } from "../../hooks/useSocket";
 import { LocationMap } from "../../components/interview/InterviewLocation";
-import InterviewLiveMonitor from "../../components/interview/InterviewLiveMonitor";
+import InterviewLiveMonitor, {
+  InterviewAlertsPanel,
+  useInterviewMonitor,
+} from "../../components/interview/InterviewLiveMonitor";
 
 const API = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
 const ALL_PROJECTS_ID = "ALL";
@@ -560,12 +563,18 @@ export default function InterviewCandidates({ interview, onBack }) {
   const [candidateSearch, setCandidateSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [showDetails, setShowDetails] = useState(false);
-  const [resumePanelOpen, setResumePanelOpen] = useState(false);
-  const [resumeWide, setResumeWide] = useState(false);
+  const [rightPanelTab, setRightPanelTab] = useState("details");
+  const [alertsSubTab, setAlertsSubTab] = useState("violations");
+  const [panelWide, setPanelWide] = useState(false);
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeError, setResumeError] = useState("");
   const [resumeData, setResumeData] = useState(null);
   const [resumeBlobUrl, setResumeBlobUrl] = useState("");
+
+  const monitor = useInterviewMonitor(opened?.assignment_id || null);
+  const isSplitPanel = rightPanelTab === "resume" || rightPanelTab === "alerts";
+  const totalAlertsCount =
+    (monitor.violations?.length || 0) + (monitor.warnings?.length || 0);
 
   useEffect(() => {
     return () => {
@@ -575,15 +584,21 @@ export default function InterviewCandidates({ interview, onBack }) {
 
   const closeRightPanel = useCallback(() => {
     setShowDetails(false);
-    setResumePanelOpen(false);
+    setRightPanelTab("details");
     setResumeError("");
+  }, []);
+
+  const openAlertsPanel = useCallback((subTab = "violations") => {
+    setShowDetails(true);
+    setRightPanelTab("alerts");
+    setAlertsSubTab(subTab);
   }, []);
 
   const openResumePanel = useCallback(
     async (assignmentId) => {
       if (!assignmentId) return;
       setShowDetails(true);
-      setResumePanelOpen(true);
+      setRightPanelTab("resume");
       // Reuse already-loaded resume for the same assignment
       if (resumeData && resumeData.assignment_id === assignmentId && resumeBlobUrl) {
         return;
@@ -1079,7 +1094,7 @@ export default function InterviewCandidates({ interview, onBack }) {
             onClick={() => {
               setOpened(null);
               setShowDetails(false);
-              setResumePanelOpen(false);
+              setRightPanelTab("details");
               setError("");
               setNotice("");
               load({ silent: true });
@@ -1185,15 +1200,73 @@ export default function InterviewCandidates({ interview, onBack }) {
             <GhostButton
               theme={theme}
               onClick={() => {
-                if (showDetails) {
+                if (showDetails && rightPanelTab === "alerts") {
                   closeRightPanel();
                 } else {
-                  setResumePanelOpen(false);
+                  openAlertsPanel(alertsSubTab);
+                }
+              }}
+              style={
+                showDetails && rightPanelTab === "alerts"
+                  ? {
+                      background: t.dangerBg,
+                      borderColor: `${t.danger}88`,
+                      color: t.danger,
+                    }
+                  : undefined
+              }
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              Violation &amp; Warning
+              {totalAlertsCount > 0 ? (
+                <span
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    padding: "0 5px",
+                    borderRadius: 999,
+                    background:
+                      (monitor.violations?.length || 0) > 0
+                        ? t.dangerGradient
+                        : t.warningGradient,
+                    color: "#fff",
+                    fontSize: 10,
+                    fontWeight: 800,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {totalAlertsCount}
+                </span>
+              ) : null}
+            </GhostButton>
+
+            <GhostButton
+              theme={theme}
+              onClick={() => {
+                if (showDetails && rightPanelTab === "details") {
+                  closeRightPanel();
+                } else {
+                  setRightPanelTab("details");
                   setShowDetails(true);
                 }
               }}
               style={
-                showDetails
+                showDetails && rightPanelTab === "details"
                   ? {
                       background: t.accentSoft,
                       borderColor: t.borderAccent,
@@ -1215,8 +1288,11 @@ export default function InterviewCandidates({ interview, onBack }) {
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <line x1="15" y1="3" x2="15" y2="21" />
               </svg>
-              {showDetails ? "Hide Details" : "Candidate Details"}
-              {!showDetails && Number(admission?.reasons_pending || 0) > 0 ? (
+              {showDetails && rightPanelTab === "details"
+                ? "Hide Details"
+                : "Candidate Details"}
+              {(!showDetails || rightPanelTab !== "details") &&
+              Number(admission?.reasons_pending || 0) > 0 ? (
                 <span
                   style={{
                     minWidth: 18,
@@ -1354,21 +1430,24 @@ export default function InterviewCandidates({ interview, onBack }) {
             <InterviewLiveMonitor
               assignmentId={opened.assignment_id}
               theme={theme}
-              compactMode={resumePanelOpen}
+              compactMode={showDetails && isSplitPanel}
+              monitor={monitor}
+              hideInlineAlerts={true}
+              onOpenAlerts={openAlertsPanel}
             />
           </div>
 
-          {/* RIGHT: Docked Candidate Details / Side-by-Side Resume Panel */}
+          {/* RIGHT: Docked Candidate Details / Side-by-Side Resume / Violation & Warning Split Panel */}
           {showDetails ? (
             <aside
               style={{
-                width: resumePanelOpen
-                  ? resumeWide
+                width: isSplitPanel
+                  ? panelWide
                     ? "min(680px, 52vw)"
                     : "min(540px, 44vw)"
                   : 390,
-                maxWidth: resumePanelOpen ? "54vw" : "36vw",
-                minWidth: resumePanelOpen ? 400 : 330,
+                maxWidth: isSplitPanel ? "54vw" : "36vw",
+                minWidth: isSplitPanel ? 400 : 330,
                 flexShrink: 0,
                 borderLeft: `1px solid ${t.border}`,
                 background: t.panelBg,
@@ -1381,7 +1460,7 @@ export default function InterviewCandidates({ interview, onBack }) {
                 transition: "width 0.25s ease",
               }}
             >
-              {/* Docked Panel Header with Details | Resume Switcher */}
+              {/* Docked Panel Header with Details | Resume | Violation & Warning Switcher */}
               <div
                 style={{
                   display: "flex",
@@ -1391,6 +1470,7 @@ export default function InterviewCandidates({ interview, onBack }) {
                   padding: "12px 16px",
                   borderBottom: `1px solid ${t.border}`,
                   flexShrink: 0,
+                  flexWrap: "wrap",
                 }}
               >
                 <div
@@ -1405,13 +1485,15 @@ export default function InterviewCandidates({ interview, onBack }) {
                 >
                   <button
                     type="button"
-                    onClick={() => setResumePanelOpen(false)}
+                    onClick={() => setRightPanelTab("details")}
                     style={{
-                      padding: "5px 11px",
+                      padding: "5px 10px",
                       borderRadius: 7,
                       border: "none",
-                      background: !resumePanelOpen ? t.accentSoft : "transparent",
-                      color: !resumePanelOpen ? t.accent : t.textMuted,
+                      background:
+                        rightPanelTab === "details" ? t.accentSoft : "transparent",
+                      color:
+                        rightPanelTab === "details" ? t.accent : t.textMuted,
                       fontSize: 11.5,
                       fontWeight: 700,
                       cursor: "pointer",
@@ -1425,11 +1507,13 @@ export default function InterviewCandidates({ interview, onBack }) {
                       type="button"
                       onClick={() => openResumePanel(opened.assignment_id)}
                       style={{
-                        padding: "5px 11px",
+                        padding: "5px 10px",
                         borderRadius: 7,
                         border: "none",
-                        background: resumePanelOpen ? t.accentSoft : "transparent",
-                        color: resumePanelOpen ? t.accent : t.textMuted,
+                        background:
+                          rightPanelTab === "resume" ? t.accentSoft : "transparent",
+                        color:
+                          rightPanelTab === "resume" ? t.accent : t.textMuted,
                         fontSize: 11.5,
                         fontWeight: 700,
                         cursor: "pointer",
@@ -1442,48 +1526,96 @@ export default function InterviewCandidates({ interview, onBack }) {
                       Resume
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setRightPanelTab("alerts")}
+                    style={{
+                      padding: "5px 10px",
+                      borderRadius: 7,
+                      border: "none",
+                      background:
+                        rightPanelTab === "alerts" ? t.dangerBg : "transparent",
+                      color:
+                        rightPanelTab === "alerts" ? t.danger : t.textMuted,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      fontFamily: "'Inter', sans-serif",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                    }}
+                  >
+                    <span>Violation &amp; Warning</span>
+                    {totalAlertsCount > 0 ? (
+                      <span
+                        style={{
+                          minWidth: 16,
+                          height: 16,
+                          padding: "0 4px",
+                          borderRadius: 999,
+                          background:
+                            rightPanelTab === "alerts"
+                              ? t.danger
+                              : t.surfaceGlassHover,
+                          color:
+                            rightPanelTab === "alerts"
+                              ? "#fff"
+                              : t.textSecondary,
+                          fontSize: 9.5,
+                          fontWeight: 800,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {totalAlertsCount}
+                      </span>
+                    ) : null}
+                  </button>
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  {resumePanelOpen && resumeData ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setResumeWide((w) => !w)}
-                        title={resumeWide ? "Compact width" : "Expand width"}
-                        style={{
-                          height: 28,
-                          padding: "0 9px",
-                          borderRadius: 8,
-                          border: `1px solid ${t.border}`,
-                          background: t.surfaceGlass,
-                          color: t.textSecondary,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {resumeWide ? "Compact" : "Wide"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={downloadResume}
-                        title="Download resume"
-                        style={{
-                          height: 28,
-                          padding: "0 10px",
-                          borderRadius: 8,
-                          border: "none",
-                          background: t.accentGradient,
-                          color: "#fff",
-                          fontSize: 11,
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Download
-                      </button>
-                    </>
+                  {(rightPanelTab === "resume" && resumeData) ||
+                  rightPanelTab === "alerts" ? (
+                    <button
+                      type="button"
+                      onClick={() => setPanelWide((w) => !w)}
+                      title={panelWide ? "Compact width" : "Expand width"}
+                      style={{
+                        height: 28,
+                        padding: "0 9px",
+                        borderRadius: 8,
+                        border: `1px solid ${t.border}`,
+                        background: t.surfaceGlass,
+                        color: t.textSecondary,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {panelWide ? "Compact" : "Wide"}
+                    </button>
+                  ) : null}
+                  {rightPanelTab === "resume" && resumeData ? (
+                    <button
+                      type="button"
+                      onClick={downloadResume}
+                      title="Download resume"
+                      style={{
+                        height: 28,
+                        padding: "0 10px",
+                        borderRadius: 8,
+                        border: "none",
+                        background: t.accentGradient,
+                        color: "#fff",
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Download
+                    </button>
                   ) : null}
                   <button
                     type="button"
@@ -1510,7 +1642,7 @@ export default function InterviewCandidates({ interview, onBack }) {
                 </div>
               </div>
 
-              {resumePanelOpen ? (
+              {rightPanelTab === "resume" ? (
                 <div
                   style={{
                     flex: 1,
@@ -1629,6 +1761,14 @@ export default function InterviewCandidates({ interview, onBack }) {
                     ) : null}
                   </div>
                 </div>
+              ) : rightPanelTab === "alerts" ? (
+                <InterviewAlertsPanel
+                  monitor={monitor}
+                  theme={theme}
+                  activeSubTab={alertsSubTab}
+                  onSubTabChange={setAlertsSubTab}
+                  isWide={panelWide}
+                />
               ) : (
               <div
                 style={{
