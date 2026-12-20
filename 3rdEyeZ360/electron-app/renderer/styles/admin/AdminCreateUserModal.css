@@ -1,0 +1,155 @@
+/* Admin Create User Modal — Semantic BEM + Theme Tokens */
+
+.adm-create-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--t-overlay);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+.adm-create-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--t-surface-elevated);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--t-border-strong);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 45%);
+  animation: modalEnter 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.adm-create-modal__title {
+  font-size: 19px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--t-text-primary);
+  font-family: "Space Grotesk", sans-serif;
+  letter-spacing: -0.3px;
+}
+
+.adm-create-modal__sub {
+  font-size: 12.5px;
+  color: var(--t-text-muted);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.adm-create-modal__error {
+  background: var(--t-danger-bg);
+  border: 1px solid color-mix(in srgb, var(--t-danger) 33%, transparent);
+  color: var(--t-danger);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 600;
+}
+
+.adm-create-modal__error-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.adm-create-modal__success {
+  background: var(--t-success-bg);
+  border: 1px solid color-mix(in srgb, var(--t-success) 33%, transparent);
+  color: var(--t-success);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.adm-create-modal__field {
+  margin-bottom: 14px;
+}
+
+.adm-create-modal__role-field {
+  margin-bottom: 4px;
+}
+
+.adm-create-modal__label {
+  font-size: 11px;
+  color: var(--t-text-muted);
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.adm-create-modal__input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  color: var(--t-text-primary);
+  background: var(--t-input-bg);
+  border: 1px solid var(--t-border);
+  border-radius: 10px;
+  outline: none;
+  font-family: Inter, sans-serif;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.adm-create-modal__input:focus {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 3px var(--t-accent-soft);
+}
+
+.adm-create-modal__input--disabled {
+  background: var(--t-surface-glass);
+  color: var(--t-text-muted);
+  cursor: not-allowed;
+}
+
+.adm-create-modal__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.adm-create-modal__cancel-btn {
+  flex: 1;
+  padding: 11px 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  border-radius: 11px;
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  border: 1px solid var(--t-border-strong);
+  font-family: Inter, sans-serif;
+  cursor: pointer;
+}
+
+.adm-create-modal__cancel-btn:disabled {
+  cursor: not-allowed;
+}
+
+.adm-create-modal__submit-btn {
+  flex: 1;
+  padding: 11px 0;
+}
+
+.adm-create-modal__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}

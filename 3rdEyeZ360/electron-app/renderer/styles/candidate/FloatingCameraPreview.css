@@ -1,0 +1,98 @@
+/* Candidate Floating Camera Preview — Semantic BEM */
+
+.floating-cam__hidden-video {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.floating-cam {
+  position: fixed;
+  left: var(--cam-x, 18px);
+  top: var(--cam-y, 18px);
+  width: 272px;
+  height: 204px;
+  z-index: 900;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgb(160 101 255 / 55%);
+  background: #090c16;
+  box-shadow:
+    0 18px 48px rgb(0 0 0 / 52%),
+    0 0 0 1px rgb(91 140 255 / 12%);
+  user-select: none;
+}
+
+.floating-cam__header {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 11px;
+  cursor: grab;
+  background: linear-gradient(90deg, rgb(91 140 255 / 22%), rgb(160 101 255 / 18%));
+  color: #f4f6ff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  touch-action: none;
+}
+
+.floating-cam__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.floating-cam__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.floating-cam__dot--live {
+  background: #31d39a;
+  box-shadow: 0 0 10px #31d39a;
+}
+
+.floating-cam__dot--offline {
+  background: #ff6b7a;
+}
+
+.floating-cam__reset {
+  border: 0;
+  background: rgb(255 255 255 / 8%);
+  color: #dfe5ff;
+  border-radius: 7px;
+  width: 25px;
+  height: 25px;
+  cursor: pointer;
+}
+
+.floating-cam__stage {
+  height: 168px;
+  position: relative;
+  background: #020307;
+}
+
+.floating-cam__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.floating-cam__fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  text-align: center;
+  color: #aeb7d0;
+  background: linear-gradient(145deg, #0d1120, #090b13);
+  font-size: 12.5px;
+  line-height: 1.5;
+}

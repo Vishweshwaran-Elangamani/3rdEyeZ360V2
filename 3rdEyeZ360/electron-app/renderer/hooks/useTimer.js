@@ -1,29 +1,32 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 
 export function useTimer(durationMinutes, onExpire) {
-  const [timeLeft, setTimeLeft] = useState((Number(durationMinutes) || 0) * 60);
+  const initialSeconds = (Number(durationMinutes) || 0) * 60;
+  const [timerState, setTimerState] = useState(() => ({
+    duration: durationMinutes,
+    seconds: initialSeconds,
+  }));
   const intervalRef = useRef(null);
 
-  useEffect(() => {
-    setTimeLeft((Number(durationMinutes) || 0) * 60);
-  }, [durationMinutes]);
+  const timeLeft = timerState.duration === durationMinutes ? timerState.seconds : initialSeconds;
 
   useEffect(() => {
-    clearInterval(intervalRef.current);
+    window.clearInterval(intervalRef.current);
 
-    intervalRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(intervalRef.current);
+    intervalRef.current = window.setInterval(() => {
+      setTimerState((prev) => {
+        const current = prev.duration === durationMinutes ? prev.seconds : initialSeconds;
+        if (current <= 1) {
+          window.clearInterval(intervalRef.current);
           if (onExpire) onExpire();
-          return 0;
+          return { duration: durationMinutes, seconds: 0 };
         }
-        return prev - 1;
+        return { duration: durationMinutes, seconds: current - 1 };
       });
     }, 1000);
 
-    return () => clearInterval(intervalRef.current);
-  }, [onExpire]);
+    return () => window.clearInterval(intervalRef.current);
+  }, [durationMinutes, initialSeconds, onExpire]);
 
   const formatted = useMemo(() => {
     const h = Math.floor(timeLeft / 3600);

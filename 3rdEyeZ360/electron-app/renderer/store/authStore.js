@@ -61,20 +61,15 @@ const useAuthStore = create(
         },
 
         setAuth: (payloadOrUser, accessTokenArg, refreshTokenArg) => {
-          let user = null;
-          let accessToken = null;
-          let refreshToken = null;
-
-          if (accessTokenArg !== undefined || refreshTokenArg !== undefined) {
-            user = payloadOrUser ?? null;
-            accessToken = accessTokenArg ?? null;
-            refreshToken = refreshTokenArg ?? null;
-          } else {
-            const payload = payloadOrUser ?? {};
-            user = payload.user ?? null;
-            accessToken = payload.accessToken ?? payload.access_token ?? null;
-            refreshToken = payload.refreshToken ?? payload.refresh_token ?? null;
-          }
+          const isPositional = accessTokenArg !== undefined || refreshTokenArg !== undefined;
+          const payload = isPositional ? {} : (payloadOrUser ?? {});
+          const user = isPositional ? (payloadOrUser ?? null) : (payload.user ?? null);
+          const accessToken = isPositional
+            ? (accessTokenArg ?? null)
+            : (payload.accessToken ?? payload.access_token ?? null);
+          const refreshToken = isPositional
+            ? (refreshTokenArg ?? null)
+            : (payload.refreshToken ?? payload.refresh_token ?? null);
 
           set({
             user,
@@ -138,10 +133,10 @@ const useAuthStore = create(
           }
           state?.setHasHydrated(true);
         },
-      }
+      },
     ),
-    { name: "auth-store" }
-  )
+    { name: "auth-store" },
+  ),
 );
 
 export default useAuthStore;

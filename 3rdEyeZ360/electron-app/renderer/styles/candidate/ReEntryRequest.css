@@ -1,0 +1,16 @@
+/* Candidate Re-entry Request — Semantic BEM + Theme Tokens */
+
+.reentry-request__textarea {
+  width: 100%;
+  background: var(--surface-2, var(--t-input-bg));
+  border: 1px solid var(--border, var(--t-border));
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--text, var(--t-text-primary));
+  font-size: 14px;
+  resize: none;
+  outline: none;
+  font-family: Inter, sans-serif;
+  line-height: 1.6;
+  box-sizing: border-box;
+}

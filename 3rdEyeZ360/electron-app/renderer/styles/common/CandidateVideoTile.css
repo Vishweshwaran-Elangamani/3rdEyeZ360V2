@@ -1,0 +1,139 @@
+/* Candidate Live Video Tile — Semantic BEM + Theme Tokens */
+
+.cand-video-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 150px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 2px solid var(--t-border-strong);
+  background-color: #080a12;
+  cursor: pointer;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.cand-video-tile--live {
+  border-color: var(--t-success);
+}
+
+.cand-video-tile--selected {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-accent) 15%, transparent);
+}
+
+.cand-video-tile__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background-color: #080a12;
+  display: block;
+}
+
+.cand-video-tile__video--hidden {
+  display: none;
+}
+
+.cand-video-tile__placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--t-text-muted);
+  background: linear-gradient(135deg, #101421, #080a12);
+}
+
+.cand-video-tile[data-theme="light"] .cand-video-tile__placeholder,
+[data-theme="light"] .cand-video-tile__placeholder {
+  background: linear-gradient(135deg, #eef1fb, #dfe5f5);
+}
+
+.cand-video-tile__avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+  background: var(--t-accent-gradient-soft);
+  border: 1px solid var(--t-border-accent);
+  color: var(--t-accent);
+}
+
+.cand-video-tile__status-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t-text-muted);
+}
+
+.cand-video-tile__footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 34px 12px 11px;
+  background: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 84%) 72%);
+  color: #fff;
+  text-align: left;
+  pointer-events: none;
+}
+
+.cand-video-tile__footer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cand-video-tile__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cand-video-tile__dot--live {
+  background-color: #3ecf8e;
+  box-shadow: 0 0 8px #3ecf8e;
+}
+
+.cand-video-tile__dot--offline {
+  background-color: #74809b;
+}
+
+.cand-video-tile__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 750;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+}
+
+.cand-video-tile__badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.cand-video-tile__badge--live {
+  color: #7ff0b8;
+}
+
+.cand-video-tile__badge--offline {
+  color: rgb(255 255 255 / 65%);
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 
-const SOCKET_URL = (import.meta.env.VITE_BACKEND_URL || "http://localhost:3000");
+const SOCKET_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
 let socketInstance = null;
 let activeToken = null;
@@ -70,7 +70,7 @@ export function disconnectSocket(force = false) {
 }
 
 export function useSocket(token) {
-  const [socket, setSocket] = useState(() => socketInstance);
+  const [socket, setSocket] = useState(() => (token ? socketInstance : null));
 
   useEffect(() => {
     subscriberCount += 1;
@@ -83,8 +83,8 @@ export function useSocket(token) {
   useEffect(() => {
     if (!token) {
       disconnectSocket(true);
-      setSocket(null);
-      return;
+      const clearTimer = window.setTimeout(() => setSocket(null), 0);
+      return () => window.clearTimeout(clearTimer);
     }
 
     const tokenChanged = activeToken !== token;
@@ -110,10 +110,12 @@ export function useSocket(token) {
       }
     }
 
-    setSocket(socketInstance);
+    const nextSocket = socketInstance;
+    const syncTimer = window.setTimeout(() => setSocket(nextSocket), 0);
+    return () => window.clearTimeout(syncTimer);
   }, [token]);
 
-  return socket;
+  return token ? socket : null;
 }
 
 export default useSocket;

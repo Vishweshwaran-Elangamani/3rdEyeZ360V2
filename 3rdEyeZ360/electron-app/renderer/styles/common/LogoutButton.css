@@ -1,0 +1,17 @@
+/* Shared Logout Button — Semantic BEM */
+
+.logout-btn {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid #3a4057;
+  background: #1a1d27;
+  color: #e8eaf0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logout-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}

@@ -1,0 +1,89 @@
+/* Native WebRTC Interview Call — Semantic BEM */
+
+.iv-call {
+  background: #101626;
+  color: #fff;
+  border-radius: 14px;
+  padding: 16px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.iv-call__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.iv-call__stage {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  background: #030712;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.iv-call__remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.iv-call__paused-overlay {
+  position: absolute;
+  inset: 0;
+  background: #111827ee;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 22px;
+  z-index: 3;
+}
+
+.iv-call__pip {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 180px;
+  height: 110px;
+  background: #1f2937;
+  border: 2px solid #5b6a8b;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.iv-call__self-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.iv-call__controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.iv-call__btn {
+  border: 1px solid #4b5675;
+  border-radius: 25px;
+  background: #222b46;
+  color: #fff;
+  padding: 11px 16px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.iv-call__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.iv-call__error {
+  color: #fca5a5;
+}

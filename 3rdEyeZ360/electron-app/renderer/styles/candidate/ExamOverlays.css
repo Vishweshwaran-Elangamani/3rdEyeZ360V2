@@ -1,0 +1,422 @@
+/* Active Exam Overlays & Modals — Semantic BEM + Theme Tokens */
+
+/* ---- Violation Threshold Removal Dialog ---- */
+
+.exam-overlays__removal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  background: var(--t-overlay);
+  backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn 0.3s ease;
+}
+
+.exam-overlays__removal-card {
+  width: min(620px, 100%);
+  padding: 32px;
+  border-radius: 24px;
+  background: var(--t-surface-solid);
+  border: 2px solid color-mix(in srgb, var(--t-danger) 53%, transparent);
+  box-shadow:
+    0 34px 100px rgb(0 0 0 / 72%),
+    0 0 58px color-mix(in srgb, var(--t-danger) 16%, transparent);
+  text-align: center;
+}
+
+.exam-overlays__removal-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--t-danger-gradient);
+  box-shadow: 0 14px 38px color-mix(in srgb, var(--t-danger) 33%, transparent);
+}
+
+.exam-overlays__removal-kicker {
+  color: var(--t-danger);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.exam-overlays__removal-title {
+  margin: 10px 0 0;
+  color: var(--t-text-primary);
+  font-size: 28px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+  letter-spacing: -0.5px;
+}
+
+.exam-overlays__removal-desc {
+  margin: 15px auto 0;
+  max-width: 520px;
+  color: var(--t-text-secondary);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.exam-overlays__removal-pill {
+  margin: 20px auto 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--t-danger-bg);
+  border: 1px solid color-mix(in srgb, var(--t-danger) 33%, transparent);
+  color: var(--t-text-primary);
+  font-weight: 800;
+}
+
+.exam-overlays__removal-note {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+  color: var(--t-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.exam-overlays__removal-btn {
+  margin-top: 22px;
+  min-width: 220px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--t-danger-gradient);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--t-danger) 25%, transparent);
+  color: #fff;
+  cursor: pointer;
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.exam-overlays__removal-hint {
+  margin-top: 12px;
+  color: var(--t-text-muted);
+  font-size: 10.5px;
+}
+
+/* ---- My Violations History Modal ---- */
+
+.exam-overlays__modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: var(--t-overlay);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.exam-overlays__violations-card {
+  width: min(720px, 100%);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--t-surface-solid);
+  border: 1px solid var(--t-border-strong);
+  box-shadow: 0 28px 80px rgb(0 0 0 / 50%);
+}
+
+.exam-overlays__violations-head {
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid var(--t-border);
+}
+
+.exam-overlays__violations-title {
+  color: var(--t-text-primary);
+  font-size: 17px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.exam-overlays__violations-sub {
+  margin-top: 4px;
+  color: var(--t-text-muted);
+  font-size: 11.5px;
+}
+
+.exam-overlays__violations-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.exam-overlays__count-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.exam-overlays__count-pill--warn {
+  background: var(--t-warning-bg);
+  border: 1px solid color-mix(in srgb, var(--t-warning) 33%, transparent);
+  color: var(--t-warning);
+}
+
+.exam-overlays__count-pill--ok {
+  background: var(--t-success-bg);
+  border: 1px solid color-mix(in srgb, var(--t-success) 33%, transparent);
+  color: var(--t-success);
+}
+
+.exam-overlays__close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  cursor: pointer;
+  font-size: 18px;
+}
+
+.exam-overlays__violations-body {
+  padding: 18px;
+  overflow-y: auto;
+  min-height: 180px;
+}
+
+.exam-overlays__loading {
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--t-text-muted);
+  font-size: 12.5px;
+}
+
+.exam-overlays__error {
+  padding: 14px;
+  border-radius: 11px;
+  background: var(--t-danger-bg);
+  border: 1px solid color-mix(in srgb, var(--t-danger) 33%, transparent);
+  color: var(--t-danger);
+  font-size: 12.5px;
+}
+
+.exam-overlays__empty {
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--t-text-muted);
+}
+
+.exam-overlays__empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--t-success-bg);
+  color: var(--t-success);
+  margin-bottom: 10px;
+}
+
+.exam-overlays__empty-title {
+  color: var(--t-text-primary);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.exam-overlays__empty-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+
+.exam-overlays__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.exam-overlays__item {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--t-warning-bg);
+  border: 1px solid color-mix(in srgb, var(--t-warning) 27%, transparent);
+  display: grid;
+  grid-template-columns: minmax(140px, 0.8fr) minmax(220px, 1.5fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.exam-overlays__item-label {
+  color: var(--t-text-muted);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.exam-overlays__item-type {
+  margin-top: 5px;
+  color: var(--t-warning);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.exam-overlays__item-msg {
+  margin-top: 5px;
+  color: var(--t-text-primary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.exam-overlays__item-time {
+  color: var(--t-text-muted);
+  font-size: 10.5px;
+  font-family: "JetBrains Mono", monospace;
+  white-space: nowrap;
+}
+
+.exam-overlays__violations-footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--t-border);
+  color: var(--t-text-muted);
+  font-size: 10.5px;
+}
+
+.exam-overlays__strong {
+  color: var(--t-text-primary);
+}
+
+/* ---- Five-Minute Warning Toast ---- */
+
+.exam-overlays__time-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: min(300px, calc(100vw - 32px));
+  min-height: 44px;
+  padding: 8px 9px 8px 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--t-warning) 53%, transparent);
+  box-shadow:
+    0 10px 28px rgb(0 0 0 / 35%),
+    0 0 14px color-mix(in srgb, var(--t-warning) 13%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--t-surface-elevated);
+  backdrop-filter: blur(18px);
+  animation: fadeIn 0.25s ease;
+}
+
+.exam-overlays__time-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--t-warning-gradient);
+}
+
+.exam-overlays__time-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.exam-overlays__time-kicker {
+  color: var(--t-warning);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.exam-overlays__time-msg {
+  margin-top: 3px;
+  color: var(--t-text-primary);
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+  line-height: 1.2;
+}
+
+.exam-overlays__time-dismiss {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 7px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* ---- Terminal Return Button ---- */
+
+.exam-overlays__return-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 120;
+}
+
+.exam-overlays__return-btn {
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--t-accent-gradient);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-family: Inter, sans-serif;
+  letter-spacing: 0.3px;
+  box-shadow: var(--t-glow-accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.exam-overlays__return-btn:disabled {
+  cursor: wait;
+}
+
+.exam-overlays__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}

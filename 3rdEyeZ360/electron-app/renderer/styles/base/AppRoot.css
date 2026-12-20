@@ -1,0 +1,12 @@
+/* Application Root Loading Splash — Semantic BEM */
+
+.app-root__splash {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b1114;
+  color: #dbe3f0;
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+}

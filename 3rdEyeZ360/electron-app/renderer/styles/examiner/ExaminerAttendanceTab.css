@@ -1,0 +1,181 @@
+/* Examiner Attendance Tab — Semantic BEM + Theme Tokens */
+
+.ex-attendance {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.ex-attendance__loading {
+  padding: 60px;
+  text-align: center;
+  color: var(--t-text-muted);
+}
+
+.ex-attendance__error {
+  padding: 18px;
+  color: var(--t-danger);
+  background: var(--t-danger-bg);
+  border-radius: 14px;
+}
+
+.ex-attendance__content {
+  width: min(1180px, 100%);
+  display: grid;
+  gap: 16px;
+}
+
+.ex-attendance__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ex-attendance__metric-card {
+  padding: 16px;
+  border-radius: 15px;
+  background: var(--t-card-surface);
+  border: 1px solid var(--t-border);
+}
+
+.ex-attendance__metric-label {
+  color: var(--t-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ex-attendance__metric-value {
+  margin-top: 7px;
+  font-size: 25px;
+  font-weight: 900;
+}
+
+.ex-attendance__metric-value--accent {
+  color: var(--t-accent);
+}
+
+.ex-attendance__metric-value--success {
+  color: var(--t-success);
+}
+
+.ex-attendance__metric-value--danger {
+  color: var(--t-danger);
+}
+
+.ex-attendance__session-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ex-attendance__session-btn {
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  cursor: pointer;
+  font-weight: 800;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.ex-attendance__session-btn--active {
+  border-color: var(--t-border-accent);
+  background: var(--t-accent-soft);
+  color: var(--t-accent);
+}
+
+.ex-attendance__session-btn--danger-active {
+  border-color: var(--t-danger);
+  background: var(--t-danger-bg);
+  color: var(--t-danger);
+}
+
+.ex-attendance__toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ex-attendance__heading {
+  margin: 0;
+  color: var(--t-text-primary);
+}
+
+.ex-attendance__subheading {
+  margin-top: 4px;
+  color: var(--t-text-muted);
+  font-size: 11.5px;
+}
+
+.ex-attendance__search {
+  width: 310px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--t-border);
+  background: var(--t-input-bg);
+  color: var(--t-text-primary);
+}
+
+.ex-attendance__table-wrap {
+  overflow-x: auto;
+  border-radius: 15px;
+  border: 1px solid var(--t-border);
+  background: var(--t-card-surface);
+}
+
+.ex-attendance__table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 980px;
+}
+
+.ex-attendance__th {
+  padding: 12px;
+  text-align: left;
+  color: var(--t-text-muted);
+  border-bottom: 1px solid var(--t-border);
+}
+
+.ex-attendance__empty {
+  padding: 40px;
+  text-align: center;
+  color: var(--t-text-muted);
+}
+
+.ex-attendance__cell {
+  padding: 12px;
+  border-bottom: 1px solid var(--t-border);
+}
+
+.ex-attendance__email {
+  color: var(--t-text-muted);
+  font-size: 10px;
+}
+
+.ex-attendance__cell--strong {
+  padding: 12px;
+  border-bottom: 1px solid var(--t-border);
+  font-weight: 800;
+}
+
+.ex-attendance__cell--attended {
+  color: var(--t-success);
+}
+
+.ex-attendance__cell--missed {
+  color: var(--t-danger);
+}
+
+.ex-attendance__cell--duration {
+  color: var(--t-info);
+}
+
+.ex-attendance__cell--muted {
+  color: var(--t-text-muted);
+}

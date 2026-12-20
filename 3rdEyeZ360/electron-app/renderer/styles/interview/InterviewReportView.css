@@ -1,0 +1,727 @@
+/* Interview Report View & Evidence Modal — Semantic BEM + Theme Tokens */
+
+.iv-report {
+  height: 100vh;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--t-canvas);
+  background-image: var(--t-canvas-tint);
+  color: var(--t-text-primary);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* ---- Header & Action Buttons ---- */
+
+.iv-report__header {
+  min-height: 68px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--t-border);
+  background: var(--t-surface);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  backdrop-filter: blur(24px);
+  flex-wrap: wrap;
+}
+
+.iv-report__header-titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.iv-report__title {
+  font-size: 18px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.iv-report__subtitle {
+  margin-top: 3px;
+  color: var(--t-text-muted);
+  font-size: 11.5px;
+}
+
+.iv-report__ghost-btn {
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 10px;
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  border: 1px solid var(--t-border);
+  cursor: pointer;
+  font-family: Inter, sans-serif;
+}
+
+.iv-report__ghost-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.iv-report__excel-btn {
+  padding: 9px 15px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-radius: 10px;
+  border: none;
+  color: #fff;
+  background: var(--t-success-gradient);
+  box-shadow: var(--t-glow-success);
+  cursor: pointer;
+}
+
+.iv-report__excel-btn:disabled {
+  background: var(--t-border-strong);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ---- Main Body, KPI Cards & Filters ---- */
+
+.iv-report__main {
+  width: 100%;
+  max-width: 1500px;
+  flex: 1;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 24px;
+  box-sizing: border-box;
+  overflow: hidden auto;
+}
+
+.iv-report__loading {
+  padding: 70px;
+  text-align: center;
+  color: var(--t-text-muted);
+}
+
+.iv-report__error {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--t-danger) 33%, transparent);
+  background: var(--t-danger-bg);
+  color: var(--t-danger);
+}
+
+.iv-report__kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.iv-report__kpi-card {
+  min-height: 90px;
+  padding: 17px;
+  border-radius: 17px;
+  background: var(--t-card-surface);
+  border: 1px solid var(--t-border);
+}
+
+.iv-report__kpi-label {
+  color: var(--t-text-muted);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.iv-report__kpi-value {
+  margin-top: 9px;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.35;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.iv-report__kpi-value--compact {
+  font-size: 12px;
+}
+
+.iv-report__kpi-value--accent {
+  color: var(--t-accent);
+}
+
+.iv-report__kpi-value--danger {
+  color: var(--t-danger);
+}
+
+.iv-report__kpi-value--warning {
+  color: var(--t-warning);
+}
+
+.iv-report__kpi-value--success {
+  color: var(--t-success);
+}
+
+.iv-report__kpi-value--info {
+  color: var(--t-info);
+}
+
+.iv-report__filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.iv-report__search-input {
+  flex: 1 1 320px;
+  min-height: 42px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 1px solid var(--t-border);
+  background: var(--t-input-bg);
+  color: var(--t-text-primary);
+  outline: none;
+}
+
+.iv-report__status-select {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-solid);
+  color: var(--t-text-primary);
+}
+
+/* ---- Report Table ---- */
+
+.iv-report__table-wrap {
+  overflow-x: auto;
+  border-radius: 17px;
+  border: 1px solid var(--t-border);
+  background: var(--t-card-surface);
+}
+
+.iv-report__table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1060px;
+}
+
+.iv-report__th {
+  padding: 13px 14px;
+  text-align: left;
+  color: var(--t-text-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+}
+
+.iv-report__empty-cell {
+  padding: 40px;
+  text-align: center;
+  color: var(--t-text-muted);
+}
+
+.iv-report__td {
+  padding: 14px;
+  border-bottom: 1px solid var(--t-border);
+}
+
+.iv-report__td--sm {
+  font-size: 12px;
+}
+
+.iv-report__td--mono {
+  font-size: 12px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.iv-report__td--reentry {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--t-text-muted);
+}
+
+.iv-report__td--warn {
+  color: var(--t-warning);
+}
+
+.iv-report__td--score {
+  font-weight: 900;
+}
+
+.iv-report__td--success {
+  color: var(--t-success);
+}
+
+.iv-report__td--warning {
+  color: var(--t-warning);
+}
+
+.iv-report__td--danger {
+  color: var(--t-danger);
+}
+
+.iv-report__td--muted {
+  color: var(--t-text-muted);
+}
+
+.iv-report__cand-name {
+  font-weight: 800;
+}
+
+.iv-report__cand-sub {
+  margin-top: 3px;
+  color: var(--t-text-muted);
+  font-size: 10.5px;
+}
+
+/* ---- Tone Pills ---- */
+
+.iv-report__status-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.iv-report__pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.iv-report__event-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  justify-self: start;
+}
+
+.iv-report__reentry-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.iv-report__violation-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.iv-report__pill--success {
+  background: var(--t-success-bg);
+  color: var(--t-success);
+}
+
+.iv-report__pill--danger {
+  background: var(--t-danger-bg);
+  color: var(--t-danger);
+}
+
+.iv-report__pill--warning {
+  background: var(--t-warning-bg);
+  color: var(--t-warning);
+}
+
+.iv-report__pill--accent {
+  background: var(--t-accent-soft);
+  color: var(--t-accent);
+}
+
+.iv-report__pill--info {
+  background: var(--t-info-bg);
+  color: var(--t-info);
+}
+
+.iv-report__pill--neutral {
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+}
+
+.iv-report__toggle-btn {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.iv-report__toggle-btn--open {
+  background: var(--t-accent-soft);
+  color: var(--t-accent);
+}
+
+/* ---- Expanded Candidate Report Details ---- */
+
+.iv-report__expanded-cell {
+  padding: 0 16px 20px;
+  border-bottom: 1px solid var(--t-border);
+}
+
+.iv-report__expanded-card {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+}
+
+.iv-report__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.iv-report__section-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.iv-report__section-heading {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.iv-report__section-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+
+.iv-report__dashed-empty {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--t-border);
+  color: var(--t-text-muted);
+  font-size: 12px;
+}
+
+.iv-report__stack {
+  display: grid;
+  gap: 8px;
+}
+
+.iv-report__timeline-row {
+  display: grid;
+  grid-template-columns: 190px 180px minmax(200px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--t-card-surface);
+  border: 1px solid var(--t-border);
+  border-left: 3.5px solid var(--t-text-secondary);
+}
+
+.iv-report__timeline-row--accent {
+  border-left-color: var(--t-accent);
+}
+
+.iv-report__timeline-row--success {
+  border-left-color: var(--t-success);
+}
+
+.iv-report__timeline-row--danger {
+  border-left-color: var(--t-danger);
+}
+
+.iv-report__timeline-row--warning {
+  border-left-color: var(--t-warning);
+}
+
+.iv-report__timeline-row--info {
+  border-left-color: var(--t-info);
+}
+
+.iv-report__mono-time {
+  font-size: 11px;
+  color: var(--t-text-muted);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.iv-report__timeline-note {
+  font-size: 12px;
+  color: var(--t-text-secondary);
+}
+
+.iv-report__reentry-card {
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: var(--t-card-surface);
+  border: 1px solid var(--t-border);
+  display: grid;
+  gap: 6px;
+}
+
+.iv-report__reentry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.iv-report__reentry-title {
+  font-size: 12.5px;
+}
+
+.iv-report__reentry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--t-text-secondary);
+}
+
+.iv-report__muted-label {
+  color: var(--t-text-muted);
+}
+
+.iv-report__reentry-reason {
+  font-size: 12px;
+  color: var(--t-text-secondary);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--t-surface-glass);
+}
+
+.iv-report__reason-label {
+  color: var(--t-text-muted);
+  font-weight: 700;
+}
+
+.iv-report__violation-row {
+  display: grid;
+  grid-template-columns: 185px minmax(160px, 0.7fr) minmax(220px, 1fr) 95px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--t-card-surface);
+  border: 1px solid color-mix(in srgb, var(--t-danger) 20%, transparent);
+}
+
+.iv-report__violation-row--rejected {
+  border-color: var(--t-border);
+  opacity: 0.68;
+}
+
+.iv-report__violation-type {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: capitalize;
+  color: var(--t-danger);
+}
+
+.iv-report__violation-type--muted {
+  color: var(--t-text-muted);
+}
+
+.iv-report__violation-msg {
+  color: var(--t-text-secondary);
+  font-size: 11.5px;
+}
+
+.iv-report__proof-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--t-danger) 40%, transparent);
+  background: var(--t-danger-bg);
+  color: var(--t-danger);
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.iv-report__proof-missing {
+  color: var(--t-text-faint);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+/* ---- Violation Image Proof Modal ---- */
+
+.iv-report__modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--t-overlay);
+  backdrop-filter: blur(12px);
+}
+
+.iv-report__modal-card {
+  width: min(920px, calc(100vw - 48px));
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--t-surface-elevated);
+  border: 1px solid var(--t-border-strong);
+  box-shadow: 0 32px 100px rgb(0 0 0 / 60%);
+}
+
+.iv-report__modal-head {
+  min-height: 68px;
+  padding: 14px 18px 14px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--t-border);
+  background: var(--t-danger-bg);
+}
+
+.iv-report__modal-head-copy {
+  min-width: 0;
+}
+
+.iv-report__modal-title {
+  color: var(--t-text-primary);
+  font-size: 18px;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.iv-report__modal-sub {
+  margin-top: 4px;
+  color: var(--t-text-muted);
+  font-size: 11.5px;
+  text-transform: capitalize;
+}
+
+.iv-report__modal-close {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+  color: var(--t-text-primary);
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.iv-report__modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px;
+}
+
+.iv-report__modal-loading {
+  min-height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--t-text-muted);
+}
+
+.iv-report__spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid var(--t-border);
+  border-top-color: var(--t-accent);
+  animation: spin 0.8s linear infinite;
+}
+
+.iv-report__modal-error {
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--t-danger) 33%, transparent);
+  color: var(--t-danger);
+  background: var(--t-danger-bg);
+}
+
+.iv-report__modal-content {
+  display: grid;
+  gap: 16px;
+}
+
+.iv-report__modal-stage {
+  overflow: auto;
+  max-height: 62vh;
+  border-radius: 16px;
+  background: #050608;
+  border: 1px solid var(--t-border-strong);
+  text-align: center;
+}
+
+.iv-report__modal-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.iv-report__modal-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.iv-report__modal-meta-cell {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+}
+
+.iv-report__modal-meta-label {
+  color: var(--t-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.iv-report__modal-meta-val {
+  margin-top: 5px;
+  color: var(--t-text-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.iv-report__modal-meta-val--cap {
+  text-transform: capitalize;
+}
+
+.iv-report__modal-message {
+  padding: 14px;
+  border-radius: 12px;
+  color: var(--t-text-secondary);
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.iv-report__modal-empty {
+  color: var(--t-text-muted);
+  text-align: center;
+  padding: 48px;
+}

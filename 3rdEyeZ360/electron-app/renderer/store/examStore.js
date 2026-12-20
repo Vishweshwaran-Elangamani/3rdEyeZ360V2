@@ -63,7 +63,7 @@ const useExamStore = create(
 
         setExam: (exam) =>
           set((state) => ({
-            currentExam: typeof exam === "function" ? exam(state.currentExam) : exam ?? null,
+            currentExam: typeof exam === "function" ? exam(state.currentExam) : (exam ?? null),
           })),
 
         setAssessment: (assessment) =>
@@ -71,7 +71,7 @@ const useExamStore = create(
             currentAssessment:
               typeof assessment === "function"
                 ? assessment(state.currentAssessment)
-                : assessment ?? null,
+                : (assessment ?? null),
           })),
 
         setCurrentExam: (exam) =>
@@ -165,10 +165,10 @@ const useExamStore = create(
           isLocked: state.isLocked,
           waitingSessionId: state.waitingSessionId,
         }),
-      }
+      },
     ),
-    { name: "exam-store" }
-  )
+    { name: "exam-store" },
+  ),
 );
 
 export default useExamStore;

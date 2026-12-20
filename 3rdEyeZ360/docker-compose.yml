@@ -16,8 +16,9 @@ services:
       start_period: 10s
 
   minio:
-    image: minio/minio:latest
+    image: bitnamilegacy/minio:latest
     container_name: thirdeye_minio
+    user: "0"
     hostname: minio
     restart: always
     ports:
@@ -51,7 +52,7 @@ services:
       - --import-realm
     volumes:
       - keycloak_data:/opt/keycloak/data
-      - "D:/3rdEyeZ360V2/read/Asserts/keycloak:/opt/keycloak/data/import"
+      - "E:/3rdEyeZ360/read/Asserts/keycloak:/opt/keycloak/data/import"
 
   kafka:
     image: apache/kafka:4.1.1

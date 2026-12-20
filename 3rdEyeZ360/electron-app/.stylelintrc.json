@@ -1,0 +1,15 @@
+{
+  "extends": [
+    "stylelint-config-standard"
+  ],
+  "rules": {
+    "selector-class-pattern": [
+      "^(?!.*-[0-9]+$)[a-z][a-z0-9-]*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?$",
+      {
+        "message": "Use semantic BEM class names (no auto-generated numbered suffixes like .box-1 or .ex-dash-42)."
+      }
+    ],
+    "no-descending-specificity": null,
+    "custom-property-empty-line-before": null
+  }
+}

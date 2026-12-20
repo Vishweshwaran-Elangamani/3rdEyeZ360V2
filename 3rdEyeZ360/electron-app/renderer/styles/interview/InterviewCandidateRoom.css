@@ -1,0 +1,249 @@
+/* Interview Candidate Room Status Shell — Semantic BEM + Theme Tokens */
+
+@keyframes icr-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes icr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.iv-room {
+  --room-top-bar: var(--t-accent-gradient);
+  --room-badge-bg: var(--t-accent-gradient);
+  --room-badge-glow: var(--t-glow-accent);
+  --room-tone-color: var(--t-accent);
+  --room-tile-bg: var(--t-info-bg);
+  --room-tile-border: rgb(91 140 255 / 28%);
+  --room-card-shadow: 0 28px 80px rgb(0 0 0 / 55%);
+
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--t-canvas);
+  background-image: var(--t-canvas-tint);
+  color: var(--t-text-primary);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-sizing: border-box;
+}
+
+.iv-room[data-theme="light"] {
+  --room-tile-border: rgb(75 96 232 / 25%);
+  --room-card-shadow: 0 24px 64px rgb(20 28 60 / 14%);
+}
+
+.iv-room--success {
+  --room-top-bar: linear-gradient(90deg, #3ecf8e 0%, #5b8cff 55%, #a065ff 100%);
+  --room-badge-bg: linear-gradient(135deg, #3ecf8e 0%, #5b8cff 100%);
+  --room-badge-glow: var(--t-glow-success);
+  --room-tone-color: var(--t-success);
+  --room-tile-bg: var(--t-success-bg);
+  --room-tile-border: rgb(62 207 142 / 28%);
+}
+
+.iv-room--success[data-theme="light"] {
+  --room-top-bar: linear-gradient(90deg, #10b981 0%, #4b60e8 55%, #7c3aed 100%);
+  --room-badge-bg: linear-gradient(135deg, #10b981 0%, #4b60e8 100%);
+  --room-tile-border: rgb(14 165 100 / 28%);
+}
+
+.iv-room--error {
+  --room-top-bar: var(--t-danger-gradient);
+  --room-badge-bg: var(--t-danger-gradient);
+  --room-badge-glow: var(--t-glow-danger);
+  --room-tone-color: var(--t-danger);
+  --room-tile-bg: var(--t-danger-bg);
+  --room-tile-border: rgb(239 106 106 / 32%);
+}
+
+.iv-room--error[data-theme="light"] {
+  --room-tile-border: rgb(220 38 38 / 28%);
+}
+
+.iv-room__card {
+  width: min(620px, 100%);
+  border-radius: 24px;
+  background: var(--t-card-surface);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--t-border-strong);
+  box-shadow: var(--room-card-shadow);
+  overflow: hidden;
+  animation: icr-card-enter 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.iv-room__top-bar {
+  height: 3.5px;
+  width: 100%;
+  background: var(--room-top-bar);
+}
+
+.iv-room__body {
+  padding: 36px 34px 28px;
+  text-align: center;
+}
+
+.iv-room__icon-badge {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--room-badge-bg);
+  box-shadow: var(--room-badge-glow);
+}
+
+.iv-room__spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid rgb(255 255 255 / 30%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: icr-spin 0.85s linear infinite;
+}
+
+.iv-room__eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  color: var(--room-tone-color);
+}
+
+.iv-room__title {
+  margin: 0 0 12px;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--t-text-primary);
+  font-family: "Space Grotesk", sans-serif;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+
+.iv-room__desc {
+  margin: 0 auto;
+  max-width: 440px;
+  font-size: 14px;
+  color: var(--t-text-secondary);
+  line-height: 1.6;
+}
+
+.iv-room__summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.95fr);
+  gap: 12px;
+  margin-top: 26px;
+  text-align: left;
+}
+
+.iv-room__tile {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+  min-width: 0;
+}
+
+.iv-room__tile--status {
+  background: var(--room-tile-bg);
+  border-color: var(--room-tile-border);
+}
+
+.iv-room__tile-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--t-text-muted);
+  margin-bottom: 6px;
+}
+
+.iv-room__tile-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--t-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iv-room__status-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--room-tone-color);
+}
+
+.iv-room__status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--room-tone-color);
+  box-shadow: 0 0 8px var(--room-tone-color);
+}
+
+.iv-room__notice {
+  margin-top: 12px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+}
+
+.iv-room__notice-icon {
+  color: var(--t-accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.iv-room__notice-text {
+  font-size: 12.5px;
+  color: var(--t-text-muted);
+  line-height: 1.55;
+}
+
+.iv-room__footer {
+  padding: 20px 34px 28px;
+  border-top: 1px solid var(--t-border);
+  display: flex;
+  justify-content: center;
+}
+
+.iv-room__cta {
+  padding: 12px 26px;
+  border-radius: 12px;
+  border: none;
+  background: var(--t-accent-gradient);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+  cursor: pointer;
+  font-family: Inter, sans-serif;
+  box-shadow: var(--t-glow-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}

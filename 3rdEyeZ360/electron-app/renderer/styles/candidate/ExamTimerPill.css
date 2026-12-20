@@ -1,0 +1,59 @@
+/* Active Exam Timer Pill — Semantic BEM + Theme Tokens */
+
+.exam-timer {
+  position: relative;
+  width: 130px;
+  height: 160px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exam-timer__svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.exam-timer__frame {
+  transition: fill 0.6s ease, stroke 0.6s ease;
+}
+
+.exam-timer__tick {
+  transition: stroke 0.6s ease, opacity 0.6s ease;
+}
+
+.exam-timer__readout {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.exam-timer__main-wrap {
+  transform: scaleY(1.55);
+  transform-origin: center;
+  line-height: 1;
+}
+
+.exam-timer__main {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 42px;
+  font-weight: 300;
+  color: var(--t-text-primary);
+  letter-spacing: -2px;
+  white-space: nowrap;
+}
+
+.exam-timer__seconds {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t-text-muted);
+  letter-spacing: 1px;
+  margin-top: 10px;
+}

@@ -1,0 +1,152 @@
+/* Interviewer Today Schedule — Semantic BEM + Theme Tokens */
+
+.iv-today {
+  background: var(--t-card-surface);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--t-border);
+  border-radius: 22px;
+  padding: 24px;
+}
+
+.iv-today__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.iv-today__title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--t-text-primary);
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.iv-today__subtitle {
+  font-size: 12.5px;
+  color: var(--t-text-muted);
+}
+
+.iv-today__controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.iv-today__mode-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface-glass);
+  color: var(--t-text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: Inter, sans-serif;
+}
+
+.iv-today__mode-btn--active {
+  border-color: var(--t-border-accent);
+  background: var(--t-accent-soft);
+  color: var(--t-accent);
+}
+
+.iv-today__empty {
+  padding: 44px 20px;
+  border: 1px dashed var(--t-border-strong);
+  border-radius: 16px;
+  text-align: center;
+  color: var(--t-text-muted);
+  font-size: 13.5px;
+}
+
+.iv-today__list {
+  display: grid;
+  gap: 10px;
+}
+
+.iv-today__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+  border-radius: 14px;
+  flex-wrap: wrap;
+}
+
+.iv-today__photo {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--t-border-accent);
+}
+
+.iv-today__avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.iv-today__info {
+  flex: 1;
+  min-width: 160px;
+}
+
+.iv-today__name {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--t-text-primary);
+}
+
+.iv-today__interview {
+  font-size: 12px;
+  color: var(--t-text-muted);
+  margin-top: 2px;
+}
+
+.iv-today__time {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--t-text-primary);
+  font-family: "JetBrains Mono", monospace;
+}
+
+.iv-today__pill {
+  --pill-tone: var(--t-accent);
+
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--pill-tone);
+  background: color-mix(in srgb, var(--pill-tone) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pill-tone) 33%, transparent);
+}
+
+.iv-today__pill--success {
+  --pill-tone: var(--t-success);
+}
+
+.iv-today__pill--warning {
+  --pill-tone: var(--t-warning);
+}
+
+.iv-today__pill--muted {
+  --pill-tone: var(--t-text-muted);
+}
+
+.iv-today__pill--accent {
+  --pill-tone: var(--t-accent);
+}

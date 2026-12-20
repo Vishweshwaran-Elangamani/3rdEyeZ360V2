@@ -1,0 +1,152 @@
+/* Examiner Requests Tab — Semantic BEM + Theme Tokens */
+
+.ex-requests {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.ex-requests__empty {
+  color: var(--t-text-muted);
+  text-align: center;
+  padding: 60px 0;
+  font-size: 14px;
+}
+
+.ex-requests__list {
+  display: grid;
+  gap: 12px;
+  width: min(900px, 100%);
+  margin: 0;
+}
+
+.ex-requests__card {
+  background: var(--t-card-surface);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--t-border);
+  border-radius: 16px;
+  padding: 18px;
+}
+
+[data-theme="light"] .ex-requests__card {
+  box-shadow: 0 6px 20px rgb(20 28 60 / 7%);
+}
+
+.ex-requests__card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.ex-requests__title {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--t-text-primary);
+  font-family: "Space Grotesk", sans-serif;
+}
+
+.ex-requests__status-pill {
+  --req-color: var(--t-text-secondary);
+  --req-gradient: linear-gradient(135deg, var(--t-text-secondary), var(--t-text-muted));
+
+  color: #fff;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--req-gradient);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--req-color) 27%, transparent);
+}
+
+.ex-requests__status-pill--pending {
+  --req-color: var(--t-warning);
+  --req-gradient: var(--t-warning-gradient);
+}
+
+.ex-requests__status-pill--approved {
+  --req-color: var(--t-success);
+  --req-gradient: var(--t-success-gradient);
+}
+
+.ex-requests__status-pill--rejected {
+  --req-color: var(--t-danger);
+  --req-gradient: var(--t-danger-gradient);
+}
+
+.ex-requests__meta {
+  font-size: 12px;
+  color: var(--t-text-muted);
+  margin-bottom: 10px;
+}
+
+.ex-requests__reason {
+  font-size: 13px;
+  color: var(--t-text-secondary);
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+
+.ex-requests__timestamp {
+  font-size: 11px;
+  color: var(--t-text-muted);
+  margin-bottom: 8px;
+}
+
+.ex-requests__review-reason {
+  font-size: 12px;
+  color: var(--t-text-secondary);
+  margin-bottom: 12px;
+}
+
+.ex-requests__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ex-requests__metric-card {
+  padding: 9px 6px;
+  border-radius: 10px;
+  text-align: center;
+  background: var(--t-surface-glass);
+  border: 1px solid var(--t-border);
+}
+
+.ex-requests__metric-label {
+  color: var(--t-text-muted);
+  font-size: 8.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ex-requests__metric-value {
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.ex-requests__metric-value--warning {
+  color: var(--t-warning);
+}
+
+.ex-requests__metric-value--danger {
+  color: var(--t-danger);
+}
+
+.ex-requests__metric-value--accent {
+  color: var(--t-accent);
+}
+
+.ex-requests__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ex-requests__action-btn {
+  padding: 8px 16px;
+}
